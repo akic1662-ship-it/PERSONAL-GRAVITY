@@ -25,6 +25,22 @@ export interface MotionConfig {
   readonly revealDuration: number
   /** Short gentle fade-in duration in seconds when revisiting a saved archive. */
   readonly quickRevealDuration: number
+  /** Observatory Intro ceremony duration in ms (3000-4000ms target). */
+  readonly introDuration: number
+  /** Question title enter duration in ms (350ms spec). */
+  readonly questionEnterDuration: number
+  /** Question context description enter duration in ms (450ms spec). */
+  readonly questionDescriptionDuration: number
+  /** Sequential option reveal stagger interval in ms (80ms spec). */
+  readonly optionStagger: number
+  /** Option selection feedback (border, reticle, radial wave, particles) duration in ms. */
+  readonly selectionDuration: number
+  /** Uniform inter-question transition duration in ms (400-500ms spec). */
+  readonly transitionDuration: number
+  /** Orbital progress pulse travel & node glow duration in ms. */
+  readonly progressDuration: number
+  /** Final Signal Synthesis convergence ceremony duration in ms before handing off to Cosmic Reveal. */
+  readonly synthesisDuration: number
   /** Technogenic V2: Independent slow core luminance & plasma breathing cadence. */
   readonly corePulseSpeed: number
   /** Technogenic V2: Independent slow 3D holographic shell axial rotation speed. */
@@ -90,6 +106,14 @@ export const DEFAULT_MOTION_CONFIG: MotionConfig = {
   atmosphereTimeScale: 0.26,
   revealDuration: 6.0,
   quickRevealDuration: 1.35,
+  introDuration: 3400,
+  questionEnterDuration: 350,
+  questionDescriptionDuration: 450,
+  optionStagger: 80,
+  selectionDuration: 340,
+  transitionDuration: 440,
+  progressDuration: 460,
+  synthesisDuration: 1700,
   corePulseSpeed: 0.34,
   shellRotationSpeed: 0.14,
   gridScanSpeed: 0.22,
@@ -97,6 +121,43 @@ export const DEFAULT_MOTION_CONFIG: MotionConfig = {
   energyFlowSpeed: 0.28,
   satelliteOrbitSpeed: 0.36,
   signalRippleSpeed: 0.18,
+}
+
+export function detectReducedMotion(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/**
+ * Generates unified CSS custom properties from MotionConfig so all Vue components
+ * share one authoritative timing contract without conflicting hardcoded durations.
+ */
+export function getTestMotionCssVars(
+  config: MotionConfig = DEFAULT_MOTION_CONFIG,
+  reducedMotion = false,
+): Record<string, string> {
+  if (reducedMotion) {
+    return {
+      '--motion-intro': '0ms',
+      '--motion-question-enter': '0ms',
+      '--motion-desc-enter': '0ms',
+      '--motion-option-stagger': '0ms',
+      '--motion-selection': '120ms',
+      '--motion-transition': '0ms',
+      '--motion-progress': '120ms',
+      '--motion-synthesis': '0ms',
+    }
+  }
+  return {
+    '--motion-intro': `${config.introDuration}ms`,
+    '--motion-question-enter': `${config.questionEnterDuration}ms`,
+    '--motion-desc-enter': `${config.questionDescriptionDuration}ms`,
+    '--motion-option-stagger': `${config.optionStagger}ms`,
+    '--motion-selection': `${config.selectionDuration}ms`,
+    '--motion-transition': `${config.transitionDuration}ms`,
+    '--motion-progress': `${config.progressDuration}ms`,
+    '--motion-synthesis': `${config.synthesisDuration}ms`,
+  }
 }
 
 export type RevealMode = 'none' | 'quick' | 'full'

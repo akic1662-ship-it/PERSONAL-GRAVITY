@@ -1,0 +1,22 @@
+PERSONAL GRAVITY · Self-Hosted Typography Assets & License Audit
+================================================================
+
+1. Space Grotesk (Variable WOFF2, weights 300–700)
+   - File: space-grotesk-variable.woff2 (21.8 KB)
+   - Usage: English display headings, COSMIC SIGNATURE titles, declarations, key figures (--font-display)
+   - Designer: Florian Karsten
+   - License: SIL Open Font License 1.1 (OFL-1.1) — https://scripts.sil.org/OFL
+
+2. IBM Plex Mono (Latin WOFF2, weights 300 / 400 / 500)
+   - Files: ibm-plex-mono-300.woff2 (14.4 KB), ibm-plex-mono-400.woff2 (14.3 KB), ibm-plex-mono-500.woff2 (14.6 KB)
+   - Usage: Question codes, orbital progress telemetry, Cosmic ID, celestial coordinates (--font-mono)
+   - Designer: Mike Abbink, Bold Monday, IBM Corp.
+   - License: SIL Open Font License 1.1 (OFL-1.1) — https://scripts.sil.org/OFL
+
+3. Noto Sans SC (Progressive Unicode-Range WOFF2 via Google Fonts stylesheet + system CJK fallback)
+   - Usage: Chinese questions, options, portraits, body copy, Chinese buttons (--font-body)
+   - Designer: Google / Adobe
+   - License: SIL Open Font License 1.1 (OFL-1.1) — https://scripts.sil.org/OFL
+   - Note: Loaded via unicode-range sliced WOFF2 with font-display: swap to avoid bundling an 8–15 MB monolithic CJK file while keeping instant first paint via PingFang SC / Hiragino Sans GB / Microsoft YaHei fallback.
+
+Total self-hosted font footprint: 65.1 KB (4 WOFF2 files).

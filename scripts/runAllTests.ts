@@ -352,6 +352,7 @@ import {
 } from '../src/engine/profile/shareSnapshot'
 import {
   commitScheduledAdvance,
+  confirmCurrentQuestion,
   createQuestionnaireState,
   selectOptionInState,
   stepPreviousQuestion,
@@ -414,14 +415,24 @@ test('M6-01.2 FileShareStore creates opaque high-entropy shareId, rejects unauth
   }
 })
 
-test('M6-02.1 30ms rapid consecutive clicks on same option cannot skip Q02 or double-advance', () => {
+test('M6-02.1 Explicit CONFIRM SELECTION disables auto-advance and locks against 30ms rapid consecutive clicks', () => {
   const st = createQuestionnaireState()
-  const c1 = selectOptionInState(st, 'Q01', 'Q01_A')
+
+  // Selecting an option must NEVER auto-advance
+  const s1 = selectOptionInState(st, 'Q01', 'Q01_A')
+  assert.equal(s1.accepted, true)
+  assert.equal(s1.shouldScheduleAdvance, false)
+  assert.equal(st.currentQuestionId, 'Q01')
+  assert.equal(st.isLocked, false)
+
+  // Explicit confirm engages synchronous state lock immediately
+  const c1 = confirmCurrentQuestion(st, 'Q01')
   assert.equal(c1.accepted, true)
+  assert.equal(c1.action, 'advance')
   assert.equal(st.isLocked, true)
 
-  // Rapid duplicate click before transition completes
-  const c2 = selectOptionInState(st, 'Q01', 'Q01_A')
+  // Rapid 30ms duplicate confirm click before transition completes is strictly rejected
+  const c2 = confirmCurrentQuestion(st, 'Q01')
   assert.equal(c2.accepted, false)
   assert.equal(c2.reason, 'locked')
 
@@ -434,15 +445,32 @@ test('M6-02.1 30ms rapid consecutive clicks on same option cannot skip Q02 or do
   assert.equal(st.currentQuestionId, 'Q02')
 })
 
-test('M6-02.2 Rapid consecutive clicks on different options cannot overwrite locked selection', () => {
+test('M6-02.2 Rapid clicks during confirm lock cannot overwrite locked selection; user may revise before confirm or via PREVIOUS', () => {
   const st = createQuestionnaireState()
+  assert.equal(selectOptionInState(st, 'Q01', 'Q01_B').accepted, true)
+  // Changing selection BEFORE clicking CONFIRM is allowed
   assert.equal(selectOptionInState(st, 'Q01', 'Q01_A').accepted, true)
+  assert.equal(st.answersById.Q01, 'Q01_A')
+
+  // Confirm locks immediately -> overwrite attempt during transition is rejected
+  assert.equal(confirmCurrentQuestion(st, 'Q01').accepted, true)
   const overwriteAttempt = selectOptionInState(st, 'Q01', 'Q01_D')
   assert.equal(overwriteAttempt.accepted, false)
+  assert.equal(overwriteAttempt.reason, 'locked')
   assert.equal(st.answersById.Q01, 'Q01_A')
+
+  // Advance to Q02, then step back to Q01 and revise answer -> recalculation changes result
+  assert.equal(commitScheduledAdvance(st, 'Q01'), true)
+  assert.equal(stepPreviousQuestion(st), true)
+  assert.equal(st.currentQuestionId, 'Q01')
+  assert.equal(selectOptionInState(st, 'Q01', 'Q01_C').accepted, true)
+  assert.equal(st.answersById.Q01, 'Q01_C')
+  const origRes = generatePersonalGravityResult(SAMPLE_ANSWERS_A)
+  const editedRes = generatePersonalGravityResult({ ...SAMPLE_ANSWERS_A, Q01: 'Q01_C' })
+  assert.notDeepEqual(origRes.gravityProfile, editedRes.gravityProfile)
 })
 
-test('M6-02.3 Rapid consecutive multi-question submission records all 9 answers by QuestionId with zero skips', () => {
+test('M6-02.3 Complete 9-question explicit confirm flow records all answers by QuestionId with zero skips', () => {
   const st = createQuestionnaireState()
   const seq: [keyof AnswerMap, AnswerMap[keyof AnswerMap]][] = [
     ['Q01', 'Q01_A'],
@@ -457,17 +485,21 @@ test('M6-02.3 Rapid consecutive multi-question submission records all 9 answers 
   ]
   for (const [qid, opt] of seq) {
     assert.equal(st.currentQuestionId, qid)
+    // Cannot confirm before selecting an option
+    assert.equal(confirmCurrentQuestion(st, qid).reason, 'unselected')
     const r = selectOptionInState(st, qid, opt)
     assert.equal(r.accepted, true)
-    // Attempt immediate rapid extra click
-    assert.equal(selectOptionInState(st, qid, opt).accepted, qid === 'Q09')
-    if (r.shouldScheduleAdvance) {
+    const conf = confirmCurrentQuestion(st, qid)
+    assert.equal(conf.accepted, true)
+    // Duplicate immediate confirm blocked
+    assert.equal(confirmCurrentQuestion(st, qid).accepted, false)
+    if (conf.action === 'advance') {
       assert.equal(commitScheduledAdvance(st, qid), true)
+    } else {
+      assert.equal(conf.action, 'synthesize')
+      assert.deepEqual(conf.answers, SAMPLE_ANSWERS_A)
     }
   }
-  const sub = submitQuestionnaireState(st)
-  assert.equal(sub.ok, true)
-  assert.deepEqual(sub.answers, SAMPLE_ANSWERS_A)
   // Duplicate submit blocked
   assert.equal(submitQuestionnaireState(st).ok, false)
 })
@@ -484,13 +516,14 @@ test('M6-02.4 Q09 submit with missing answer shows explicit message and auto-loc
   st.answersById.Q09 = 'Q09_A'
   st.currentQuestionId = 'Q09'
 
-  const sub = submitQuestionnaireState(st)
-  assert.equal(sub.ok, false)
+  const sub = confirmCurrentQuestion(st, 'Q09')
+  assert.equal(sub.accepted, false)
+  assert.equal(sub.reason, 'missing_answers')
   assert.equal(sub.firstMissingQuestionId, 'Q02')
   assert.equal(st.currentQuestionId, 'Q02')
   assert.ok(sub.errorMessage && sub.errorMessage.includes('02'))
 
-  // Previous button safely unlocks if stepping back
+  // Previous button safely steps back when unlocked
   assert.equal(stepPreviousQuestion(st), true)
   assert.equal(st.currentQuestionId, 'Q01')
 })
@@ -878,6 +911,49 @@ test('M7.6 Public snapshot preserves the statement and omits private module evid
   assert.equal(snapshot.portrait.statement, result.gravityPortrait!.statement)
   assert.equal(snapshot.portrait.shareDescription, result.share.description)
   assert.equal(JSON.stringify(snapshot).includes('tension.securityExploration'), false)
+})
+
+import { statSync } from 'node:fs'
+import { getTestMotionCssVars } from '../src/engine/motion/motionConfig'
+
+console.log('\n=== TEST EXPERIENCE · MOTION CONFIG & TYPOGRAPHY TESTS ===')
+
+test('TEST_UX.1 Unified MotionConfig defines exact editorial test timings and honors reduced-motion', () => {
+  assert.equal(DEFAULT_MOTION_CONFIG.questionEnterDuration, 350)
+  assert.equal(DEFAULT_MOTION_CONFIG.questionDescriptionDuration, 450)
+  assert.equal(DEFAULT_MOTION_CONFIG.optionStagger, 80)
+  assert.ok(DEFAULT_MOTION_CONFIG.selectionDuration >= 220 && DEFAULT_MOTION_CONFIG.selectionDuration <= 420)
+  assert.ok(DEFAULT_MOTION_CONFIG.transitionDuration >= 400 && DEFAULT_MOTION_CONFIG.transitionDuration <= 500)
+  assert.ok(DEFAULT_MOTION_CONFIG.progressDuration >= 360 && DEFAULT_MOTION_CONFIG.progressDuration <= 560)
+  assert.ok(DEFAULT_MOTION_CONFIG.introDuration >= 3000 && DEFAULT_MOTION_CONFIG.introDuration <= 4000)
+  assert.ok(DEFAULT_MOTION_CONFIG.synthesisDuration >= 1200 && DEFAULT_MOTION_CONFIG.synthesisDuration <= 2400)
+
+  const normalVars = getTestMotionCssVars(DEFAULT_MOTION_CONFIG, false)
+  assert.equal(normalVars['--motion-question-enter'], '350ms')
+  assert.equal(normalVars['--motion-desc-enter'], '450ms')
+  assert.equal(normalVars['--motion-option-stagger'], '80ms')
+
+  const reducedVars = getTestMotionCssVars(DEFAULT_MOTION_CONFIG, true)
+  assert.equal(reducedVars['--motion-question-enter'], '0ms')
+  assert.equal(reducedVars['--motion-option-stagger'], '0ms')
+  assert.equal(reducedVars['--motion-intro'], '0ms')
+  assert.equal(reducedVars['--motion-synthesis'], '0ms')
+})
+
+test('TEST_UX.2 Self-hosted OFL WOFF2 font assets exist and remain lightweight (< 100 KB total)', () => {
+  const fontFiles = [
+    'src/assets/fonts/space-grotesk-variable.woff2',
+    'src/assets/fonts/ibm-plex-mono-300.woff2',
+    'src/assets/fonts/ibm-plex-mono-400.woff2',
+    'src/assets/fonts/ibm-plex-mono-500.woff2',
+  ]
+  let totalBytes = 0
+  for (const rel of fontFiles) {
+    const st = statSync(rel)
+    assert.ok(st.size > 5000, `${rel} should be a valid non-empty WOFF2 font`)
+    totalBytes += st.size
+  }
+  assert.ok(totalBytes < 100 * 1024, `Total self-hosted font size ${totalBytes} exceeds 100 KB budget`)
 })
 
 console.log(`\n=== TEST SUMMARY: ${passed} passed, ${failed} failed ===`)
