@@ -18,7 +18,7 @@ import type {
   SimulationTelemetry,
   VisualLayersConfig,
 } from '../types/universe'
-import { generateUniverse } from './generator/universeGenerator'
+import { generateUniverse, prewarmPhysicalTrails } from './generator/universeGenerator'
 import { CameraController } from './interaction/cameraController'
 import { PointerController } from './interaction/pointerController'
 import {
@@ -390,6 +390,13 @@ export class UniverseSimulation {
     this.fallbackParticles.rebuild(this.params.seed, this.params.particleDensity)
 
     computeAccelerations(this.bodies, this.getGravityOptions(), null)
+    const prewarmSteps =
+      this.params.signature === 'DEEP_DRIFT'
+        ? 540
+        : this.params.signature === 'CHAOTIC_ATTRACTOR'
+          ? 460
+          : 420
+    prewarmPhysicalTrails(this.bodies, this.getGravityOptions(), this.params.trailLength, prewarmSteps)
     this.camera.fitToBodies(this.bodies, immediateCamera, sig.cameraComposition)
     this.cosmicLayer?.reconfigure(this.params.seed, this.bodies, sig)
   }
@@ -551,6 +558,8 @@ export class UniverseSimulation {
       }
 
       this.renderer.render(this.camera, this.fallbackParticles, {
+        signature: this.params.signature,
+        signatureConfig: this.activeSignatureConfig,
         bodies: this.bodies,
         layers: this.layers,
         gravityOptions: gravityOpts,

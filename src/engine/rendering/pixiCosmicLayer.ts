@@ -670,44 +670,60 @@ export class PixiCosmicLayer {
       let armDensityBoost = 1.0
 
       if (distMode === 'spiral-arms') {
-        // 3 asymmetric logarithmic spiral arms of distinct densities (52% / 30% / 18%)
+        // Large-scale 2 primary + 2 secondary logarithmic galactic dust arms spanning up to 680 world units
         const uArm = rng.next()
-        const arm = uArm < 0.52 ? 0 : uArm < 0.82 ? 1 : 2
-        armDensityBoost = arm === 0 ? 1.25 : arm === 1 ? 0.96 : 0.72
-        const r = 68 + Math.pow(rng.next(), 0.85) * 485
-        const armOffset = arm * ((Math.PI * 2) / 3)
-        const pitch = 2.25 * Math.log(r / 55)
-        const spread = (arm === 0 ? 0.24 : 0.36) * (0.65 + (r / 540) * 0.7)
+        const arm = uArm < 0.36 ? 0 : uArm < 0.72 ? 1 : uArm < 0.86 ? 2 : 3
+        const isPrimaryArm = arm < 2
+        armDensityBoost = isPrimaryArm ? 1.38 : 0.78
+        const maxArmR = isPrimaryArm ? 670 : 510
+        const r = 68 + Math.pow(rng.next(), 0.88) * (maxArmR - 68)
+        const frac = (r - 68) / (maxArmR - 68)
+        const armOffset = arm * (Math.PI * 0.5) + (isPrimaryArm ? 0 : 0.34)
+        const pitch = frac * 3.25
+        const spread = (isPrimaryArm ? 0.20 : 0.32) * (0.55 + frac * 0.75)
         const ang = armOffset + pitch + rng.range(-spread, spread)
         wx = Math.cos(ang) * r
         wy = Math.sin(ang) * r
-      } else if (distMode === 'binary-bridge' && bodies.length >= 2 && rng.chance(0.55)) {
-        // Cluster around the twin binary anchors and their shared saddle bridge
+      } else if (distMode === 'binary-bridge' && bodies.length >= 2 && rng.chance(0.68)) {
+        // Twin local halos + S-curved tidal dust bridge across the shared barycenter
         const t = rng.next()
         const b0 = bodies[0]!
         const b1 = bodies[1]!
-        const jitterR = rng.range(18, 175)
+        const dx = b1.position.x - b0.position.x
+        const dy = b1.position.y - b0.position.y
+        const dist = Math.hypot(dx, dy) || 1
+        const nx = -dy / dist
+        const ny = dx / dist
+        const curveOff = Math.sin(t * Math.PI * 2) * dist * 0.16
+        const jitterR = rng.range(12, 138)
         const ja = rng.range(0, Math.PI * 2)
-        wx = b0.position.x * (1 - t) + b1.position.x * t + Math.cos(ja) * jitterR
-        wy = b0.position.y * (1 - t) + b1.position.y * t + Math.sin(ja) * jitterR
-      } else if (distMode === 'multi-node' && bodies.length >= 3 && rng.chance(0.65)) {
+        wx = b0.position.x * (1 - t) + b1.position.x * t + nx * curveOff + Math.cos(ja) * jitterR
+        wy = b0.position.y * (1 - t) + b1.position.y * t + ny * curveOff + Math.sin(ja) * jitterR
+      } else if (distMode === 'multi-node' && bodies.length >= 3 && rng.chance(0.72)) {
         const host = bodies[i % Math.min(3, bodies.length)]!
-        const r = rng.range(36, 210)
+        const r = rng.range(34, 215)
         const ang = rng.range(0, Math.PI * 2)
         wx = host.position.x + Math.cos(ang) * r
         wy = host.position.y + Math.sin(ang) * r
       } else if (distMode === 'well-infall') {
         const ang = rng.range(0, Math.PI * 2)
-        const r = 55 + Math.pow(rng.next(), 1.15) * 390
+        const r = 48 + Math.pow(rng.next(), 1.3) * 370
         wx = Math.cos(ang) * r
         wy = Math.sin(ang) * r
+      } else if (distMode === 'off-axis-shifted') {
+        // Concentrated focal cloud around displaced primary + directional tail sweeping into negative space
+        const tailFrac = Math.pow(rng.next(), 1.25)
+        const axis = -0.32 + rng.range(-0.48, 0.48) * (0.4 + tailFrac)
+        const r = 42 + tailFrac * 560
+        wx = cx + Math.cos(axis) * r
+        wy = cy + Math.sin(axis) * r
       } else if (distMode === 'sparse-drift') {
         const ang = rng.range(0, Math.PI * 2)
-        const r = 140 + Math.pow(rng.next(), 0.7) * 780
+        const r = 160 + Math.pow(rng.next(), 0.72) * 820
         wx = Math.cos(ang) * r
         wy = Math.sin(ang) * r
       } else {
-        // Standard Simplex FBM clustered distribution (shifted for off-axis)
+        // Standard Simplex FBM clustered distribution (centered / chaotic)
         for (let a = 0; a < 5; a++) {
           const ang = rng.range(0, Math.PI * 2)
           const rad = 75 + Math.pow(rng.next(), 0.78) * 740

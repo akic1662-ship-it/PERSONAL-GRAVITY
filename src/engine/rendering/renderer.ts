@@ -3,6 +3,8 @@ import type { RevealEnvelope, TechnogenicClocks } from '../motion/motionConfig'
 import type { GravityOptions } from '../physics/gravity'
 import type {
   CelestialBody,
+  CosmicSignatureId,
+  SignatureConfig,
   SignatureFieldParameters,
   VisualLayersConfig,
 } from '../../types/universe'
@@ -12,11 +14,14 @@ import {
   renderCelestialBody,
   type LabelLayoutCache,
 } from './bodyRenderer'
+import { renderCosmicTopologyAndOrbits } from './cosmicTopologyRenderer'
 import { renderGravitationalField } from './fieldRenderer'
 import type { ParticleSystem } from './particleSystem'
 import { renderOrbitTrails } from './trailRenderer'
 
 export interface RenderFrameState {
+  signature: CosmicSignatureId
+  signatureConfig: SignatureConfig
   bodies: readonly CelestialBody[]
   layers: VisualLayersConfig
   gravityOptions: GravityOptions
@@ -120,7 +125,20 @@ export class UniverseRenderer {
       ctx.restore()
     }
 
-    // Layer 4: C1-continuous hierarchical orbit trails
+    // Macro Cosmic Topology: Galactic Dust Bands + Layer A/B Orbit Guides + Layer C RK2 Streamlines
+    renderCosmicTopologyAndOrbits(ctx, camera, {
+      signature: frame.signature,
+      signatureConfig: frame.signatureConfig,
+      bodies: frame.bodies,
+      gravityOptions: frame.gravityOptions,
+      timeSec: frame.timeSec,
+      showTrails: frame.layers.showTrails,
+      trailsAlpha: rev.trailsAlpha,
+      dustAlpha: rev.dustAlpha,
+      reducedMotion: frame.reducedMotion,
+    })
+
+    // Physical Trails: C1-continuous true Velocity Verlet N-body history
     if (frame.layers.showTrails && rev.trailsAlpha > 0.01) {
       renderOrbitTrails(ctx, camera, frame.bodies, frame.trailLength, rev.trailsAlpha)
     }

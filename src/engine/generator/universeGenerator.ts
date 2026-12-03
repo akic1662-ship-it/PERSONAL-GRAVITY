@@ -122,7 +122,8 @@ function buildDoubleGravity(ctx: TopologyContext): TopologyBlueprintItem[] {
   const eps = signature.motionProfile.softening
   const orb = signature.orbitalParameters
   const dir = rng.chance(0.5) ? 1 : -1
-  const axis = rng.range(0, Math.PI * 2)
+  // Keep binary pair oriented horizontally / gently diagonal for unmistakable dual-focus composition
+  const axis = rng.range(-0.28, 0.28)
 
   const c0 = orderedConfigs[0]!
   const c1 = orderedConfigs[1]!
@@ -217,13 +218,13 @@ function buildManyBodyTheory(ctx: TopologyContext): TopologyBlueprintItem[] {
     clampMass(132 + scoreNorm(scores, orderedConfigs[idx]!) * 52 - idx * 8, signature),
   )
   const hubTotal = hubMasses[0]! + hubMasses[1]! + hubMasses[2]!
-  const hubRingR = rng.range(185, 222)
+  const hubRingR = rng.range(212, 248)
 
   const items: TopologyBlueprintItem[] = []
   for (let i = 0; i < 3; i++) {
     const cfg = orderedConfigs[i]!
     const th = baseAngle + (i * Math.PI * 2) / 3 + rng.range(-0.16, 0.16)
-    const r = hubRingR * rng.range(0.9, 1.1)
+    const r = hubRingR * rng.range(0.92, 1.08)
     const cx = Math.cos(th)
     const sy = Math.sin(th)
     const vCirc = Math.sqrt((G * (hubTotal - hubMasses[i]! * 0.45)) / Math.hypot(r * 1.62, eps)) * 0.82
@@ -249,7 +250,7 @@ function buildManyBodyTheory(ctx: TopologyContext): TopologyBlueprintItem[] {
 
     if (i < 3) {
       const parent = items[i]!
-      const localR = rng.range(56, 74)
+      const localR = rng.range(64, 82)
       const localAng = baseAngle + i * 2.1 + rng.range(-0.35, 0.35)
       const cx = Math.cos(localAng)
       const sy = Math.sin(localAng)
@@ -829,3 +830,105 @@ export function restoreBodiesFromSnapshots(
     return body
   })
 }
+
+/**
+ * Scientifically exact reverse-time Velocity Verlet pre-warming.
+ * Integrates cloned bodies backward by `steps * FIXED_DT` to seed each body's
+ * authentic physical N-body trail leading into t = 0, without altering any
+ * initial position, velocity, or snapshot by even 1e-15.
+ */
+export function prewarmPhysicalTrails(
+  bodies: readonly CelestialBody[],
+  gravityOpts: { gravity: number; softening: number },
+  maxTrailLength: number,
+  steps = 420,
+): void {
+  if (bodies.length === 0 || steps <= 0) return
+
+  const clones = bodies.map((b) => ({
+    x: b.position.x,
+    y: b.position.y,
+    vx: -b.velocity.x,
+    vy: -b.velocity.y,
+    ax: 0,
+    ay: 0,
+    mass: b.mass,
+  }))
+
+  const history: { x: number; y: number; speed: number }[][] = bodies.map((b) => [
+    { x: b.position.x, y: b.position.y, speed: Math.hypot(b.velocity.x, b.velocity.y) },
+  ])
+
+  const G = gravityOpts.gravity
+  const eps2 = gravityOpts.softening * gravityOpts.softening
+  const dt = PHYSICS_LIMITS.FIXED_DT
+  const minStep = PHYSICS_LIMITS.MIN_TRAIL_STEP_DIST
+
+  const calcAcc = () => {
+    for (let i = 0; i < clones.length; i++) {
+      clones[i]!.ax = 0
+      clones[i]!.ay = 0
+    }
+    for (let i = 0; i < clones.length; i++) {
+      const a = clones[i]!
+      for (let j = i + 1; j < clones.length; j++) {
+        const b = clones[j]!
+        const dx = b.x - a.x
+        const dy = b.y - a.y
+        const dist2 = dx * dx + dy * dy + eps2
+        const inv = G / (dist2 * Math.sqrt(dist2))
+        a.ax += dx * inv * b.mass
+        a.ay += dy * inv * b.mass
+        b.ax -= dx * inv * a.mass
+        b.ay -= dy * inv * a.mass
+      }
+      // Soft outer boundary containment matching forward physics
+      const r = Math.hypot(a.x, a.y)
+      if (r > PHYSICS_LIMITS.BOUNDARY_RADIUS) {
+        const pull = (r - PHYSICS_LIMITS.BOUNDARY_RADIUS) * PHYSICS_LIMITS.BOUNDARY_STIFFNESS
+        a.ax -= (a.x / r) * pull
+        a.ay -= (a.y / r) * pull
+      }
+    }
+  }
+
+  calcAcc()
+  const halfDt2 = 0.5 * dt * dt
+  const halfDt = 0.5 * dt
+
+  for (let s = 0; s < steps; s++) {
+    for (let i = 0; i < clones.length; i++) {
+      const c = clones[i]!
+      c.x += c.vx * dt + c.ax * halfDt2
+      c.y += c.vy * dt + c.ay * halfDt2
+      c.vx += c.ax * halfDt
+      c.vy += c.ay * halfDt
+    }
+    calcAcc()
+    for (let i = 0; i < clones.length; i++) {
+      const c = clones[i]!
+      c.vx += c.ax * halfDt
+      c.vy += c.ay * halfDt
+      const spd = Math.hypot(c.vx, c.vy)
+      if (spd > PHYSICS_LIMITS.MAX_SPEED) {
+        const sc = PHYSICS_LIMITS.MAX_SPEED / spd
+        c.vx *= sc
+        c.vy *= sc
+      }
+
+      if (s % 2 === 0) {
+        const list = history[i]!
+        const prev = list[list.length - 1]!
+        if (Math.hypot(c.x - prev.x, c.y - prev.y) >= minStep) {
+          list.push({ x: c.x, y: c.y, speed: Math.min(spd, PHYSICS_LIMITS.MAX_SPEED) })
+        }
+      }
+    }
+  }
+
+  for (let i = 0; i < bodies.length; i++) {
+    const rev = history[i]!.reverse()
+    bodies[i]!.trail = rev.length > maxTrailLength ? rev.slice(rev.length - maxTrailLength) : rev
+  }
+}
+

@@ -726,6 +726,79 @@ test('V2.2 7 independent Technogenic animation clocks advance smoothly from shar
   assert.ok(computeTechnogenicDetailLevel(18, true) < computeTechnogenicDetailLevel(18, false))
 })
 
+console.log('\n=== PART TOPOLOGY V2 · 8 COSMIC SIGNATURE COMPOSITIONS & TRAIL PREWARM TESTS ===')
+
+import { COSMIC_SIGNATURE_MAP } from '../src/data/cosmicSignatures'
+import { prewarmPhysicalTrails } from '../src/engine/generator/universeGenerator'
+
+test('TOPOLOGY.1 All 8 Cosmic Signatures define distinct camera compositions (PART 4) and macro dust profiles', () => {
+  const otc = COSMIC_SIGNATURE_MAP.ONE_TRUE_CENTER
+  const dbl = COSMIC_SIGNATURE_MAP.DOUBLE_GRAVITY
+  const mbt = COSMIC_SIGNATURE_MAP.MANY_BODY_THEORY
+  const dwl = COSMIC_SIGNATURE_MAP.DEEP_WELL
+  const oax = COSMIC_SIGNATURE_MAP.OFF_AXIS
+  const spf = COSMIC_SIGNATURE_MAP.SPIRAL_FIELD
+  const ddr = COSMIC_SIGNATURE_MAP.DEEP_DRIFT
+  const cha = COSMIC_SIGNATURE_MAP.CHAOTIC_ATTRACTOR
+
+  // Medium close (DEEP_WELL / ONE_TRUE_CENTER) vs Ultra wide (SPIRAL_FIELD / DEEP_DRIFT)
+  assert.ok(dwl.cameraComposition.zoomMultiplier > otc.cameraComposition.zoomMultiplier * 0.98)
+  assert.ok(otc.cameraComposition.zoomMultiplier > dbl.cameraComposition.zoomMultiplier)
+  assert.ok(dbl.cameraComposition.zoomMultiplier > spf.cameraComposition.zoomMultiplier)
+  assert.ok(spf.cameraComposition.zoomMultiplier > ddr.cameraComposition.zoomMultiplier)
+  // OFF-AXIS must have strong intentional camera displacement
+  assert.ok(Math.abs(oax.cameraComposition.offsetX) >= 140)
+  // SPIRAL_FIELD highest dust density, DEEP_DRIFT lowest dust density
+  assert.ok(spf.dustDensity >= 1.4 && ddr.dustDensity <= 0.45)
+  // MANY_BODY_THEORY & CHAOTIC_ATTRACTOR have >= 3 primary hubs
+  assert.ok(mbt.primaryBodyCount >= 3 && cha.primaryBodyCount >= 3)
+})
+
+test('TOPOLOGY.2 Reverse-time prewarmPhysicalTrails populates genuine curved N-body history without altering t=0 positions/velocities', () => {
+  const fixture = auditActive.sampleFixtures.double_gravity!
+  const res = generatePersonalGravityResult(fixture.answers)
+  const bound = bindResultToUniverseConfig(res)
+  const u = generateUniverseFromResult(res)
+  const beforeSnapshots = u.bodies.map((b) => ({
+    id: b.id,
+    x: b.position.x,
+    y: b.position.y,
+    vx: b.velocity.x,
+    vy: b.velocity.y,
+  }))
+
+  // DOUBLE GRAVITY twin primaries must be oriented horizontally (|dx| > |dy|)
+  const ranked = [...u.bodies].sort((a, b) => a.hierarchyRank - b.hierarchyRank)
+  assert.ok(
+    Math.abs(ranked[1]!.position.x - ranked[0]!.position.x) >
+      Math.abs(ranked[1]!.position.y - ranked[0]!.position.y),
+    'DOUBLE GRAVITY twin primaries should form horizontal dual-focus axis',
+  )
+
+  prewarmPhysicalTrails(
+    u.bodies,
+    {
+      gravity: bound.signatureConfig.motionProfile.gravity,
+      softening: bound.signatureConfig.motionProfile.softening,
+    },
+    bound.signatureConfig.motionProfile.trailLength,
+    360,
+  )
+
+  for (let i = 0; i < u.bodies.length; i++) {
+    const b = u.bodies[i]!
+    const orig = beforeSnapshots[i]!
+    assert.equal(b.position.x, orig.x)
+    assert.equal(b.position.y, orig.y)
+    assert.equal(b.velocity.x, orig.vx)
+    assert.equal(b.velocity.y, orig.vy)
+    assert.ok(b.trail.length >= 12, `${b.id} expected rich prewarmed trail, got ${b.trail.length}`)
+    const head = b.trail[b.trail.length - 1]!
+    assert.equal(head.x, orig.x)
+    assert.equal(head.y, orig.y)
+  }
+})
+
 console.log(`\n=== TEST SUMMARY: ${passed} passed, ${failed} failed ===`)
 if (failed > 0) {
   process.exit(1)

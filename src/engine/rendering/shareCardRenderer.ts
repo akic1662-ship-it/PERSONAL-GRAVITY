@@ -15,6 +15,7 @@ import {
   generateUniverseFromShareSnapshot,
 } from '../profile/universeBinding'
 import { renderCelestialBody } from './bodyRenderer'
+import { renderCosmicTopologyAndOrbits } from './cosmicTopologyRenderer'
 import { hexToRgba, renderGravitationalField } from './fieldRenderer'
 import { renderOrbitTrails } from './trailRenderer'
 
@@ -540,6 +541,18 @@ export async function renderPersonalGravityPoster(
       bound.signatureConfig.fieldParameters,
     )
   }
+
+  renderCosmicTopologyAndOrbits(ctx, camera, {
+    signature: bound.signatureConfig.id,
+    signatureConfig: bound.signatureConfig,
+    bodies,
+    gravityOptions: gOpts,
+    timeSec: 4.2,
+    showTrails: true,
+    trailsAlpha: 1,
+    dustAlpha: 1,
+    reducedMotion: false,
+  })
 
   renderOrbitTrails(ctx, camera, bodies, bound.signatureConfig.motionProfile.trailLength)
 
