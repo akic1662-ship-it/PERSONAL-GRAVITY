@@ -123,9 +123,13 @@ const showInteractivePanels = computed(
 
 function replaceBrowserSearch(search: string): void {
   if (typeof window === 'undefined') return
-  const url = new URL(window.location.href)
-  url.search = search
-  window.history.replaceState({}, '', url.toString())
+  try {
+    const url = new URL(window.location.href)
+    url.search = search
+    window.history.replaceState({}, '', url.toString())
+  } catch {
+    // Sandboxed iframe / srcdoc preview origins may disallow replaceState
+  }
 }
 
 function applyPersonalResultToStage(
