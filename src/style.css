@@ -1,0 +1,154 @@
+:root {
+  --bg-void: #06070a;
+  --surface-glass: rgba(10, 12, 16, 0.72);
+  --surface-glass-strong: rgba(11, 13, 18, 0.86);
+  --surface-hover: rgba(234, 231, 224, 0.07);
+  --surface-active: rgba(234, 231, 224, 0.13);
+
+  --hairline: rgba(234, 231, 224, 0.11);
+  --hairline-strong: rgba(234, 231, 224, 0.24);
+  --hairline-subtle: rgba(234, 231, 224, 0.06);
+
+  --ink-primary: #eae7e0;
+  --ink-secondary: rgba(234, 231, 224, 0.64);
+  --ink-muted: rgba(234, 231, 224, 0.38);
+  --ink-accent: #e5b98a;
+
+  --status-live: #9ab2ac;
+  --status-paused: #d7c07d;
+
+  --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-zh: 'Noto Sans SC', -apple-system, 'PingFang SC', 'Hiragino Sans GB', sans-serif;
+
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-pill: 999px;
+  --ease-instrument: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  font-family: var(--font-display);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: none;
+}
+
+button,
+input {
+  font-family: inherit;
+  color: inherit;
+}
+
+/* Precision Observatory Range Slider */
+.obs-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 20px;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+}
+
+.obs-slider:focus {
+  outline: none;
+}
+
+.obs-slider::-webkit-slider-runnable-track {
+  width: 100%;
+  height: 1px;
+  background: var(--hairline-strong);
+}
+
+.obs-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -4.5px;
+  border-radius: 50%;
+  background: var(--ink-primary);
+  border: 1.5px solid #06070a;
+  box-shadow: 0 0 0 1px rgba(234, 231, 224, 0.35);
+  transition: transform 140ms var(--ease-instrument), background-color 140ms var(--ease-instrument);
+}
+
+.obs-slider:hover::-webkit-slider-thumb,
+.obs-slider:active::-webkit-slider-thumb {
+  transform: scale(1.25);
+  background: #f7f4ec;
+}
+
+.obs-slider::-moz-range-track {
+  width: 100%;
+  height: 1px;
+  background: var(--hairline-strong);
+}
+
+.obs-slider::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ink-primary);
+  border: 1.5px solid #06070a;
+  box-shadow: 0 0 0 1px rgba(234, 231, 224, 0.35);
+  transition: transform 140ms var(--ease-instrument);
+}
+
+.obs-slider:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+}
+
+/* Subtle custom scrollbar for drawer on compact viewports */
+.obs-scroll::-webkit-scrollbar {
+  width: 3px;
+}
+.obs-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.obs-scroll::-webkit-scrollbar-thumb {
+  background: rgba(234, 231, 224, 0.16);
+  border-radius: 2px;
+}
+
+/* Vue Transitions */
+.obs-fade-enter-active,
+.obs-fade-leave-active {
+  transition: opacity 220ms var(--ease-instrument), transform 220ms var(--ease-instrument);
+}
+
+.obs-fade-enter-from,
+.obs-fade-leave-to {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+.obs-drawer-enter-active,
+.obs-drawer-leave-active {
+  transition: opacity 240ms var(--ease-instrument), transform 260ms var(--ease-instrument);
+}
+
+.obs-drawer-enter-from,
+.obs-drawer-leave-to {
+  opacity: 0;
+  transform: translateX(14px);
+}

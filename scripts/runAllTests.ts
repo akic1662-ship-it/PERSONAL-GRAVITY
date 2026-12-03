@@ -1,0 +1,742 @@
+import assert from 'node:assert/strict'
+import { CELESTIAL_BODY_CONFIGS, PHYSICS_LIMITS } from '../src/data/celestialBodies'
+import {
+  CLOSING_QUOTES,
+  GRAVITY_LABEL_COPY,
+  PAIRWISE_RELATIONSHIP_COPY,
+  SIGNATURE_COPY_LIBRARY,
+  SPECIAL_INSIGHT_RULES,
+  getPairwiseRelationship,
+  selectClosingQuote,
+} from '../src/data/profileCopyLibrary'
+import {
+  BEHAVIOR_SIGNAL_MAP,
+  DIMENSION_ID_TO_KEY,
+  DIMENSION_ORDER,
+  IDEAL_QUESTION_IDS,
+  OBSERVED_QUESTION_IDS,
+  QUESTION_BANK,
+  QUESTION_MAP,
+} from '../src/data/questionBank'
+import { computeAccelerations } from '../src/engine/physics/gravity'
+import { stepVelocityVerlet } from '../src/engine/physics/integrator'
+import {
+  decodeAnswersFromToken,
+  encodeAnswersToToken,
+  generatePersonalGravityResult,
+  validatePersonalGravityResult,
+} from '../src/engine/profile/profileGenerator'
+import { computeScoring, rankDimensionsStable } from '../src/engine/profile/scoringEngine'
+import {
+  ACTIVE_CLASSIFIER_THRESHOLDS,
+  SIGNATURE_PRIORITY_ORDER,
+  V1_INITIAL_THRESHOLDS,
+} from '../src/engine/profile/signatureClassifier'
+import {
+  bindResultToUniverseConfig,
+  generateUniverseFromResult,
+} from '../src/engine/profile/universeBinding'
+import type { AnswerMap, SignatureSlug } from '../src/types/profile'
+import { runExhaustiveSimulation } from './simulateDistribution'
+
+let passed = 0
+let failed = 0
+
+function test(name: string, fn: () => void): void {
+  try {
+    fn()
+    passed++
+    console.log(`  [PASS] ${name}`)
+  } catch (err) {
+    failed++
+    console.error(`  [FAIL] ${name}`)
+    console.error('        ', err instanceof Error ? err.message : err)
+  }
+}
+
+console.log('\n=== PART 9.1 · QUESTION BANK TESTS ===')
+
+test('9.1.1 Exactly 9 formal questions exist in order Q01..Q09', () => {
+  assert.equal(QUESTION_BANK.length, 9)
+  assert.deepEqual(
+    QUESTION_BANK.map((q) => q.id),
+    ['Q01', 'Q02', 'Q03', 'Q04', 'Q05', 'Q06', 'Q07', 'Q08', 'Q09'],
+  )
+})
+
+test('9.1.2 Total 43 unique option IDs; Q07 & Q08 have exactly 7 options; Q09 has 5; Q01..Q06 have 4', () => {
+  const seen = new Set<string>()
+  let total = 0
+  for (const q of QUESTION_BANK) {
+    for (const opt of q.options) {
+      assert.equal(seen.has(opt.id), false, `Duplicate option ID: ${opt.id}`)
+      seen.add(opt.id)
+      total++
+    }
+  }
+  assert.equal(total, 43)
+  assert.equal(QUESTION_MAP.Q07.options.length, 7)
+  assert.equal(QUESTION_MAP.Q08.options.length, 7)
+  assert.equal(QUESTION_MAP.Q09.options.length, 5)
+  for (const qid of ['Q01', 'Q02', 'Q03', 'Q04', 'Q05', 'Q06'] as const) {
+    assert.equal(QUESTION_MAP[qid].options.length, 4)
+  }
+})
+
+test('9.1.3 Every observed option vector has length 7 and sums strictly to 2', () => {
+  for (const qid of OBSERVED_QUESTION_IDS) {
+    const q = QUESTION_MAP[qid]
+    assert.equal(q.category, 'observed')
+    for (const opt of q.options) {
+      assert.equal(opt.vector.length, 7)
+      const sum = opt.vector.reduce((a, b) => a + b, 0)
+      assert.equal(sum, 2, `${opt.id} vector sum was ${sum}, expected 2`)
+      for (const v of opt.vector) {
+        assert.equal(v >= 0 && Number.isInteger(v), true)
+      }
+    }
+  }
+})
+
+test('9.1.4 Every ideal option (Q07 & Q08) contributes +2 to exactly one unique dimension covering all 7 dimensions', () => {
+  for (const qid of IDEAL_QUESTION_IDS) {
+    const q = QUESTION_MAP[qid]
+    assert.equal(q.category, 'ideal')
+    const covered = new Set<string>()
+    for (const opt of q.options) {
+      assert.equal(opt.vector.length, 7)
+      const nonZero = opt.vector.filter((v) => v > 0)
+      assert.equal(nonZero.length, 1, `${opt.id} must have exactly one non-zero entry`)
+      assert.equal(nonZero[0], 2, `${opt.id} ideal weight must be 2`)
+      assert.ok(opt.idealDimension)
+      const idx = DIMENSION_ORDER.indexOf(opt.idealDimension)
+      assert.equal(opt.vector[idx], 2)
+      covered.add(opt.idealDimension)
+    }
+    assert.equal(covered.size, 7, `${qid} must cover all 7 dimensions`)
+  }
+})
+
+test('9.1.5 All 25 auxiliary behavior signals are mapped across Q02..Q06 and Q09', () => {
+  const keys = Object.keys(BEHAVIOR_SIGNAL_MAP)
+  assert.equal(keys.length, 25)
+  const uniqueSignals = new Set(Object.values(BEHAVIOR_SIGNAL_MAP))
+  assert.equal(uniqueSignals.size, 25)
+})
+
+console.log('\n=== PART 9.2 · SCORING ENGINE TESTS ===')
+
+const SAMPLE_ANSWERS_A: AnswerMap = {
+  Q01: 'Q01_A',
+  Q02: 'Q02_D',
+  Q03: 'Q03_A',
+  Q04: 'Q04_C',
+  Q05: 'Q05_A',
+  Q06: 'Q06_B',
+  Q07: 'Q07_A',
+  Q08: 'Q08_B',
+  Q09: 'Q09_A',
+}
+
+test('9.2.1 Observed gravity profile sums to 100 and ideal profile sums to 100 with zero NaN/negative values', () => {
+  const s = computeScoring(SAMPLE_ANSWERS_A)
+  const gSum = Object.values(s.gravityProfile).reduce((a, b) => a + b, 0)
+  const iSum = Object.values(s.idealProfile).reduce((a, b) => a + b, 0)
+  assert.ok(Math.abs(gSum - 100) < 0.1, `gravity sum ${gSum}`)
+  assert.ok(Math.abs(iSum - 100) < 0.01, `ideal sum ${iSum}`)
+  for (const v of [...Object.values(s.gravityProfile), ...Object.values(s.idealProfile)]) {
+    assert.equal(Number.isFinite(v) && v >= 0, true)
+  }
+  assert.equal(s.idealProfile.autonomy, 50)
+  assert.equal(s.idealProfile.connection, 50)
+})
+
+test('9.2.2 Identical answers always yield identical scoring and result objects', () => {
+  const r1 = generatePersonalGravityResult(SAMPLE_ANSWERS_A)
+  const r2 = generatePersonalGravityResult(SAMPLE_ANSWERS_A)
+  assert.deepEqual(r1, r2)
+})
+
+test('9.2.3 Tie-breaking strictly follows fixed DIMENSION_ORDER [AU, CO, CR, AC, SE, EX, ME]', () => {
+  const tied = rankDimensionsStable({
+    AU: 14.29,
+    CO: 14.29,
+    CR: 28.57,
+    AC: 14.29,
+    SE: 0,
+    EX: 28.57,
+    ME: 0,
+  })
+  assert.deepEqual(tied, ['CR', 'EX', 'AU', 'CO', 'AC', 'SE', 'ME'])
+})
+
+test('9.2.4 URL token encode/decode is 100% lossless and rejects malformed tokens', () => {
+  const token = encodeAnswersToToken(SAMPLE_ANSWERS_A)
+  assert.equal(token.length, 9)
+  const decoded = decodeAnswersFromToken(token)
+  assert.deepEqual(decoded, SAMPLE_ANSWERS_A)
+  assert.equal(decodeAnswersFromToken('INVALID'), null)
+  assert.equal(decodeAnswersFromToken('ZZZZZZZZZ'), null)
+})
+
+console.log('\n=== PART 9.3 · CLASSIFIER & EXHAUSTIVE 1,003,520 TESTS ===')
+
+const auditInitial = runExhaustiveSimulation(V1_INITIAL_THRESHOLDS)
+const auditActive = runExhaustiveSimulation(ACTIVE_CLASSIFIER_THRESHOLDS)
+
+test('9.3.1 Exhaustive simulation covers all 1,003,520 combinations with 0 unclassified', () => {
+  assert.equal(auditInitial.totalCombinations, 1_003_520)
+  assert.equal(auditInitial.unclassifiedCount, 0)
+  assert.equal(auditActive.totalCombinations, 1_003_520)
+  assert.equal(auditActive.unclassifiedCount, 0)
+})
+
+test('9.3.2 All 8 Cosmic Signatures are reachable as winning signatures and verified via independent fixtures', () => {
+  assert.equal(auditActive.neverTriggered.length, 0)
+  for (const slug of SIGNATURE_PRIORITY_ORDER) {
+    const fixture = auditActive.sampleFixtures[slug]
+    assert.ok(fixture, `Missing independent fixture for ${slug}`)
+    const res = generatePersonalGravityResult(fixture.answers)
+    validatePersonalGravityResult(res)
+    assert.equal(res.signature.id, slug)
+  }
+})
+
+test('9.3.3 Calibrated V1 thresholds keep all 8 signatures in balanced 4%–20% range (no single dominant type)', () => {
+  for (const slug of SIGNATURE_PRIORITY_ORDER) {
+    const rate = auditActive.winningRates[slug]
+    assert.ok(rate >= 4.0 && rate <= 20.0, `${slug} rate ${rate}% out of healthy 4%–20% range`)
+  }
+})
+
+console.log('\n=== PART 9.4 · COPY ENGINE TESTS ===')
+
+test('9.4.1 All 8 Cosmic Signatures have non-empty English declarations & Chinese portrait intros', () => {
+  assert.equal(Object.keys(SIGNATURE_COPY_LIBRARY).length, 8)
+  for (const slug of SIGNATURE_PRIORITY_ORDER) {
+    const c = SIGNATURE_COPY_LIBRARY[slug]
+    assert.ok(c.name.length > 0 && c.subtitle.length > 0)
+    assert.ok(c.declaration.length > 10 && c.portraitIntro.length > 20)
+  }
+})
+
+test('9.4.2 All 7 Gravity Pull labels exist with non-empty unique share tags and descriptions', () => {
+  const tags = new Set<string>()
+  for (const id of DIMENSION_ORDER) {
+    const label = GRAVITY_LABEL_COPY[id]
+    assert.ok(label.shareTag.length > 0 && label.description.length > 10)
+    assert.equal(tags.has(label.shareTag), false)
+    tags.add(label.shareTag)
+  }
+})
+
+test('9.4.3 All 21 pairwise dual-gravity relationships exist and are order-independent', () => {
+  assert.equal(Object.keys(PAIRWISE_RELATIONSHIP_COPY).length, 21)
+  const seenKeys = new Set<string>()
+  for (let i = 0; i < DIMENSION_ORDER.length; i++) {
+    for (let j = i + 1; j < DIMENSION_ORDER.length; j++) {
+      const a = DIMENSION_ORDER[i]!
+      const b = DIMENSION_ORDER[j]!
+      const forward = getPairwiseRelationship(a, b)
+      const reverse = getPairwiseRelationship(b, a)
+      assert.deepEqual(forward, reverse)
+      assert.ok(forward.title.length > 0 && forward.copy.length > 5)
+      seenKeys.add(forward.key)
+    }
+  }
+  assert.equal(seenKeys.size, 21)
+})
+
+test('9.4.4 Closing quote selector never repeats the previous quote and covers curated list', () => {
+  assert.equal(CLOSING_QUOTES.length, 6)
+  for (const slug of SIGNATURE_PRIORITY_ORDER) {
+    const first = selectClosingQuote(slug, 'AU', 'CO')
+    const second = selectClosingQuote(slug, 'AU', 'CO', first)
+    assert.notEqual(first, second)
+  }
+})
+
+test('9.4.5 Special insight rules produce zero contradictions with active signature across all 8 fixtures', () => {
+  assert.equal(SPECIAL_INSIGHT_RULES.length, 7)
+  for (const slug of SIGNATURE_PRIORITY_ORDER) {
+    const fixture = auditActive.sampleFixtures[slug]!
+    const res = generatePersonalGravityResult(fixture.answers)
+    if (res.insights.special) {
+      assert.ok(res.insights.special.title.length > 0 && res.insights.special.copy.length > 8)
+      if (res.signature.id === 'off_axis') {
+        assert.notEqual(res.insights.special.id, 'in_alignment')
+      }
+      if (res.signature.id === 'one_true_center') {
+        assert.notEqual(res.insights.special.id, 'no_fixed_center')
+      }
+    }
+  }
+})
+
+console.log('\n=== PART 9.5 · UNIVERSE GENERATOR BINDING TESTS ===')
+
+test('9.5.1 All 8 signature fixtures bind cleanly to UniverseGenerator, produce all 7 celestial bodies, and stay stable for 2000 Verlet steps', () => {
+  for (const slug of SIGNATURE_PRIORITY_ORDER) {
+    const fixture = auditActive.sampleFixtures[slug]!
+    const result = generatePersonalGravityResult(fixture.answers)
+    const bound = bindResultToUniverseConfig(result)
+    const u1 = generateUniverseFromResult(result)
+    const u2 = generateUniverseFromResult(result)
+
+    // Same seed + profile reproduces byte-identical initial universe
+    assert.deepEqual(u1.initialSnapshots, u2.initialSnapshots)
+
+    // All 7 celestial bodies exist
+    assert.equal(u1.bodies.length, 7, `${slug} expected 7 bodies, got ${u1.bodies.length}`)
+    const ids = new Set(u1.bodies.map((b) => b.id))
+    for (const cfg of CELESTIAL_BODY_CONFIGS) {
+      assert.ok(ids.has(cfg.id), `${slug} missing body ${cfg.id}`)
+    }
+
+    // 2000-step physics stability check
+    const gOpts = {
+      gravity: bound.signatureConfig.motionProfile.gravity,
+      softening: bound.signatureConfig.motionProfile.softening,
+    }
+    computeAccelerations(u1.bodies, gOpts, null)
+    for (let step = 0; step < 2000; step++) {
+      stepVelocityVerlet(u1.bodies, PHYSICS_LIMITS.FIXED_DT, gOpts, bound.signatureConfig.motionProfile.trailLength, null)
+    }
+    for (const b of u1.bodies) {
+      assert.equal(Number.isFinite(b.position.x) && Number.isFinite(b.position.y), true)
+      assert.equal(Number.isFinite(b.velocity.x) && Number.isFinite(b.velocity.y), true)
+      assert.ok(Math.hypot(b.velocity.x, b.velocity.y) <= PHYSICS_LIMITS.MAX_SPEED + 1)
+    }
+  }
+})
+
+test('9.5.2 Different 7D profile scores measurably change generated body hierarchy and mass distribution', () => {
+  const ansA = auditActive.sampleFixtures.one_true_center!.answers
+  const ansB: AnswerMap = {
+    Q01: 'Q01_B',
+    Q02: 'Q02_B',
+    Q03: 'Q03_A',
+    Q04: 'Q04_B',
+    Q05: 'Q05_B',
+    Q06: 'Q06_B',
+    Q07: 'Q07_B',
+    Q08: 'Q08_B',
+    Q09: 'Q09_B',
+  }
+  const rA = generatePersonalGravityResult(ansA)
+  const rB = generatePersonalGravityResult(ansB)
+  const uA = generateUniverseFromResult(rA)
+  const uB = generateUniverseFromResult(rB)
+  const primaryA = uA.bodies.find((b) => b.hierarchyRank === 0)!
+  const primaryB = uB.bodies.find((b) => b.hierarchyRank === 0)!
+  assert.equal(primaryB.id, 'CO')
+  assert.notEqual(
+    JSON.stringify(uA.initialSnapshots),
+    JSON.stringify(uB.initialSnapshots),
+  )
+  assert.ok(primaryA.mass > 0 && primaryB.mass > 0)
+})
+
+console.log('\n=== PART M6 · SECURITY, QUESTIONNAIRE LOCK, KINSOKU & COPY TESTS ===')
+
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { rmSync } from 'node:fs'
+import { FileShareStore } from '../server/shareStore'
+import {
+  buildPublicShareSnapshot,
+  sanitizeAndValidatePublicShareSnapshot,
+} from '../src/engine/profile/shareSnapshot'
+import {
+  commitScheduledAdvance,
+  createQuestionnaireState,
+  selectOptionInState,
+  stepPreviousQuestion,
+  submitQuestionnaireState,
+} from '../src/engine/profile/questionnaireState'
+import { wrapTextLinesWithKinsoku } from '../src/engine/rendering/shareCardRenderer'
+
+test('M6-01.1 PublicShareSnapshot sanitizer strips & rejects all private fields (answers, signals, idealProfile, tensionIndex)', () => {
+  const res = generatePersonalGravityResult(SAMPLE_ANSWERS_A)
+  const pub = buildPublicShareSnapshot(res, { includeGravityProfile: true })
+  const json = JSON.stringify(pub)
+  assert.equal(json.includes('"answers"'), false)
+  assert.equal(json.includes('"signals"'), false)
+  assert.equal(json.includes('"idealProfile"'), false)
+  assert.equal(json.includes('"tensionIndex"'), false)
+  assert.equal(json.includes('Q01_A'), false)
+
+  // Attempting to inject forbidden private keys must throw
+  assert.throws(() => sanitizeAndValidatePublicShareSnapshot({ ...pub, answers: SAMPLE_ANSWERS_A }))
+  assert.throws(() => sanitizeAndValidatePublicShareSnapshot({ ...pub, signals: [] }))
+})
+
+test('M6-01.2 FileShareStore creates opaque high-entropy shareId, rejects unauthorized revocation, and enforces real server revocation', () => {
+  const tmpFile = join(tmpdir(), `pg-share-test-${Date.now()}.json`)
+  try {
+    const store = new FileShareStore(tmpFile)
+    const res = generatePersonalGravityResult(SAMPLE_ANSWERS_A)
+    const snapshot = buildPublicShareSnapshot(res, { includeGravityProfile: false })
+
+    const created = store.createShare(snapshot)
+    assert.ok(created.shareId.length >= 20, 'shareId must be high-entropy opaque token')
+    assert.ok(created.manageToken.length >= 32, 'manageToken must be high-entropy secret')
+    assert.notEqual(created.shareId, created.manageToken)
+    assert.equal(created.shareId.includes(encodeAnswersToToken(SAMPLE_ANSWERS_A)), false)
+
+    // Public fetch returns active sanitized snapshot (gravityProfile=null as user opted out)
+    const fetched = store.getPublicShare(created.shareId)
+    assert.equal(fetched.kind, 'active')
+    if (fetched.kind === 'active') {
+      assert.equal(fetched.record.snapshot.cosmicId, res.share.cosmicId)
+      assert.equal(fetched.record.snapshot.gravityProfile, null)
+    }
+
+    // Unauthorized revocation attempts fail cleanly without affecting active share
+    assert.equal(store.revokeShare(created.shareId, '').kind, 'unauthorized')
+    assert.equal(store.revokeShare(created.shareId, 'wrong-token-12345').kind, 'unauthorized')
+    assert.equal(store.getPublicShare(created.shareId).kind, 'active')
+
+    // Authorized revocation permanently revokes & purges snapshot (410 state)
+    const rev = store.revokeShare(created.shareId, created.manageToken)
+    assert.equal(rev.kind, 'revoked')
+    const afterRevoke = store.getPublicShare(created.shareId)
+    assert.equal(afterRevoke.kind, 'revoked')
+
+    // Reloading store from disk preserves revoked state
+    const reloadedStore = new FileShareStore(tmpFile)
+    assert.equal(reloadedStore.getPublicShare(created.shareId).kind, 'revoked')
+  } finally {
+    rmSync(tmpFile, { force: true })
+  }
+})
+
+test('M6-02.1 30ms rapid consecutive clicks on same option cannot skip Q02 or double-advance', () => {
+  const st = createQuestionnaireState()
+  const c1 = selectOptionInState(st, 'Q01', 'Q01_A')
+  assert.equal(c1.accepted, true)
+  assert.equal(st.isLocked, true)
+
+  // Rapid duplicate click before transition completes
+  const c2 = selectOptionInState(st, 'Q01', 'Q01_A')
+  assert.equal(c2.accepted, false)
+  assert.equal(c2.reason, 'locked')
+
+  // Commit scheduled advance once -> strictly lands on Q02, never Q03
+  assert.equal(commitScheduledAdvance(st, 'Q01'), true)
+  assert.equal(st.currentQuestionId, 'Q02')
+  assert.equal(st.isLocked, false)
+  // Stale timer commit is ignored
+  assert.equal(commitScheduledAdvance(st, 'Q01'), false)
+  assert.equal(st.currentQuestionId, 'Q02')
+})
+
+test('M6-02.2 Rapid consecutive clicks on different options cannot overwrite locked selection', () => {
+  const st = createQuestionnaireState()
+  assert.equal(selectOptionInState(st, 'Q01', 'Q01_A').accepted, true)
+  const overwriteAttempt = selectOptionInState(st, 'Q01', 'Q01_D')
+  assert.equal(overwriteAttempt.accepted, false)
+  assert.equal(st.answersById.Q01, 'Q01_A')
+})
+
+test('M6-02.3 Rapid consecutive multi-question submission records all 9 answers by QuestionId with zero skips', () => {
+  const st = createQuestionnaireState()
+  const seq: [keyof AnswerMap, AnswerMap[keyof AnswerMap]][] = [
+    ['Q01', 'Q01_A'],
+    ['Q02', 'Q02_D'],
+    ['Q03', 'Q03_A'],
+    ['Q04', 'Q04_C'],
+    ['Q05', 'Q05_A'],
+    ['Q06', 'Q06_B'],
+    ['Q07', 'Q07_A'],
+    ['Q08', 'Q08_B'],
+    ['Q09', 'Q09_A'],
+  ]
+  for (const [qid, opt] of seq) {
+    assert.equal(st.currentQuestionId, qid)
+    const r = selectOptionInState(st, qid, opt)
+    assert.equal(r.accepted, true)
+    // Attempt immediate rapid extra click
+    assert.equal(selectOptionInState(st, qid, opt).accepted, qid === 'Q09')
+    if (r.shouldScheduleAdvance) {
+      assert.equal(commitScheduledAdvance(st, qid), true)
+    }
+  }
+  const sub = submitQuestionnaireState(st)
+  assert.equal(sub.ok, true)
+  assert.deepEqual(sub.answers, SAMPLE_ANSWERS_A)
+  // Duplicate submit blocked
+  assert.equal(submitQuestionnaireState(st).ok, false)
+})
+
+test('M6-02.4 Q09 submit with missing answer shows explicit message and auto-locates first unanswered question', () => {
+  const st = createQuestionnaireState()
+  st.answersById.Q01 = 'Q01_A'
+  // Intentionally omit Q02 and Q05
+  st.answersById.Q03 = 'Q03_A'
+  st.answersById.Q04 = 'Q04_A'
+  st.answersById.Q06 = 'Q06_A'
+  st.answersById.Q07 = 'Q07_A'
+  st.answersById.Q08 = 'Q08_A'
+  st.answersById.Q09 = 'Q09_A'
+  st.currentQuestionId = 'Q09'
+
+  const sub = submitQuestionnaireState(st)
+  assert.equal(sub.ok, false)
+  assert.equal(sub.firstMissingQuestionId, 'Q02')
+  assert.equal(st.currentQuestionId, 'Q02')
+  assert.ok(sub.errorMessage && sub.errorMessage.includes('02'))
+
+  // Previous button safely unlocks if stepping back
+  assert.equal(stepPreviousQuestion(st), true)
+  assert.equal(st.currentQuestionId, 'Q01')
+})
+
+test('M6-04 & M6-05 Kinsoku wrapper forbids line-start punctuation and all 8 fixtures have 50-90 char poster descriptions', () => {
+  const sample = '你的宇宙由多种力量共同构成。不同的追求、关系与可能性都拥有自己的位置，没有一种力量能够完整定义你。'
+  const lines = wrapTextLinesWithKinsoku((s) => s.length * 26, sample, 888)
+  for (const line of lines) {
+    assert.equal(/^[，。、；：！？》」”）】]/.test(line), false, `Orphan leading punctuation in: "${line}"`)
+  }
+
+  for (const slug of SIGNATURE_PRIORITY_ORDER) {
+    const f = auditActive.sampleFixtures[slug as SignatureSlug]!
+    const res = generatePersonalGravityResult(f.answers)
+    assert.ok(
+      res.share.description.length >= 50 && res.share.description.length <= 90,
+      `${slug} share.description length ${res.share.description.length} outside [50, 90]`,
+    )
+  }
+})
+
+console.log('\n=== PART M6.5 · MOTION ART DIRECTION, REVEAL & ZERO-JITTER LABEL TESTS ===')
+
+import {
+  DEFAULT_MOTION_CONFIG,
+  createCompleteRevealEnvelope,
+  evaluateRevealEnvelope,
+} from '../src/engine/motion/motionConfig'
+import { CameraController } from '../src/engine/interaction/cameraController'
+import {
+  createLabelLayoutCache,
+  renderBodyLabels,
+} from '../src/engine/rendering/bodyRenderer'
+
+test('M6.5.1 DEFAULT_MOTION_CONFIG slows physics to 20% and defines decoupled independent layer clocks', () => {
+  assert.equal(DEFAULT_MOTION_CONFIG.simulationTimeScale, 0.2)
+  assert.ok(
+    DEFAULT_MOTION_CONFIG.simulationTimeScale >= 0.15 &&
+      DEFAULT_MOTION_CONFIG.simulationTimeScale <= 0.25,
+    'simulationTimeScale must sit in majestic 15%-25% range',
+  )
+  assert.ok(DEFAULT_MOTION_CONFIG.backgroundTimeScale > 0 && DEFAULT_MOTION_CONFIG.backgroundTimeScale <= 0.4)
+  assert.ok(DEFAULT_MOTION_CONFIG.dustTimeScale > 0 && DEFAULT_MOTION_CONFIG.dustTimeScale <= 0.5)
+  assert.ok(DEFAULT_MOTION_CONFIG.orbitalParticleTimeScale > DEFAULT_MOTION_CONFIG.simulationTimeScale)
+  assert.ok(DEFAULT_MOTION_CONFIG.stellarPulseTimeScale > 0 && DEFAULT_MOTION_CONFIG.stellarPulseTimeScale <= 0.5)
+  assert.ok(DEFAULT_MOTION_CONFIG.lensingTimeScale > 0 && DEFAULT_MOTION_CONFIG.lensingTimeScale <= 0.5)
+  assert.ok(DEFAULT_MOTION_CONFIG.atmosphereTimeScale > 0 && DEFAULT_MOTION_CONFIG.atmosphereTimeScale <= 0.4)
+  assert.ok(DEFAULT_MOTION_CONFIG.revealDuration >= 5.0 && DEFAULT_MOTION_CONFIG.revealDuration <= 7.0)
+  assert.ok(DEFAULT_MOTION_CONFIG.quickRevealDuration > 0 && DEFAULT_MOTION_CONFIG.quickRevealDuration <= 1.5)
+})
+
+test('M6.5.2 5-stage Cosmic Reveal envelope progresses monotonically, supports quick reveal and reduced-motion skip', () => {
+  const env = createCompleteRevealEnvelope()
+  // Stage windows over 6.0s: THE_VOID (0-1.08), FIRST_LIGHT (1.08-2.40), GRAVITY (2.40-3.84), ORBIT (3.84-5.04), REVELATION (5.04-6.0)
+  const samples = [0.4, 1.8, 3.0, 4.4, 5.5, 6.2]
+  const expectedStages = [
+    'THE_VOID',
+    'FIRST_LIGHT',
+    'GRAVITY',
+    'ORBIT',
+    'REVELATION',
+    'COMPLETE',
+  ]
+  for (let i = 0; i < samples.length; i++) {
+    evaluateRevealEnvelope(samples[i]!, 'full', DEFAULT_MOTION_CONFIG, false, env)
+    assert.equal(env.stage, expectedStages[i], `t=${samples[i]}s expected ${expectedStages[i]}, got ${env.stage}`)
+  }
+
+  // At t=0.4s (THE_VOID), deep space awakens while primary body & UI remain hidden
+  evaluateRevealEnvelope(0.4, 'full', DEFAULT_MOTION_CONFIG, false, env)
+  assert.ok(env.deepSpaceAlpha > 0)
+  assert.equal(env.primaryBodyAlpha, 0)
+  assert.equal(env.uiRevealProgress, 0)
+
+  // At t=3.0s (GRAVITY), primary body illuminates before secondary bodies finish materializing
+  evaluateRevealEnvelope(3.0, 'full', DEFAULT_MOTION_CONFIG, false, env)
+  assert.ok(env.primaryBodyAlpha > 0.4)
+  assert.ok(env.primaryBodyAlpha > env.secondaryBodyAlpha)
+
+  // At t=6.2s (COMPLETE), all layers reach 1.0
+  evaluateRevealEnvelope(6.2, 'full', DEFAULT_MOTION_CONFIG, false, env)
+  assert.equal(env.isActive, false)
+  assert.equal(env.deepSpaceAlpha, 1)
+  assert.equal(env.primaryBodyAlpha, 1)
+  assert.equal(env.secondaryBodyAlpha, 1)
+  assert.equal(env.trailsAlpha, 1)
+  assert.equal(env.labelsAlpha, 1)
+  assert.equal(env.uiRevealProgress, 1)
+
+  // Quick reveal completes in <= 1.5s
+  evaluateRevealEnvelope(1.45, 'quick', DEFAULT_MOTION_CONFIG, false, env)
+  assert.equal(env.stage, 'COMPLETE')
+  assert.equal(env.isActive, false)
+
+  // prefers-reduced-motion skips straight to COMPLETE at t=0
+  evaluateRevealEnvelope(0, 'full', DEFAULT_MOTION_CONFIG, true, env)
+  assert.equal(env.stage, 'COMPLETE')
+  assert.equal(env.isActive, false)
+  assert.equal(env.uiRevealProgress, 1)
+})
+
+test('M6.5.3 60-second continuous observation produces 0 label layout flips/jumps and ~20% slow orbital pace', () => {
+  const res = generatePersonalGravityResult(SAMPLE_ANSWERS_A)
+  const bound = bindResultToUniverseConfig(res)
+  const uSlow = generateUniverseFromResult(res)
+  const uFast = generateUniverseFromResult(res)
+
+  const gOpts = {
+    gravity: bound.signatureConfig.motionProfile.gravity,
+    softening: bound.signatureConfig.motionProfile.softening,
+  }
+  computeAccelerations(uSlow.bodies, gOpts, null)
+  computeAccelerations(uFast.bodies, gOpts, null)
+
+  const camera = new CameraController()
+  camera.setViewport(1440, 900)
+  const cache = createLabelLayoutCache()
+  const mockCtx = {
+    save() {},
+    restore() {},
+    beginPath() {},
+    moveTo() {},
+    lineTo() {},
+    arc() {},
+    stroke() {},
+    fill() {},
+    fillText() {},
+    measureText(t: string) {
+      return { width: t.length * 6.2 }
+    },
+    font: '',
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    globalAlpha: 1,
+    textAlign: 'left',
+    textBaseline: 'middle',
+  } as unknown as CanvasRenderingContext2D
+
+  // Frame 0 initializes stable label slots
+  renderBodyLabels(mockCtx, camera, uSlow.bodies, true, cache, 1, 1)
+  const initialSlotsSnapshot = JSON.stringify(Array.from(cache.slots.entries()))
+  assert.equal(cache.slots.size, 7)
+
+  // Step 60 real seconds: slow simulation uses simulationTimeScale=0.20 (12s physics), fast uses 1.0 (60s physics)
+  const slowSteps = Math.round((60 * DEFAULT_MOTION_CONFIG.simulationTimeScale) / PHYSICS_LIMITS.FIXED_DT)
+  const fastSteps = Math.round(60 / PHYSICS_LIMITS.FIXED_DT)
+
+  let slowTravel = 0
+  let fastTravel = 0
+
+  for (let s = 0; s < slowSteps; s++) {
+    const prevX = uSlow.bodies[1]!.position.x
+    const prevY = uSlow.bodies[1]!.position.y
+    stepVelocityVerlet(uSlow.bodies, PHYSICS_LIMITS.FIXED_DT, gOpts, 140, null)
+    slowTravel += Math.hypot(uSlow.bodies[1]!.position.x - prevX, uSlow.bodies[1]!.position.y - prevY)
+    if (s % 24 === 0) {
+      renderBodyLabels(mockCtx, camera, uSlow.bodies, true, cache, 1, 1)
+      assert.equal(
+        JSON.stringify(Array.from(cache.slots.entries())),
+        initialSlotsSnapshot,
+        `Label slot jumped/flipped at slow physics step ${s}`,
+      )
+    }
+  }
+
+  for (let s = 0; s < fastSteps; s++) {
+    const prevX = uFast.bodies[1]!.position.x
+    const prevY = uFast.bodies[1]!.position.y
+    stepVelocityVerlet(uFast.bodies, PHYSICS_LIMITS.FIXED_DT, gOpts, 140, null)
+    fastTravel += Math.hypot(uFast.bodies[1]!.position.x - prevX, uFast.bodies[1]!.position.y - prevY)
+  }
+
+  const speedRatio = slowTravel / fastTravel
+  assert.ok(
+    speedRatio >= 0.14 && speedRatio <= 0.28,
+    `Expected ~0.20 orbital travel ratio over 60s, got ${speedRatio.toFixed(3)}`,
+  )
+})
+
+console.log('\n=== PART V2 · TECHNOGENIC CELESTIAL BODIES TESTS ===')
+
+import {
+  TECHNOGENIC_BODY_LIST,
+  TECHNOGENIC_BODY_SPECS,
+} from '../src/data/technogenicBodies'
+import {
+  createTechnogenicClocks,
+  updateTechnogenicClocks,
+} from '../src/engine/motion/motionConfig'
+import { computeTechnogenicDetailLevel } from '../src/engine/rendering/technogenicOverlayRenderer'
+
+test('V2.1 All 7 Technogenic celestial bodies define unique shader indices, distinct 6-layer specs, and mechanical rings + micro-satellites', () => {
+  assert.equal(TECHNOGENIC_BODY_LIST.length, 7)
+  const seenIdx = new Set<number>()
+  const seenTopo = new Set<number>()
+  for (const spec of TECHNOGENIC_BODY_LIST) {
+    assert.equal(TECHNOGENIC_BODY_SPECS[spec.id], spec)
+    assert.equal(seenIdx.has(spec.shaderIndex), false, `Duplicate shaderIndex for ${spec.id}`)
+    seenIdx.add(spec.shaderIndex)
+    seenTopo.add(spec.topoStyle)
+    assert.ok(spec.rings.length >= 2, `${spec.id} should define >=2 segmented mechanical rings`)
+    assert.ok(spec.satellites.length >= 2, `${spec.id} should define >=2 orbiting micro-satellites`)
+    assert.ok(spec.shellOpacity > 0.3 && spec.shellOpacity < 0.9)
+    assert.ok(spec.latCount >= 6 && spec.lonCount >= 9)
+  }
+  assert.equal(seenTopo.size, 7, 'All 7 bodies must have distinct surface topography styles')
+  // Verify key distinctive traits from spec
+  assert.equal(TECHNOGENIC_BODY_SPECS.CR.hasEnergyJets, true)
+  assert.ok(TECHNOGENIC_BODY_SPECS.EX.satellites.length >= 4)
+  assert.equal(TECHNOGENIC_BODY_SPECS.ME.nestedShells, 3)
+  assert.equal(TECHNOGENIC_BODY_SPECS.CO.satellites.some((s) => s.coupledTwin), true)
+})
+
+test('V2.2 7 independent Technogenic animation clocks advance smoothly from shared clock and honor prefers-reduced-motion', () => {
+  const normal = createTechnogenicClocks()
+  const reduced = createTechnogenicClocks()
+  updateTechnogenicClocks(10, DEFAULT_MOTION_CONFIG, false, normal)
+  updateTechnogenicClocks(10, DEFAULT_MOTION_CONFIG, true, reduced)
+
+  const keys = [
+    'corePulse',
+    'shellRotation',
+    'gridScan',
+    'ringRotation',
+    'energyFlow',
+    'satelliteOrbit',
+    'signalRipple',
+  ] as const
+  for (const k of keys) {
+    assert.ok(normal[k] > 0, `${k} must advance positively`)
+    assert.ok(reduced[k] < normal[k] * 0.2, `${k} must attenuate strongly under prefers-reduced-motion`)
+  }
+  // Automatic zoom & mobile LOD scaling
+  assert.ok(computeTechnogenicDetailLevel(6, false) < computeTechnogenicDetailLevel(32, false))
+  assert.ok(computeTechnogenicDetailLevel(18, true) < computeTechnogenicDetailLevel(18, false))
+})
+
+console.log(`\n=== TEST SUMMARY: ${passed} passed, ${failed} failed ===`)
+if (failed > 0) {
+  process.exit(1)
+}
+
+// Print the 8 verified independent fixture tokens for documentation
+console.log('\nVerified 8-Signature Independent Fixtures:')
+for (const slug of SIGNATURE_PRIORITY_ORDER) {
+  const f = auditActive.sampleFixtures[slug as SignatureSlug]!
+  const res = generatePersonalGravityResult(f.answers)
+  console.log(
+    `  ${slug.padEnd(18)} token=${encodeAnswersToToken(f.answers)}  cosmicId=${res.share.cosmicId}  top=${DIMENSION_ID_TO_KEY[res.metrics.primaryDimension]}/${DIMENSION_ID_TO_KEY[res.metrics.secondaryDimension]}`,
+  )
+}

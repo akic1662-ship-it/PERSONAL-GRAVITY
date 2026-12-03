@@ -1,0 +1,967 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
+import { GRAVITY_LABEL_COPY } from '../../data/profileCopyLibrary'
+import { DIMENSION_ID_TO_KEY, DIMENSION_KEY_TO_ID, DIMENSION_ORDER } from '../../data/questionBank'
+import { buildPublicShareUrl } from '../../engine/profile/shareClient'
+import type { PersonalGravityResult } from '../../types/profile'
+import type { LocalShareRecord, PublicShareSnapshot } from '../../types/share'
+
+const props = defineProps<{
+  open: boolean
+  result: PersonalGravityResult | null
+  sharedSnapshot: PublicShareSnapshot | null
+  shareRecord: LocalShareRecord | null
+  isPublishingShare: boolean
+  isRevokingShare: boolean
+  shareError: string | null
+}>()
+
+const emit = defineEmits<{
+  (e: 'close'): void
+  (e: 'open-poster'): void
+  (e: 'retake'): void
+  (e: 'publish-share', includeGravityProfile: boolean): void
+  (e: 'revoke-share'): void
+}>()
+
+const showPublishConfirm = ref(false)
+const includeGravityInShare = ref(true)
+const showRevokeConfirm = ref(false)
+const copyState = ref<'idle' | 'copied' | 'manual'>('idle')
+
+const isSharedVisitorMode = computed(() => !props.result && Boolean(props.sharedSnapshot))
+
+const activeCosmicId = computed(
+  () => props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? '',
+)
+const activeSignature = computed(
+  () => props.result?.signature ?? props.sharedSnapshot?.signature ?? null,
+)
+const activeGravityLabels = computed(
+  () => props.result?.gravityLabels ?? props.sharedSnapshot?.gravityLabels ?? null,
+)
+const activeGravityProfile = computed(
+  () => props.result?.gravityProfile ?? props.sharedSnapshot?.gravityProfile ?? null,
+)
+const activeIdealProfile = computed(() => props.result?.idealProfile ?? null)
+
+const portraitIntro = computed(
+  () => props.result?.portrait.intro ?? props.sharedSnapshot?.portrait.intro ?? '',
+)
+const portraitCorePull = computed(
+  () => props.result?.portrait.corePull ?? props.sharedSnapshot?.portrait.corePull ?? '',
+)
+const relationshipTitle = computed(
+  () =>
+    props.result?.insights.relationshipTitle ??
+    props.sharedSnapshot?.portrait.relationshipTitle ??
+    '',
+)
+const relationshipCopy = computed(
+  () =>
+    props.result?.insights.relationshipCopy ??
+    props.sharedSnapshot?.portrait.relationshipCopy ??
+    '',
+)
+const closingQuote = computed(
+  () => props.result?.portrait.closing ?? props.sharedSnapshot?.portrait.closing ?? '',
+)
+
+const activePublicShareUrl = computed(() => {
+  if (!props.shareRecord || props.shareRecord.status !== 'active') return ''
+  return buildPublicShareUrl(props.shareRecord.shareId)
+})
+
+const pullCards = computed(() => {
+  const labels = activeGravityLabels.value
+  if (!labels) return []
+  const roles = [
+    { role: 'PRIMARY PULL', key: labels.primary },
+    { role: 'SECONDARY PULL', key: labels.secondary },
+    { role: 'HIDDEN PULL', key: labels.hidden },
+  ] as const
+
+  return roles.map((item) => {
+    const id = DIMENSION_KEY_TO_ID[item.key]
+    const copy = GRAVITY_LABEL_COPY[id]
+    const body = CELESTIAL_BODY_MAP[id]
+    const score = activeGravityProfile.value ? activeGravityProfile.value[item.key] : null
+    return {
+      role: item.role,
+      id,
+      shareTag: copy.shareTag,
+      nameZh: copy.nameZh,
+      description: copy.description,
+      color: body.color,
+      score,
+    }
+  })
+})
+
+const profileRows = computed(() => {
+  const gp = activeGravityProfile.value
+  if (!gp) return []
+  const ideal = activeIdealProfile.value
+  const rows = DIMENSION_ORDER.map((id) => {
+    const key = DIMENSION_ID_TO_KEY[id]
+    const body = CELESTIAL_BODY_MAP[id]
+    return {
+      id,
+      nameEn: body.nameEn,
+      nameZh: GRAVITY_LABEL_COPY[id].nameZh,
+      color: body.color,
+      observed: gp[key],
+      ideal: ideal ? ideal[key] : 0,
+    }
+  })
+  return rows.sort((a, b) => b.observed - a.observed)
+})
+
+function openPublishConfirm(): void {
+  showPublishConfirm.value = true
+  showRevokeConfirm.value = false
+}
+
+function confirmPublish(): void {
+  showPublishConfirm.value = false
+  emit('publish-share', includeGravityInShare.value)
+}
+
+function confirmRevoke(): void {
+  showRevokeConfirm.value = false
+  emit('revoke-share')
+}
+
+async function copyPublicLink(): Promise<void> {
+  const text = activePublicShareUrl.value
+  if (!text) return
+
+  let succeeded = false
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      succeeded = true
+    }
+  } catch {
+    succeeded = false
+  }
+
+  if (!succeeded) {
+    try {
+      const ta = document.createElement('textarea')
+      ta.value = text
+      ta.setAttribute('readonly', '')
+      ta.style.position = 'fixed'
+      ta.style.opacity = '0'
+      document.body.appendChild(ta)
+      ta.select()
+      succeeded = document.execCommand('copy')
+      document.body.removeChild(ta)
+    } catch {
+      succeeded = false
+    }
+  }
+
+  copyState.value = succeeded ? 'copied' : 'manual'
+  window.setTimeout(() => {
+    if (copyState.value === 'copied') {
+      copyState.value = 'idle'
+    }
+  }, 2200)
+}
+</script>
+
+<template>
+  <Transition name="portrait-slide">
+    <aside
+      v-if="open && activeSignature"
+      id="portrait-drawer"
+      class="portrait-drawer"
+      aria-label="Personal Gravity inner portrait"
+    >
+      <header class="drawer-head">
+        <div class="head-meta">
+          <span class="kicker">
+            {{ isSharedVisitorMode ? 'SHARED ARCHIVE' : 'INNER PORTRAIT' }} · {{ activeCosmicId }}
+          </span>
+          <h2 class="sig-name">{{ activeSignature.name }}</h2>
+          <p class="sig-sub">{{ activeSignature.subtitle }}</p>
+        </div>
+
+        <button
+          id="btn-close-portrait"
+          type="button"
+          class="close-btn"
+          title="Collapse portrait panel"
+          aria-label="Collapse portrait panel"
+          @click="emit('close')"
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+            <path d="M2 2L10 10M10 2L2 10" stroke="currentColor" stroke-width="1.2" />
+          </svg>
+        </button>
+      </header>
+
+      <div class="drawer-scroll">
+        <!-- M6-05 Top: Short Identity Declaration ONLY (no duplicate body copy) -->
+        <section class="block top-declaration-block">
+          <p class="declaration">“{{ activeSignature.declaration }}”</p>
+        </section>
+
+        <!-- M6-05 Middle 1: Primary / Secondary / Hidden Gravity Pulls -->
+        <section class="block">
+          <span class="block-label">THREE GRAVITY PULLS</span>
+          <div class="pulls-stack">
+            <div v-for="pull in pullCards" :key="pull.role" class="pull-card">
+              <div class="pull-top">
+                <span class="pull-role">
+                  <span class="pull-dot" :style="{ backgroundColor: pull.color }" />
+                  {{ pull.role }}
+                </span>
+                <span v-if="pull.score !== null" class="pull-pct">{{ pull.score.toFixed(1) }}%</span>
+              </div>
+              <div class="pull-title-row">
+                <span class="pull-tag">{{ pull.shareTag }}</span>
+                <span class="pull-zh">{{ pull.nameZh }}</span>
+              </div>
+              <p class="pull-desc">{{ pull.description }}</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- M6-05 Middle 2: Full Structural Portrait (appears ONCE, zero overlap with cards below) -->
+        <section class="block">
+          <span class="block-label">COSMIC PORTRAIT</span>
+          <p id="portrait-intro-copy" class="portrait-copy">{{ portraitIntro }}</p>
+          <p v-if="portraitCorePull" id="portrait-core-pull" class="portrait-sub-copy">
+            {{ portraitCorePull }}
+          </p>
+        </section>
+
+        <!-- Dual-Gravity Relationship (unique copy, never duplicated in top intro) -->
+        <section class="block">
+          <span class="block-label">DUAL-GRAVITY RELATIONSHIP</span>
+          <div class="insight-card">
+            <h3 class="insight-title">{{ relationshipTitle }}</h3>
+            <p id="relationship-copy" class="insight-copy">{{ relationshipCopy }}</p>
+          </div>
+        </section>
+
+        <!-- Private Special Discovery (creator only, unique copy, never in public share snapshot) -->
+        <section v-if="result?.insights.special" class="block">
+          <span class="block-label accent">SPECIAL DISCOVERY · 仅自己可见</span>
+          <div class="insight-card special">
+            <h3 class="insight-title">{{ result.insights.special.title }}</h3>
+            <p id="special-discovery-copy" class="insight-copy">{{ result.insights.special.copy }}</p>
+          </div>
+        </section>
+
+        <!-- 7D Gravity Profile (optional in shared view if creator opted in) -->
+        <section v-if="profileRows.length > 0" class="block">
+          <div class="block-head-row">
+            <span class="block-label">
+              {{ activeIdealProfile ? '7D GRAVITY vs IDEAL' : '7D GRAVITY PROFILE' }}
+            </span>
+            <span class="block-legend">
+              <span class="leg-real">■ 现实</span>
+              <span v-if="activeIdealProfile" class="leg-ideal">◆ 理想</span>
+            </span>
+          </div>
+
+          <div class="bars-list">
+            <div v-for="row in profileRows" :key="row.id" class="bar-row">
+              <div class="bar-meta">
+                <span class="bar-name">
+                  <span class="pull-dot" :style="{ backgroundColor: row.color }" />
+                  <span class="bar-id">{{ row.id }}</span>
+                  <span class="bar-zh">{{ row.nameZh }}</span>
+                </span>
+                <span class="bar-nums">
+                  <span>{{ row.observed.toFixed(1) }}%</span>
+                  <span v-if="row.ideal > 0" class="ideal-chip">理想 {{ row.ideal }}%</span>
+                </span>
+              </div>
+              <div class="bar-track">
+                <div
+                  class="bar-fill"
+                  :style="{
+                    width: `${Math.min(100, row.observed * 2.1)}%`,
+                    backgroundColor: row.color,
+                  }"
+                />
+                <span
+                  v-if="row.ideal > 0"
+                  class="ideal-marker"
+                  :style="{ left: `${Math.min(96, row.ideal * 0.92)}%` }"
+                  :title="`Ideal ${row.ideal}%`"
+                />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Closing Quote -->
+        <p class="closing-line">{{ closingQuote }}</p>
+
+        <!-- M6-01: Privacy-Safe Server Share & Revocation Controls (Creator Only) -->
+        <section v-if="result" id="share-control-panel" class="share-panel">
+          <div class="block-head-row">
+            <span class="block-label accent">PRIVACY-SAFE SHARE</span>
+            <span v-if="shareRecord?.status === 'active'" class="status-pill live">PUBLISHED</span>
+            <span v-else-if="shareRecord?.status === 'revoked'" class="status-pill revoked">REVOKED</span>
+          </div>
+
+          <p v-if="shareError" id="share-error-msg" class="share-error">{{ shareError }}</p>
+
+          <!-- State A: Active Published Share Link -->
+          <div v-if="shareRecord && shareRecord.status === 'active'" class="published-box">
+            <input
+              id="published-share-url"
+              type="text"
+              class="share-url-input"
+              readonly
+              :value="activePublicShareUrl"
+              aria-label="Published opaque share URL"
+              @focus="($event.target as HTMLInputElement).select()"
+            />
+            <p class="privacy-note">
+              此链接使用随机 Share ID，仅公开脱敏画像，不包含 9 题原始答案或隐藏行为信号。
+            </p>
+            <div class="actions-row">
+              <button id="btn-copy-share-url" type="button" class="action-btn" @click="copyPublicLink">
+                {{
+                  copyState === 'copied'
+                    ? 'COPIED ✓'
+                    : copyState === 'manual'
+                      ? '请手动复制上方链接'
+                      : 'COPY SHARE LINK'
+                }}
+              </button>
+              <button
+                v-if="!showRevokeConfirm"
+                id="btn-revoke-share"
+                type="button"
+                class="action-btn danger"
+                :disabled="isRevokingShare"
+                @click="showRevokeConfirm = true"
+              >
+                REVOKE SHARE
+              </button>
+              <button
+                v-else
+                id="btn-confirm-revoke"
+                type="button"
+                class="action-btn danger-solid"
+                :disabled="isRevokingShare"
+                @click="confirmRevoke"
+              >
+                {{ isRevokingShare ? 'REVOKING…' : 'CONFIRM REVOKE' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- State B: Explicit Publish Confirmation Flow -->
+          <div v-else-if="showPublishConfirm" id="publish-confirm-box" class="confirm-box">
+            <p class="confirm-title">确认发布脱敏分享快照</p>
+            <ul class="confirm-list">
+              <li>将公开：宇宙类型、公开画像文案、三个引力标签、宇宙参数与 Cosmic ID</li>
+              <li>绝不上传：9 道题原始答案、理想分、隐藏行为信号与私人发现</li>
+              <li>管理凭证仅保存在当前设备，可随时在服务端永久撤销链接</li>
+            </ul>
+            <label class="checkbox-row">
+              <input
+                id="chk-include-gravity"
+                v-model="includeGravityInShare"
+                type="checkbox"
+              />
+              <span>同时公开七维引力分数分布 (GRAVITY PROFILE)</span>
+            </label>
+            <div class="actions-row">
+              <button
+                type="button"
+                class="action-btn"
+                :disabled="isPublishingShare"
+                @click="showPublishConfirm = false"
+              >
+                CANCEL
+              </button>
+              <button
+                id="btn-confirm-publish"
+                type="button"
+                class="action-btn primary"
+                :disabled="isPublishingShare"
+                @click="confirmPublish"
+              >
+                {{ isPublishingShare ? 'PUBLISHING…' : 'CONFIRM & PUBLISH' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- State C: Not Yet Published or Previously Revoked -->
+          <div v-else class="unpublished-box">
+            <p v-if="shareRecord?.status === 'revoked'" class="privacy-note">
+              旧分享链接已在服务端永久撤销。如需再次分享，可发布新的随机 Share ID。
+            </p>
+            <button
+              id="btn-open-publish-confirm"
+              type="button"
+              class="action-btn"
+              @click="openPublishConfirm"
+            >
+              PUBLISH SHARE LINK · 生成公开分享链接
+            </button>
+          </div>
+        </section>
+
+        <!-- Primary Actions -->
+        <div class="actions-stack">
+          <button id="btn-open-poster" type="button" class="action-btn primary" @click="emit('open-poster')">
+            SAVE HD POSTER PNG
+          </button>
+          <button id="btn-retake-test" type="button" class="action-btn" @click="emit('retake')">
+            {{ isSharedVisitorMode ? 'EXPLORE MY OWN GRAVITY · 生成我的宇宙' : 'RETAKE TEST · 重新探索' }}
+          </button>
+        </div>
+
+        <p class="disclaimer">
+          本结果由固定规则与确定性算法生成，属于原创自我探索与生成式艺术画像，并非临床心理量表或人格诊断。
+        </p>
+      </div>
+    </aside>
+  </Transition>
+</template>
+
+<style scoped>
+.portrait-drawer {
+  position: fixed;
+  top: 64px;
+  right: 20px;
+  bottom: 84px;
+  width: 364px;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-md);
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.62);
+  z-index: 28;
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+.drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 15px 16px 12px;
+  border-bottom: 1px solid var(--hairline-subtle);
+  flex-shrink: 0;
+}
+
+.head-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.15em;
+  color: var(--ink-accent);
+}
+
+.sig-name {
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: var(--ink-primary);
+  line-height: 1.15;
+}
+
+.sig-sub {
+  font-family: var(--font-zh);
+  font-size: 11.5px;
+  color: var(--ink-secondary);
+}
+
+.close-btn {
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.close-btn:hover {
+  color: var(--ink-primary);
+  background: var(--surface-hover);
+}
+
+.drawer-scroll {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 14px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.drawer-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.drawer-scroll::-webkit-scrollbar-thumb {
+  background: rgba(234, 231, 224, 0.16);
+  border-radius: 2px;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.top-declaration-block {
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--hairline-subtle);
+}
+
+.block-head-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.block-label {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.15em;
+  color: var(--ink-muted);
+}
+
+.block-label.accent {
+  color: var(--ink-accent);
+}
+
+.block-legend {
+  display: inline-flex;
+  gap: 8px;
+  font-family: var(--font-zh);
+  font-size: 9.5px;
+  color: var(--ink-muted);
+}
+
+.leg-ideal {
+  color: var(--ink-accent);
+}
+
+.declaration {
+  font-size: 13.5px;
+  font-style: italic;
+  color: var(--ink-accent);
+  letter-spacing: 0.02em;
+  line-height: 1.45;
+}
+
+.portrait-copy {
+  font-family: var(--font-zh);
+  font-size: 12.5px;
+  line-height: 1.68;
+  color: var(--ink-primary);
+}
+
+.portrait-sub-copy {
+  font-family: var(--font-zh);
+  font-size: 11.5px;
+  line-height: 1.62;
+  color: var(--ink-secondary);
+}
+
+.pulls-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.pull-card {
+  padding: 9px 10px;
+  background: rgba(234, 231, 224, 0.026);
+  border: 1px solid var(--hairline-subtle);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pull-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+}
+
+.pull-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pull-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pull-pct {
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-secondary);
+}
+
+.pull-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.pull-tag {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  color: var(--ink-primary);
+}
+
+.pull-zh {
+  font-family: var(--font-zh);
+  font-size: 10.5px;
+  color: var(--ink-secondary);
+}
+
+.pull-desc {
+  font-family: var(--font-zh);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+
+.insight-card {
+  padding: 10px 11px;
+  background: rgba(234, 231, 224, 0.025);
+  border-left: 2px solid var(--hairline-strong);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.insight-card.special {
+  background: rgba(229, 185, 138, 0.065);
+  border-left-color: var(--ink-accent);
+}
+
+.insight-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ink-primary);
+  margin-bottom: 4px;
+}
+
+.insight-copy {
+  font-family: var(--font-zh);
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.bars-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bar-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.bar-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+}
+
+.bar-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.bar-id {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-primary);
+}
+
+.bar-zh {
+  font-family: var(--font-zh);
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.bar-nums {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ideal-chip {
+  font-family: var(--font-zh);
+  font-size: 9px;
+  color: var(--ink-accent);
+}
+
+.bar-track {
+  position: relative;
+  width: 100%;
+  height: 4px;
+  background: rgba(234, 231, 224, 0.08);
+  border-radius: 2px;
+}
+
+.bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  opacity: 0.88;
+}
+
+.ideal-marker {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 6px;
+  background: var(--ink-accent);
+  transform: translate(-50%, -50%) rotate(45deg);
+  box-shadow: 0 0 6px rgba(229, 185, 138, 0.75);
+}
+
+.closing-line {
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline-subtle);
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--ink-secondary);
+}
+
+.share-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px;
+  background: rgba(6, 7, 10, 0.56);
+  border: 1px solid var(--hairline-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.status-pill {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.12em;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+}
+
+.status-pill.live {
+  color: #9ab2ac;
+  background: rgba(154, 178, 172, 0.14);
+}
+
+.status-pill.revoked {
+  color: #df8a58;
+  background: rgba(223, 138, 88, 0.14);
+}
+
+.share-error {
+  font-family: var(--font-zh);
+  font-size: 11px;
+  color: #df8a58;
+}
+
+.published-box,
+.confirm-box,
+.unpublished-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.share-url-input {
+  width: 100%;
+  height: 30px;
+  padding: 0 9px;
+  background: rgba(234, 231, 224, 0.04);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  color: var(--ink-primary);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.privacy-note {
+  font-family: var(--font-zh);
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.confirm-title {
+  font-family: var(--font-zh);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.confirm-list {
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--font-zh);
+  font-size: 10.5px;
+  line-height: 1.48;
+  color: var(--ink-secondary);
+}
+
+.checkbox-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-zh);
+  font-size: 10.5px;
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.actions-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+
+.action-btn {
+  height: 34px;
+  padding: 0 10px;
+  background: rgba(234, 231, 224, 0.04);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: all 140ms var(--ease-instrument);
+}
+
+.action-btn:hover:not(:disabled) {
+  color: var(--ink-primary);
+  border-color: var(--hairline-strong);
+  background: var(--surface-hover);
+}
+
+.action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.action-btn.primary {
+  background: var(--ink-accent);
+  border-color: var(--ink-accent);
+  color: #06070a;
+  font-weight: 500;
+}
+
+.action-btn.primary:hover:not(:disabled) {
+  background: #f0ca9e;
+  border-color: #f0ca9e;
+  color: #06070a;
+}
+
+.action-btn.danger {
+  color: #e69d73;
+  border-color: rgba(223, 138, 88, 0.35);
+}
+
+.action-btn.danger:hover:not(:disabled) {
+  background: rgba(223, 138, 88, 0.12);
+  border-color: rgba(223, 138, 88, 0.6);
+}
+
+.action-btn.danger-solid {
+  background: #b84b2a;
+  border-color: #b84b2a;
+  color: #f7f4ec;
+}
+
+.disclaimer {
+  font-family: var(--font-zh);
+  font-size: 10px;
+  line-height: 1.5;
+  color: var(--ink-muted);
+}
+
+.portrait-slide-enter-active,
+.portrait-slide-leave-active {
+  transition: opacity 180ms var(--ease-instrument), transform 220ms var(--ease-instrument);
+}
+
+.portrait-slide-enter-from,
+.portrait-slide-leave-to {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+@media (max-width: 720px) {
+  .portrait-drawer {
+    top: auto;
+    right: 10px;
+    left: 10px;
+    bottom: 72px;
+    width: auto;
+    max-width: none;
+    max-height: 58dvh;
+  }
+
+  .portrait-slide-enter-from,
+  .portrait-slide-leave-to {
+    transform: translateY(16px);
+  }
+}
+</style>

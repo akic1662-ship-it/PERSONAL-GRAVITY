@@ -1,0 +1,26 @@
+{
+  "name": "personal-gravity",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc -b && vite build",
+    "preview": "vite preview",
+    "server": "node scripts/runTs.mjs server/shareServer.ts",
+    "test": "node scripts/runTs.mjs scripts/runAllTests.ts",
+    "audit:distribution": "node scripts/runTs.mjs scripts/simulateDistribution.ts"
+  },
+  "dependencies": {
+    "pixi.js": "^8.23.0",
+    "vue": "^3.5.46"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "@vue/tsconfig": "^0.9.1",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.0",
+    "vue-tsc": "^3.3.14"
+  }
+}
