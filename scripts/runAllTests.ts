@@ -64,7 +64,7 @@ test('9.1.1 Exactly 9 formal questions exist in order Q01..Q09', () => {
   )
 })
 
-test('9.1.2 Total 43 unique option IDs; Q07 & Q08 have exactly 7 options; Q09 has 5; Q01..Q06 have 4', () => {
+test('9.1.2 Total 44 unique option IDs; Q07 & Q08 have exactly 7 options; Q01 & Q09 have 5; Q02..Q06 have 4', () => {
   const seen = new Set<string>()
   let total = 0
   for (const q of QUESTION_BANK) {
@@ -74,11 +74,12 @@ test('9.1.2 Total 43 unique option IDs; Q07 & Q08 have exactly 7 options; Q09 ha
       total++
     }
   }
-  assert.equal(total, 43)
+  assert.equal(total, 44)
+  assert.equal(QUESTION_MAP.Q01.options.length, 5)
   assert.equal(QUESTION_MAP.Q07.options.length, 7)
   assert.equal(QUESTION_MAP.Q08.options.length, 7)
   assert.equal(QUESTION_MAP.Q09.options.length, 5)
-  for (const qid of ['Q01', 'Q02', 'Q03', 'Q04', 'Q05', 'Q06'] as const) {
+  for (const qid of ['Q02', 'Q03', 'Q04', 'Q05', 'Q06'] as const) {
     assert.equal(QUESTION_MAP[qid].options.length, 4)
   }
 })
@@ -173,21 +174,21 @@ test('9.2.3 Tie-breaking strictly follows fixed DIMENSION_ORDER [AU, CO, CR, AC,
 test('9.2.4 URL token encode/decode is 100% lossless and rejects malformed tokens', () => {
   const token = encodeAnswersToToken(SAMPLE_ANSWERS_A)
   assert.equal(token.length, 9)
-  const decoded = decodeAnswersFromToken(token)
+  const decoded = decodeAnswersFromToken(token, '2.0')
   assert.deepEqual(decoded, SAMPLE_ANSWERS_A)
-  assert.equal(decodeAnswersFromToken('INVALID'), null)
-  assert.equal(decodeAnswersFromToken('ZZZZZZZZZ'), null)
+  assert.equal(decodeAnswersFromToken('INVALID', '2.0'), null)
+  assert.equal(decodeAnswersFromToken('ZZZZZZZZZ', '2.0'), null)
 })
 
-console.log('\n=== PART 9.3 · CLASSIFIER & EXHAUSTIVE 1,003,520 TESTS ===')
+console.log('\n=== PART 9.3 · CLASSIFIER & EXHAUSTIVE 1,254,400 TESTS ===')
 
 const auditInitial = runExhaustiveSimulation(V1_INITIAL_THRESHOLDS)
 const auditActive = runExhaustiveSimulation(ACTIVE_CLASSIFIER_THRESHOLDS)
 
-test('9.3.1 Exhaustive simulation covers all 1,003,520 combinations with 0 unclassified', () => {
-  assert.equal(auditInitial.totalCombinations, 1_003_520)
+test('9.3.1 Exhaustive simulation covers all 1,254,400 combinations with 0 unclassified', () => {
+  assert.equal(auditInitial.totalCombinations, 1_254_400)
   assert.equal(auditInitial.unclassifiedCount, 0)
-  assert.equal(auditActive.totalCombinations, 1_003_520)
+  assert.equal(auditActive.totalCombinations, 1_254_400)
   assert.equal(auditActive.unclassifiedCount, 0)
 })
 
@@ -202,9 +203,11 @@ test('9.3.2 All 8 Cosmic Signatures are reachable as winning signatures and veri
   }
 })
 
-test('9.3.3 Calibrated V1 thresholds keep all 8 signatures in balanced 4%–20% range (no single dominant type)', () => {
+const auditLegacy = runExhaustiveSimulation(ACTIVE_CLASSIFIER_THRESHOLDS, '1.0')
+
+test('9.3.3 Legacy question bank and calibrated V1 thresholds keep all 8 signatures in balanced 4%–20% range (no single dominant type)', () => {
   for (const slug of SIGNATURE_PRIORITY_ORDER) {
-    const rate = auditActive.winningRates[slug]
+    const rate = auditLegacy.winningRates[slug]
     assert.ok(rate >= 4.0 && rate <= 20.0, `${slug} rate ${rate}% out of healthy 4%–20% range`)
   }
 })
@@ -797,6 +800,84 @@ test('TOPOLOGY.2 Reverse-time prewarmPhysicalTrails populates genuine curved N-b
     assert.equal(head.x, orig.x)
     assert.equal(head.y, orig.y)
   }
+})
+
+console.log('\n=== M7 · CROSS-QUESTION PORTRAITS ===')
+
+const portraitFor = (token: string) => generatePersonalGravityResult(decodeAnswersFromToken(token, '2.0')!)
+
+test('M7.1 Q01 vectors match the five new options and legacy Q01 retains its original result', () => {
+  assert.deepEqual(QUESTION_MAP.Q01.options.map((option) => option.vector), [
+    [0, 0, 1, 1, 0, 0, 0], [0, 2, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 2, 0],
+    [0, 0, 0, 0, 2, 0, 0], [0, 0, 0, 0, 0, 0, 2],
+  ])
+  const legacyAnswers = decodeAnswersFromToken('AAAAAAAAA', '1.0')!
+  const legacy = generatePersonalGravityResult(legacyAnswers, { questionBankVersion: '1.0' })
+  assert.equal(legacy.share.cosmicId, 'PG-DWL-245698')
+  assert.equal(legacy.gravityPortrait, undefined)
+  assert.equal(sanitizeAndValidatePublicShareSnapshot(buildPublicShareSnapshot(legacy)).version, '1.0')
+  assert.equal(decodeAnswersFromToken('EAAAAAAAA', '1.0'), null)
+  assert.ok(decodeAnswersFromToken('EAAAAAAAA', '2.0'))
+  assert.notDeepEqual(legacy.gravityProfile, portraitFor('AAAAAAAAA').gravityProfile)
+})
+
+test('M7.2 All eight signatures have distinct reproducible five-module portraits with independent evidence', () => {
+  const fingerprints = new Set<string>()
+  for (const slug of SIGNATURE_PRIORITY_ORDER) {
+    const { answers } = auditActive.sampleFixtures[slug]!
+    const result = generatePersonalGravityResult(answers)
+    const portrait = result.gravityPortrait!
+    assert.deepEqual(portrait, generatePersonalGravityResult(answers, { previousClosingQuote: 'prior' }).gravityPortrait)
+    assert.deepEqual(portrait.modules.map(({ id }) => id), ['center', 'orbit', 'tension', 'outer', 'next'])
+    assert.equal(new Set(portrait.modules.map(({ description }) => description)).size, 5)
+    for (const module of portrait.modules) {
+      assert.ok(module.evidenceQuestionIds.length >= 2)
+      assert.equal(new Set(module.evidenceQuestionIds).size, module.evidenceQuestionIds.length)
+      assert.ok(module.evidenceQuestionIds.every((qid) => Boolean(answers[qid])))
+    }
+    fingerprints.add(JSON.stringify(portrait.modules))
+  }
+  assert.equal(fingerprints.size, 8)
+})
+
+test('M7.3 Reality follows Q09 independently of ideal value and hypothetical relationship responses', () => {
+  const a = portraitFor('BDADDBFAB').gravityPortrait!
+  const b = portraitFor('BDDDDBDCD').gravityPortrait!
+  assert.match(a.modules[1]!.headline, /陪伴/)
+  assert.match(b.modules[1]!.headline, /整理/)
+  const idealsChanged = portraitFor('BDADDBDCB').gravityPortrait!
+  assert.deepEqual(a.modules[1], idealsChanged.modules[1])
+  assert.notEqual(a.modules[4]!.headline, idealsChanged.modules[4]!.headline)
+})
+
+test('M7.4 Special tension and outer pull require corroboration and have neutral paths', () => {
+  const result = portraitFor('CDADDBFAD').gravityPortrait!
+  assert.equal(result.modules[2]!.triggeredCopyId, 'tension.securityExploration')
+  assert.equal(result.modules[3]!.triggeredCopyId, 'outer.EX.thought')
+  assert.equal(portraitFor('CDAADBFAD').gravityPortrait!.modules[2]!.triggeredCopyId, 'tension.quiet')
+  assert.equal(portraitFor('CDADDBFAC').gravityPortrait!.modules[3]!.triggeredCopyId, 'outer.quiet')
+  assert.equal(portraitFor('EDADDBDCD').gravityPortrait!.modules[3]!.triggeredCopyId, 'outer.quiet')
+  assert.equal(portraitFor('BBABBBBBB').gravityPortrait!.modules[2]!.triggeredCopyId, 'tension.alignment')
+})
+
+test('M7.5 Every Q02/Q07/Q08/Q09 share variant has a complete first-person portrait within 50–90 characters', () => {
+  for (const work of QUESTION_MAP.Q02.options)
+    for (const ideal of QUESTION_MAP.Q07.options)
+      for (const postcard of QUESTION_MAP.Q08.options)
+        for (const time of QUESTION_MAP.Q09.options) {
+          const result = portraitFor(`A${work.letter}AAAA${ideal.letter}${postcard.letter}${time.letter}`)
+          const { description } = result.share
+          assert.ok(description.length >= 50 && description.length <= 90, description)
+          assert.match(description, /^我的引力中心.*我的现实轨迹.*我正在寻找.+。$/)
+        }
+})
+
+test('M7.6 Public snapshot preserves the statement and omits private module evidence', () => {
+  const result = portraitFor('CDADDBFAD')
+  const snapshot = sanitizeAndValidatePublicShareSnapshot(buildPublicShareSnapshot(result))
+  assert.equal(snapshot.portrait.statement, result.gravityPortrait!.statement)
+  assert.equal(snapshot.portrait.shareDescription, result.share.description)
+  assert.equal(JSON.stringify(snapshot).includes('tension.securityExploration'), false)
 })
 
 console.log(`\n=== TEST SUMMARY: ${passed} passed, ${failed} failed ===`)

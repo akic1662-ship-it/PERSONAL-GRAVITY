@@ -331,6 +331,7 @@ onBeforeUnmount(() => {
 }
 
 .q-prompt {
+  white-space: pre-line;
   font-family: var(--font-zh);
   font-size: 14px;
   line-height: 1.75;

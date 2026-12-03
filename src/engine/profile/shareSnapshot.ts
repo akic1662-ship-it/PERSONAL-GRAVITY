@@ -7,7 +7,7 @@ import {
 import type { CelestialBodyId, DimensionScores } from '../../types/universe'
 import { bindResultToUniverseConfig } from './universeBinding'
 
-export const SHARE_RENDER_VERSION = '1.0'
+export const SHARE_RENDER_VERSION = '2.0'
 
 const VALID_DIMENSION_KEYS = new Set<DimensionKey>([
   'autonomy',
@@ -37,10 +37,11 @@ export function buildPublicShareSnapshot(
   options: BuildPublicShareOptions = { includeGravityProfile: true },
 ): PublicShareSnapshot {
   const bound = bindResultToUniverseConfig(result)
+  const portrait = result.gravityPortrait
 
   return {
     version: result.version,
-    renderVersion: SHARE_RENDER_VERSION,
+    renderVersion: portrait ? SHARE_RENDER_VERSION : '1.0',
     cosmicId: result.share.cosmicId,
     seed: result.visual.seed,
     signature: {
@@ -57,13 +58,14 @@ export function buildPublicShareSnapshot(
       hidden: result.gravityLabels.hidden,
     },
     portrait: {
-      headline: result.portrait.headline,
-      intro: result.portrait.intro,
-      corePull: result.portrait.corePull,
-      relationshipTitle: result.insights.relationshipTitle,
-      relationshipCopy: result.insights.relationshipCopy,
+      ...(portrait ? { statement: portrait.statement } : {}),
+      headline: portrait ? result.signature.name : result.portrait.headline,
+      intro: portrait?.shareDescription ?? result.portrait.intro,
+      corePull: portrait?.statement ?? result.portrait.corePull,
+      relationshipTitle: portrait ? 'INNER GRAVITY' : result.insights.relationshipTitle,
+      relationshipCopy: portrait?.shareDescription ?? result.insights.relationshipCopy,
       shareDescription: result.share.description,
-      closing: result.portrait.closing,
+      closing: portrait?.futureDeclaration ?? result.portrait.closing,
     },
     universeConfig: {
       signatureId: bound.signatureId,
@@ -182,6 +184,7 @@ export function sanitizeAndValidatePublicShareSnapshot(raw: unknown): PublicShar
   if (
     !portrait ||
     typeof portrait !== 'object' ||
+    (portrait.statement !== undefined && !isNonEmptyString(portrait.statement, 120)) ||
     !isNonEmptyString(portrait.headline, 120) ||
     !isNonEmptyString(portrait.intro, 300) ||
     !isNonEmptyString(portrait.corePull, 300) ||
@@ -248,6 +251,7 @@ export function sanitizeAndValidatePublicShareSnapshot(raw: unknown): PublicShar
       hidden: labels.hidden as DimensionKey,
     },
     portrait: {
+      ...(typeof portrait.statement === 'string' ? { statement: portrait.statement.trim() } : {}),
       headline: (portrait.headline as string).trim(),
       intro: (portrait.intro as string).trim(),
       corePull: (portrait.corePull as string).trim(),

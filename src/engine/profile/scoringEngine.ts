@@ -4,7 +4,8 @@ import {
   DIRECT_QUESTION_IDS,
   IDEAL_QUESTION_IDS,
   OBSERVED_QUESTION_IDS,
-  OPTION_MAP,
+  getQuestionDefinition,
+  QUESTION_BANK_VERSION,
   QUESTION_ORDER,
   REFLECTIVE_QUESTION_IDS,
   TENSION_OPTION_IDS,
@@ -15,6 +16,7 @@ import type {
   BehaviorSignalId,
   ClassifierMetrics,
   DimensionProfileRecord,
+  QuestionBankVersion,
   QuestionId,
   ScoringResult,
 } from '../../types/profile'
@@ -62,14 +64,13 @@ export function rankDimensionsStable(
 /**
  * Validate that all 9 questions have valid, matching option IDs.
  */
-export function validateAnswers(answers: Partial<AnswerMap>): asserts answers is AnswerMap {
+export function validateAnswers(answers: Partial<AnswerMap>, version: QuestionBankVersion = QUESTION_BANK_VERSION): asserts answers is AnswerMap {
   for (const qid of QUESTION_ORDER) {
     const optId = answers[qid]
     if (!optId) {
       throw new Error(`Missing answer for question ${qid}`)
     }
-    const entry = OPTION_MAP[optId]
-    if (!entry || entry.questionId !== qid) {
+    if (!getQuestionDefinition(qid, version).options.some((option) => option.id === optId)) {
       throw new Error(`Invalid option "${optId}" for question ${qid}`)
     }
   }
@@ -81,8 +82,8 @@ export function validateAnswers(answers: Partial<AnswerMap>): asserts answers is
  * from IDEAL PROFILE (Q07 + Q08, raw sum = 4) and extracts all classifier metrics
  * and auxiliary behavioral signals.
  */
-export function computeScoring(answers: AnswerMap): ScoringResult {
-  validateAnswers(answers)
+export function computeScoring(answers: AnswerMap, version: QuestionBankVersion = QUESTION_BANK_VERSION): ScoringResult {
+  validateAnswers(answers, version)
 
   const observedRaw = createZeroRaw()
   const idealRaw = createZeroRaw()
@@ -92,7 +93,7 @@ export function computeScoring(answers: AnswerMap): ScoringResult {
   const signalTracker = new Map<BehaviorSignalId, { count: number; sources: QuestionId[] }>()
 
   for (const qid of OBSERVED_QUESTION_IDS) {
-    const opt = OPTION_MAP[answers[qid]].option
+    const opt = getQuestionDefinition(qid, version).options.find((option) => option.id === answers[qid])!
     for (let i = 0; i < DIMENSION_ORDER.length; i++) {
       const dim = DIMENSION_ORDER[i]!
       const delta = opt.vector[i]!
@@ -117,7 +118,7 @@ export function computeScoring(answers: AnswerMap): ScoringResult {
   }
 
   for (const qid of IDEAL_QUESTION_IDS) {
-    const opt = OPTION_MAP[answers[qid]].option
+    const opt = getQuestionDefinition(qid, version).options.find((option) => option.id === answers[qid])!
     for (let i = 0; i < DIMENSION_ORDER.length; i++) {
       const dim = DIMENSION_ORDER[i]!
       idealRaw[dim] += opt.vector[i]!

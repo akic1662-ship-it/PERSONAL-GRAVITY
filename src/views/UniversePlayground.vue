@@ -53,10 +53,10 @@ const isRevokingShare = ref(false)
 const shareError = ref<string | null>(null)
 
 const portraitOpen = ref(false)
+const portraitUniverseHost = ref<HTMLElement | null>(null)
 const posterModalOpen = ref(false)
 const labOpen = ref(false)
 const prototypeLabOpen = ref(false)
-const lastClosingQuote = ref<string | null>(null)
 const pendingRevealMode = ref<RevealMode>('none')
 
 const simulationRef = ref<UniverseSimulation | null>(null)
@@ -271,10 +271,7 @@ function cancelQuestionnaire(): void {
 }
 
 function completeQuestionnaire(answers: AnswerMap): void {
-  const result = generatePersonalGravityResult(answers, {
-    previousClosingQuote: lastClosingQuote.value,
-  })
-  lastClosingQuote.value = result.portrait.closing
+  const result = generatePersonalGravityResult(answers)
 
   // M6-06: Save original universe strictly on this device (never uploaded automatically)
   savedArchive.value = saveLocalPersonalArchive(result)
@@ -288,7 +285,7 @@ function completeQuestionnaire(answers: AnswerMap): void {
 function resumeLocalArchive(): void {
   const archive = savedArchive.value ?? loadLocalPersonalArchive()
   if (!archive) return
-  const result = generatePersonalGravityResult(archive.answers)
+  const result = generatePersonalGravityResult(archive.answers, { questionBankVersion: archive.version })
   replaceBrowserSearch('')
   // M6.5: Short gentle fade-in when revisiting a saved archive (no full 6s repeat)
   applyPersonalResultToStage(result, 'quick')
@@ -517,12 +514,14 @@ onBeforeUnmount(() => {
     />
 
     <!-- Fullscreen Autonomous Generative Cosmos (Shared Across All Modes) -->
-    <UniverseCanvas
-      v-if="!prototypeLabOpen"
-      :initial-layers="layers"
-      @ready="onSimulationReady"
-      @telemetry="onTelemetry"
-    />
+    <Teleport :to="portraitUniverseHost ?? 'body'" :disabled="!portraitUniverseHost || !portraitOpen || !showInteractivePanels">
+      <UniverseCanvas
+        v-if="!prototypeLabOpen"
+        :initial-layers="layers"
+        @ready="onSimulationReady"
+        @telemetry="onTelemetry"
+      />
+    </Teleport>
 
     <!-- Landing Entry Overlay (with M6-06 Local Archive Recovery & M6-01 Revoked Notice) -->
     <LandingHeroOverlay
@@ -721,6 +720,7 @@ onBeforeUnmount(() => {
       :is-revoking-share="isRevokingShare"
       :share-error="shareError"
       @close="portraitOpen = false"
+      @universe-host="portraitUniverseHost = $event"
       @open-poster="openPosterModal"
       @retake="startQuestionnaire"
       @publish-share="onPublishShare"

@@ -1,4 +1,4 @@
-import type { AnswerMap, DimensionKey, DimensionProfileRecord, SignatureSlug } from './profile'
+import type { AnswerMap, DimensionKey, DimensionProfileRecord, QuestionBankVersion, SignatureSlug } from './profile'
 import type { CosmicSignatureId, DimensionScores } from './universe'
 
 /**
@@ -6,6 +6,9 @@ import type { CosmicSignatureId, DimensionScores } from './universe'
  */
 export const FORBIDDEN_PRIVATE_SHARE_KEYS: readonly string[] = [
   'answers',
+  'evidenceQuestionIds',
+  'triggeredCopyId',
+  'gravityPortrait',
   'signals',
   'signalList',
   'observedRaw',
@@ -56,6 +59,7 @@ export interface PublicShareSnapshot {
     readonly hidden: DimensionKey
   }
   readonly portrait: {
+    readonly statement?: string
     readonly headline: string
     readonly intro: string
     readonly corePull: string
@@ -110,7 +114,7 @@ export interface LocalShareRecord {
  * for M6-06 persistence & recovery (never uploaded to the server).
  */
 export interface LocalPersonalArchive {
-  readonly version: string
+  readonly version: QuestionBankVersion
   readonly answers: AnswerMap
   readonly cosmicId: string
   readonly signatureId: SignatureSlug

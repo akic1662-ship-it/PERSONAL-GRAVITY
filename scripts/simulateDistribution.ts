@@ -1,5 +1,7 @@
 import {
   DIMENSION_ORDER,
+  getQuestionDefinition,
+  QUESTION_BANK_VERSION,
   QUESTION_MAP,
   TENSION_OPTION_IDS,
 } from '../src/data/questionBank'
@@ -16,6 +18,7 @@ import type {
   ClassifierMetrics,
   ClassifierThresholds,
   OptionId,
+  QuestionBankVersion,
   SignatureSlug,
 } from '../src/types/profile'
 import type { CelestialBodyId } from '../src/types/universe'
@@ -52,8 +55,8 @@ function makeEmptySlugCounts(): Record<SignatureSlug, number> {
   }
 }
 
-export function runExhaustiveSimulation(thresholds: ClassifierThresholds): ExhaustiveAuditReport {
-  const q1Opts = QUESTION_MAP.Q01.options
+export function runExhaustiveSimulation(thresholds: ClassifierThresholds, version: QuestionBankVersion = QUESTION_BANK_VERSION): ExhaustiveAuditReport {
+  const q1Opts = getQuestionDefinition('Q01', version).options
   const q2Opts = QUESTION_MAP.Q02.options
   const q3Opts = QUESTION_MAP.Q03.options
   const q4Opts = QUESTION_MAP.Q04.options
@@ -283,7 +286,7 @@ export function runExhaustiveSimulation(thresholds: ClassifierThresholds): Exhau
   for (const slug of SIGNATURE_PRIORITY_ORDER) {
     const sample = sampleFixtures[slug]
     if (sample) {
-      const fullScoring = computeScoring(sample.answers)
+      const fullScoring = computeScoring(sample.answers, version)
       const fullClass = classifyCosmicSignature(fullScoring, thresholds)
       if (fullClass.signatureSlug !== slug) {
         throw new Error(

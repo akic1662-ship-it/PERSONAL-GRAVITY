@@ -1,3 +1,4 @@
+import { LEGACY_QUESTION_BANK_VERSION, QUESTION_BANK_VERSION } from '../../data/questionBank'
 import type { PersonalGravityResult } from '../../types/profile'
 import type { LocalPersonalArchive, LocalShareRecord } from '../../types/share'
 import { validateAnswers } from './scoringEngine'
@@ -48,7 +49,8 @@ export function loadLocalPersonalArchive(): LocalPersonalArchive | null {
     if (!raw) return null
     const parsed = JSON.parse(raw) as LocalPersonalArchive
     if (!parsed || !parsed.answers || !parsed.cosmicId) return null
-    validateAnswers(parsed.answers)
+    if (parsed.version !== LEGACY_QUESTION_BANK_VERSION && parsed.version !== QUESTION_BANK_VERSION) return null
+    validateAnswers(parsed.answers, parsed.version)
     return parsed
   } catch {
     return null

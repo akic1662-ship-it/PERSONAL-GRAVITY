@@ -386,6 +386,7 @@ export async function renderPersonalGravityPoster(
   const version = isSnapshot ? source.snapshot.version : source.result.version
   const cosmicId = isSnapshot ? source.snapshot.cosmicId : source.result.share.cosmicId
   const signature = isSnapshot ? source.snapshot.signature : source.result.signature
+  const statement = isSnapshot ? source.snapshot.portrait.statement : source.result.gravityPortrait?.statement
   const gravityLabels = isSnapshot ? source.snapshot.gravityLabels : source.result.gravityLabels
   const gravityProfile = isSnapshot ? source.snapshot.gravityProfile : source.result.gravityProfile
   const relationshipTitle = isSnapshot
@@ -396,7 +397,7 @@ export async function renderPersonalGravityPoster(
     : source.result.share.description
   const closingQuote = isSnapshot
     ? source.snapshot.portrait.closing
-    : source.result.portrait.closing
+    : source.result.gravityPortrait?.futureDeclaration ?? source.result.portrait.closing
 
   const bound = isSnapshot
     ? bindPublicShareSnapshotToUniverseConfig(source.snapshot)
@@ -480,11 +481,11 @@ export async function renderPersonalGravityPoster(
 
   ctx.fillStyle = 'rgba(234, 231, 224, 0.62)'
   ctx.font = `300 23px ${displayFont}`
-  ctx.fillText(`“${signature.declaration}”`, padX, 366)
+  if (!statement) ctx.fillText(`“${signature.declaration}”`, padX, 366)
 
   // 4. Canonical Exclusive Universe Visual Window
   const boxX = padX
-  const boxY = 408
+  const boxY = statement ? 356 : 408
   const boxW = contentW
   const boxH = 820
 
@@ -590,7 +591,16 @@ export async function renderPersonalGravityPoster(
   }
 
   // 5. Three Personal Gravity Pull Tags
-  const pullsY = boxY + boxH + 54
+  if (statement) {
+    const statementY = boxY + boxH + 37
+    ctx.fillStyle = '#E5B98A'
+    ctx.font = `500 15px ${monoFont}`
+    ctx.fillText('INNER GRAVITY STATEMENT', padX, statementY)
+    ctx.fillStyle = '#F4F1EA'
+    ctx.font = `500 29px ${zhFont}`
+    ctx.fillText(statement, padX, statementY + 42, boxW)
+  }
+  const pullsY = boxY + boxH + (statement ? 108 : 54)
   const pullRoles: { role: string; key: keyof typeof gravityLabels }[] = [
     { role: 'PRIMARY PULL', key: 'primary' },
     { role: 'SECONDARY PULL', key: 'secondary' },
@@ -640,7 +650,7 @@ export async function renderPersonalGravityPoster(
   const portraitY = pullsY + 178
   ctx.fillStyle = '#E5B98A'
   ctx.font = `500 15px ${monoFont}`
-  ctx.fillText(`INNER PORTRAIT · ${relationshipTitle}`, padX, portraitY)
+  ctx.fillText(statement ? 'INNER PORTRAIT' : `INNER PORTRAIT · ${relationshipTitle}`, padX, portraitY)
 
   ctx.fillStyle = '#EAE7E0'
   ctx.font = `400 26px ${zhFont}`
@@ -652,7 +662,7 @@ export async function renderPersonalGravityPoster(
   }
 
   // 7. Exclusive Closing Quote
-  const closingY = 1712
+  const closingY = statement ? 1748 : 1712
   ctx.strokeStyle = 'rgba(234, 231, 224, 0.12)'
   ctx.lineWidth = 1
   ctx.beginPath()
@@ -662,7 +672,7 @@ export async function renderPersonalGravityPoster(
 
   ctx.fillStyle = 'rgba(234, 231, 224, 0.88)'
   ctx.font = `400 24px ${displayFont}`
-  ctx.fillText(closingQuote, padX, closingY)
+  ctx.fillText(closingQuote, padX, closingY, boxW)
 
   // 8. Unique Cosmic ID Footer
   const footerY = 1802

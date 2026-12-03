@@ -1,5 +1,7 @@
 import type { CelestialBodyId, CosmicSignatureId, DimensionScores } from './universe'
 
+export type QuestionBankVersion = '1.0' | '2.0'
+
 export type DimensionKey =
   | 'autonomy'
   | 'connection'
@@ -12,7 +14,7 @@ export type DimensionKey =
 export type QuestionId = 'Q01' | 'Q02' | 'Q03' | 'Q04' | 'Q05' | 'Q06' | 'Q07' | 'Q08' | 'Q09'
 
 export type OptionId =
-  | 'Q01_A' | 'Q01_B' | 'Q01_C' | 'Q01_D'
+  | 'Q01_A' | 'Q01_B' | 'Q01_C' | 'Q01_D' | 'Q01_E'
   | 'Q02_A' | 'Q02_B' | 'Q02_C' | 'Q02_D'
   | 'Q03_A' | 'Q03_B' | 'Q03_C' | 'Q03_D'
   | 'Q04_A' | 'Q04_B' | 'Q04_C' | 'Q04_D'
@@ -212,8 +214,29 @@ export interface PersonalGravityVisualConfig {
 /**
  * PART 7 · Unified Result Data Contract for PERSONAL GRAVITY V1.
  */
+export type GravityPortraitModuleId = 'center' | 'orbit' | 'tension' | 'outer' | 'next'
+
+export interface GravityPortraitModule {
+  readonly id: GravityPortraitModuleId
+  readonly title: string
+  readonly subtitle: string
+  readonly headline: string
+  readonly description: string
+  readonly evidenceQuestionIds: readonly QuestionId[]
+  readonly confidence: 'high' | 'medium' | 'low'
+  readonly triggeredCopyId: string
+}
+
+export interface GravityPortrait {
+  readonly statement: string
+  readonly futureDeclaration: string
+  readonly shareDescription: string
+  readonly modules: readonly GravityPortraitModule[]
+}
+
 export interface PersonalGravityResult {
-  readonly version: string
+  readonly gravityPortrait?: GravityPortrait
+  readonly version: QuestionBankVersion
   readonly answers: AnswerMap
   readonly gravityProfile: DimensionProfileRecord
   readonly idealProfile: DimensionProfileRecord

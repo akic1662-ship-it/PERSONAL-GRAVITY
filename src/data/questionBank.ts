@@ -2,6 +2,7 @@ import type {
   BehaviorSignalId,
   DimensionKey,
   OptionId,
+  QuestionBankVersion,
   QuestionDefinition,
   QuestionId,
   QuestionOption,
@@ -100,12 +101,11 @@ export const TENSION_OPTION_IDS: ReadonlySet<OptionId> = new Set<OptionId>([
   'Q06_D',
 ])
 
-/**
- * PART 1 · Formal V1 Question Bank (9 single-choice questions, 43 exact options).
- * Scoring vectors strictly follow [AU, CO, CR, AC, SE, EX, ME] and sum to 2.
- */
-export const QUESTION_BANK: readonly QuestionDefinition[] = [
-  {
+export const LEGACY_QUESTION_BANK_VERSION = '1.0'
+export const QUESTION_BANK_VERSION = '2.0'
+
+
+export const LEGACY_Q01: QuestionDefinition = {
     id: 'Q01',
     index: 1,
     titleEn: 'A CITY UNKNOWN',
@@ -139,7 +139,26 @@ export const QUESTION_BANK: readonly QuestionDefinition[] = [
         vector: [1, 0, 0, 0, 1, 0, 0],
       },
     ],
-  },
+  }
+
+const LAST_THOUGHT: QuestionDefinition = {
+  id: 'Q01',
+  index: 1,
+  titleEn: 'THE LAST THOUGHT',
+  titleZh: '最后的念头',
+  prompt: '一天终于结束，你躺下来，周围安静了。\n\n你的思绪最容易反复回到哪件事情？',
+  category: 'observed',
+  options: [
+    { id: 'Q01_A', letter: 'A', text: '还有一件想做、却始终没有完成的事情。', vector: [0, 0, 1, 1, 0, 0, 0] },
+    { id: 'Q01_B', letter: 'B', text: '某个人说过的话，或者一段没有处理好的关系。', vector: [0, 2, 0, 0, 0, 0, 0] },
+    { id: 'Q01_C', letter: 'C', text: '今天遇到的新鲜事，以及还没有尝试的可能性。', vector: [0, 0, 0, 0, 0, 2, 0] },
+    { id: 'Q01_D', letter: 'D', text: '明天需要处理的安排，以及尚未确定的事情。', vector: [0, 0, 0, 0, 2, 0, 0] },
+    { id: 'Q01_E', letter: 'E', text: '一个关于自己、生活或者未来的问题。', vector: [0, 0, 0, 0, 0, 0, 2] },
+  ],
+}
+
+export const QUESTION_BANK: readonly QuestionDefinition[] = [
+  LAST_THOUGHT,
   {
     id: 'Q02',
     index: 2,
@@ -534,3 +553,7 @@ export const BEHAVIOR_SIGNAL_MAP: Readonly<Partial<Record<OptionId, BehaviorSign
     },
     {} as Partial<Record<OptionId, BehaviorSignalId>>,
   )
+
+export function getQuestionDefinition(id: QuestionId, version: QuestionBankVersion): QuestionDefinition {
+  return id === 'Q01' && version === LEGACY_QUESTION_BANK_VERSION ? LEGACY_Q01 : QUESTION_MAP[id]
+}
