@@ -789,6 +789,16 @@ export function createBodyFromSnapshot(
   hierarchyRank: number,
 ): CelestialBody {
   const speed = Math.hypot(snapshot.velocity.x, snapshot.velocity.y)
+  const hierarchyScale =
+    hierarchyRank === 0
+      ? 1.58
+      : hierarchyRank === 1
+        ? 1.06
+        : hierarchyRank === 2
+          ? 0.96
+          : hierarchyRank <= 4
+            ? 0.88
+            : 0.80
   return {
     id: config.id,
     displayCode: config.displayCode,
@@ -797,7 +807,7 @@ export function createBodyFromSnapshot(
     meaning: config.meaning,
     meaningEn: config.meaningEn,
     mass: snapshot.mass,
-    radius: computeBodyRadius(snapshot.mass),
+    radius: computeBodyRadius(snapshot.mass) * hierarchyScale,
     luminosity: snapshot.luminosity,
     position: { x: snapshot.position.x, y: snapshot.position.y },
     velocity: { x: snapshot.velocity.x, y: snapshot.velocity.y },

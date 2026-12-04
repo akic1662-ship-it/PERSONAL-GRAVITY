@@ -449,6 +449,14 @@ export class UniverseSimulation {
     for (const b of this.bodies) {
       b.selected = b.id === id
     }
+    if (id) {
+      const target = this.bodies.find((b) => b.id === id)
+      if (target) {
+        this.camera.state.targetX = this.camera.state.targetX * 0.52 + target.position.x * 0.48
+        this.camera.state.targetY = this.camera.state.targetY * 0.52 + target.position.y * 0.48
+        this.camera.state.targetZoom = Math.min(2.2, Math.max(this.camera.state.targetZoom, 1.06))
+      }
+    }
     this.emitTelemetry(true)
   }
 

@@ -901,31 +901,47 @@ function renderGravityParticleStreamlines(
 
     if (ptsX.length < 4) continue
 
-    // Draw smooth curved streamline
+    // Draw smooth curved streamline with graceful distance alpha fade at both ends
+    const x0 = ptsX[0]!
+    const y0 = ptsY[0]!
+    const xEnd = ptsX[ptsX.length - 1]!
+    const yEnd = ptsY[ptsY.length - 1]!
+    const grad = ctx.createLinearGradient(x0, y0, xEnd, yEnd)
+    grad.addColorStop(0, hexToRgba(seed.color, baseAlpha * 0.15))
+    grad.addColorStop(0.35, hexToRgba(seed.color, baseAlpha * 0.95))
+    grad.addColorStop(0.72, hexToRgba(seed.color, baseAlpha * 1.15))
+    grad.addColorStop(1, hexToRgba(seed.color, baseAlpha * 0.12))
+
     ctx.beginPath()
-    ctx.moveTo(ptsX[0]!, ptsY[0]!)
+    ctx.moveTo(x0, y0)
     for (let k = 1; k < ptsX.length - 1; k++) {
       const mx = (ptsX[k]! + ptsX[k + 1]!) * 0.5
       const my = (ptsY[k]! + ptsY[k + 1]!) * 0.5
       ctx.quadraticCurveTo(ptsX[k]!, ptsY[k]!, mx, my)
     }
-    ctx.lineTo(ptsX[ptsX.length - 1]!, ptsY[ptsY.length - 1]!)
-    ctx.strokeStyle = hexToRgba(seed.color, baseAlpha)
-    ctx.lineWidth = 0.72
+    ctx.lineTo(xEnd, yEnd)
+    ctx.strokeStyle = grad
+    ctx.lineWidth = 0.75
     ctx.stroke()
 
-    // Slow directional luminous particle pulse gliding smoothly along the gravity streamline
-    const pulseT = ((timeSec * 0.14 + sIdx * 0.173) % 1) * (ptsX.length - 2)
-    const pIdx = Math.floor(pulseT)
-    const frac = pulseT - pIdx
-    const px = ptsX[pIdx]! + (ptsX[pIdx + 1]! - ptsX[pIdx]!) * frac
-    const py = ptsY[pIdx]! + (ptsY[pIdx + 1]! - ptsY[pIdx]!) * frac
-    const env = Math.sin((pulseT / (ptsX.length - 1)) * Math.PI)
-    if (env > 0.05) {
-      ctx.fillStyle = hexToRgba(seed.color, baseAlpha * 3.1 * env)
-      ctx.beginPath()
-      ctx.arc(px, py, 1.35, 0, TAU)
-      ctx.fill()
+    // Slow directional luminous particle pulses gliding smoothly along the gravity streamline
+    for (let m = 0; m < 2; m++) {
+      const pulseT = ((timeSec * 0.085 + sIdx * 0.173 + m * 0.5) % 1) * (ptsX.length - 2)
+      const pIdx = Math.floor(pulseT)
+      const frac = pulseT - pIdx
+      const px = ptsX[pIdx]! + (ptsX[pIdx + 1]! - ptsX[pIdx]!) * frac
+      const py = ptsY[pIdx]! + (ptsY[pIdx + 1]! - ptsY[pIdx]!) * frac
+      const env = Math.sin((pulseT / (ptsX.length - 1)) * Math.PI)
+      if (env > 0.05) {
+        ctx.fillStyle = hexToRgba(seed.color, baseAlpha * 1.2 * env)
+        ctx.beginPath()
+        ctx.arc(px, py, 2.4, 0, TAU)
+        ctx.fill()
+        ctx.fillStyle = hexToRgba(seed.color, baseAlpha * 3.2 * env)
+        ctx.beginPath()
+        ctx.arc(px, py, 1.1, 0, TAU)
+        ctx.fill()
+      }
     }
   }
 

@@ -46,9 +46,9 @@ export interface CosmicPerfStats {
   reducedMotion: boolean
 }
 
-const STAR_PALETTE = [0xf4f1ea, 0xdce4ee, 0xead9c4, 0xc9d7d4, 0xded8ce] as const
-const DUST_PALETTE = [0x9da7b3, 0xb9a896, 0x879996, 0xada498] as const
-const FLOW_PALETTE = [0xd6d2c8, 0xb8c6d0, 0xd8c3aa, 0xa8bab6] as const
+const STAR_PALETTE = [0xeef3ff, 0xcbd9f6, 0xf6efe2, 0xd4d0f0, 0xb8cbe8] as const
+const DUST_PALETTE = [0x384866, 0x4b5878, 0x2f3c56, 0x5d6e8c] as const
+const FLOW_PALETTE = [0x9fb2d4, 0x8fa8c8, 0xc5d2ea, 0x8ca6b8] as const
 
 function parseHexColor(hex: string): number {
   return parseInt(hex.replace('#', ''), 16) || 0xeae7e0
@@ -513,48 +513,100 @@ export class PixiCosmicLayer {
    * Uses smooth multi-stop radial gradients (zero hard vector edges, strictly obsidian/ash/slate).
    */
   private createNebulaTexture(): Texture {
-    const size = 512
-    const c = document.createElement('canvas')
-    c.width = size
-    c.height = size
-    const ctx = c.getContext('2d')!
-    ctx.clearRect(0, 0, size, size)
+    const gw = 320
+    const gh = 220
+    const off = document.createElement('canvas')
+    off.width = gw
+    off.height = gh
+    const octx = off.getContext('2d')!
+    const img = octx.createImageData(gw, gh)
+    const data = img.data
 
-    const drawVeil = (
-      cx: number,
-      cy: number,
-      rx: number,
-      ry: number,
-      angleRad: number,
-      innerRgba: string,
-      midRgba: string,
-    ) => {
+    const smoothstep = (e0: number, e1: number, x: number): number => {
+      const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)))
+      return t * t * (3 - 2 * t)
+    }
+
+    for (let y = 0; y < gh; y++) {
+      const v = y / gh
+      for (let x = 0; x < gw; x++) {
+        const u = x / gw
+        // Curved diagonal galactic plane leaving abundant dark negative space
+        const curve = 0.07 * Math.sin(u * 4.0 + 0.6)
+        const bandDist = Math.abs((u - 0.5) * 0.64 + (v - 0.52 + curve) * 0.96)
+        const bandMask = Math.exp(-bandDist * bandDist * 8.2)
+
+        // Domain-warped FBM coordinates for organic astrophotography filaments
+        const warpX = this.noise.fbm2D(u * 2.5 + 1.1, v * 2.5 - 0.8, 2) * 0.20
+        const warpY = this.noise.fbm2D(u * 2.5 - 3.4, v * 2.5 + 2.7, 2) * 0.20
+        const wu = u + warpX
+        const wv = v + warpY
+
+        const macro = 0.5 + 0.5 * this.noise.fbm2D(wu * 2.4, wv * 2.4, 3)
+        const ridgeRaw = 1.0 - Math.abs(this.noise.fbm2D(wu * 6.2 + 2.6, wv * 6.2 - 1.4, 3))
+        const filament = Math.pow(Math.max(0, ridgeRaw), 3.1)
+        const fineGrain = 0.5 + 0.5 * this.noise.fbm2D(wu * 16.0 - 4.1, wv * 16.0 + 3.2, 2)
+
+        // Dark dust absorption rifts carving through the luminous band
+        const riftNoise = 0.5 + 0.5 * this.noise.fbm2D(wu * 4.8 - 1.9, wv * 4.8 + 4.3, 2)
+        const darkRift = smoothstep(0.50, 0.82, riftNoise)
+
+        const cloudDensity =
+          smoothstep(0.36, 0.80, macro) * (0.16 + 0.84 * bandMask) * (1.0 - darkRift * 0.74)
+        const scatter = filament * cloudDensity * (0.45 + 0.55 * fineGrain)
+
+        // Restrained Deep Space palette: #080B13 base -> #111827 -> #17172A -> #252F42
+        const r = Math.min(255, Math.round(8 + cloudDensity * 14 + scatter * 22 + bandMask * 4))
+        const g = Math.min(255, Math.round(11 + cloudDensity * 18 + scatter * 28 + bandMask * 5))
+        const b = Math.min(255, Math.round(19 + cloudDensity * 28 + scatter * 44 + bandMask * 9))
+        const a = Math.min(255, Math.round((cloudDensity * 0.36 + scatter * 0.28) * 255))
+
+        const idx = (y * gw + x) * 4
+        data[idx] = r
+        data[idx + 1] = g
+        data[idx + 2] = b
+        data[idx + 3] = a
+      }
+    }
+    octx.putImageData(img, 0, 0)
+
+    const sizeW = 960
+    const sizeH = 660
+    const c = document.createElement('canvas')
+    c.width = sizeW
+    c.height = sizeH
+    const ctx = c.getContext('2d')!
+    ctx.clearRect(0, 0, sizeW, sizeH)
+    ctx.imageSmoothingEnabled = true
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(off, 0, 0, sizeW, sizeH)
+
+    // Scatter 4 tiny distant faint galaxies & nebular knots in the deep field
+    const rng = createSeededRandom(`${this.seed}-galaxies`)
+    const galaxies = [
+      { x: 0.16, y: 0.22, rx: 14, ry: 4.5, rot: -0.48, tint: '172, 188, 224' },
+      { x: 0.84, y: 0.24, rx: 11, ry: 3.8, rot: 0.62, tint: '198, 206, 232' },
+      { x: 0.22, y: 0.79, rx: 12, ry: 4.0, rot: 0.34, tint: '164, 184, 214' },
+      { x: 0.78, y: 0.74, rx: 15, ry: 5.0, rot: -0.28, tint: '188, 178, 218' },
+    ]
+    for (const gal of galaxies) {
+      const gx = (gal.x + rng.range(-0.04, 0.04)) * sizeW
+      const gy = (gal.y + rng.range(-0.04, 0.04)) * sizeH
       ctx.save()
-      ctx.translate(cx * size, cy * size)
-      ctx.rotate(angleRad)
-      ctx.scale(1, ry / Math.max(1e-4, rx))
-      const r = rx * size
-      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r)
-      g.addColorStop(0, innerRgba)
-      g.addColorStop(0.38, midRgba)
-      g.addColorStop(0.76, 'rgba(12, 14, 19, 0.02)')
-      g.addColorStop(1, 'rgba(6, 7, 10, 0)')
-      ctx.fillStyle = g
+      ctx.translate(gx, gy)
+      ctx.rotate(gal.rot + rng.range(-0.18, 0.18))
+      ctx.scale(1, gal.ry / gal.rx)
+      const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, gal.rx * 2.2)
+      grad.addColorStop(0, `rgba(235, 242, 255, 0.26)`)
+      grad.addColorStop(0.28, `rgba(${gal.tint}, 0.12)`)
+      grad.addColorStop(0.7, `rgba(${gal.tint}, 0.03)`)
+      grad.addColorStop(1, 'rgba(8, 11, 19, 0)')
+      ctx.fillStyle = grad
       ctx.beginPath()
-      ctx.arc(0, 0, r, 0, Math.PI * 2)
+      ctx.arc(0, 0, gal.rx * 2.2, 0, Math.PI * 2)
       ctx.fill()
       ctx.restore()
     }
-
-    // Diagonal faint mineral slate galactic dust band (soft astronomical haze)
-    drawVeil(0.42, 0.44, 0.48, 0.19, -0.44, 'rgba(30, 36, 48, 0.24)', 'rgba(20, 24, 34, 0.10)')
-    // Warm obsidian-ash counter-veil
-    drawVeil(0.60, 0.56, 0.44, 0.18, -0.38, 'rgba(42, 34, 28, 0.18)', 'rgba(26, 22, 18, 0.07)')
-    // Subtle central abyssal ambient lift so stars sit in deep 3D volume
-    drawVeil(0.50, 0.49, 0.40, 0.34, 0, 'rgba(22, 26, 35, 0.19)', 'rgba(14, 17, 24, 0.08)')
-    // Distant subtle mineral knots in far field
-    drawVeil(0.28, 0.64, 0.26, 0.15, 0.25, 'rgba(28, 34, 38, 0.13)', 'rgba(18, 22, 26, 0.04)')
-    drawVeil(0.74, 0.34, 0.24, 0.14, -0.62, 'rgba(38, 31, 25, 0.12)', 'rgba(22, 18, 16, 0.04)')
 
     return Texture.from(c)
   }
@@ -562,7 +614,7 @@ export class PixiCosmicLayer {
   private redrawBackdrop(): void {
     if (this.backdropGfx) {
       this.backdropGfx.clear()
-      this.backdropGfx.rect(0, 0, this.width, this.height).fill(0x06070a)
+      this.backdropGfx.rect(0, 0, this.width, this.height).fill(0x080b13)
     }
     if (this.nebulaSprite) {
       this.nebulaSprite.width = this.width
@@ -604,17 +656,17 @@ export class PixiCosmicLayer {
         ny = rng.next()
       }
 
-      // Layer distribution: 58% far, 30% mid, 12% near
+      // Layer distribution: 68% far, 24% mid, 8% near anchor stars
       const u = i / n
       let layer: 0 | 1 | 2 = 0
-      if (u > 0.88) layer = 2
-      else if (u > 0.58) layer = 1
+      if (u > 0.92) layer = 2
+      else if (u > 0.68) layer = 1
 
-      const parallax = layer === 0 ? rng.range(0.02, 0.045) : layer === 1 ? rng.range(0.08, 0.14) : rng.range(0.2, 0.3)
-      const driftMag = layer === 0 ? rng.range(0.4, 1.3) : layer === 1 ? rng.range(1.8, 4.2) : rng.range(4.5, 9.2)
+      const parallax = layer === 0 ? rng.range(0.015, 0.04) : layer === 1 ? rng.range(0.07, 0.13) : rng.range(0.18, 0.28)
+      const driftMag = layer === 0 ? rng.range(0.3, 1.0) : layer === 1 ? rng.range(1.4, 3.4) : rng.range(3.8, 7.6)
       const driftAng = -0.45 + rng.range(-0.35, 0.35)
-      const scale = layer === 0 ? rng.range(0.07, 0.14) : layer === 1 ? rng.range(0.13, 0.24) : rng.range(0.19, 0.34)
-      const baseAlpha = layer === 0 ? rng.range(0.14, 0.38) : layer === 1 ? rng.range(0.28, 0.6) : rng.range(0.42, 0.8)
+      const scale = layer === 0 ? rng.range(0.055, 0.115) : layer === 1 ? rng.range(0.115, 0.20) : rng.range(0.19, 0.31)
+      const baseAlpha = layer === 0 ? rng.range(0.14, 0.36) : layer === 1 ? rng.range(0.30, 0.58) : rng.range(0.48, 0.84)
 
       this.starX[i] = nx * this.width
       this.starY[i] = ny * this.height
@@ -1111,8 +1163,19 @@ export class PixiCosmicLayer {
     const dustTime = visualTimeSec * motion.dustTimeScale
     const lensingTime = visualTimeSec * motion.lensingTimeScale
 
-    // Apply smooth 5-stage Reveal opacity envelopes to each GPU layer
-    if (this.nebulaSprite) this.nebulaSprite.alpha = reveal.deepSpaceAlpha
+    // Apply smooth 5-stage Reveal opacity envelopes + 32s organic nebula breathing & parallax
+    if (this.nebulaSprite) {
+      const nebBreathe = this.reducedMotion ? 1.0 : 0.90 + 0.10 * Math.sin(bgTime * 0.19)
+      this.nebulaSprite.alpha = reveal.deepSpaceAlpha * nebBreathe
+      const padW = this.width * 0.04
+      const padH = this.height * 0.04
+      const px = Math.max(-padW, Math.min(padW, -camera.state.x * 0.015))
+      const py = Math.max(-padH, Math.min(padH, -camera.state.y * 0.015))
+      this.nebulaSprite.x = -padW + px
+      this.nebulaSprite.y = -padH + py
+      this.nebulaSprite.width = this.width * 1.08
+      this.nebulaSprite.height = this.height * 1.08
+    }
     if (this.starContainer) this.starContainer.alpha = reveal.deepSpaceAlpha
     if (this.dustContainer) this.dustContainer.alpha = reveal.dustAlpha
     if (this.flowContainer) this.flowContainer.alpha = reveal.dustAlpha * 0.92

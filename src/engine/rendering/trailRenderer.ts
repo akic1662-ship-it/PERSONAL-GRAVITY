@@ -55,14 +55,14 @@ export function renderOrbitTrails(
       (isSelected
         ? 0.92
         : isHovered
-          ? 0.78
+          ? 0.80
           : isPrimary
-            ? 0.68
+            ? 0.74
             : isSecondary
-              ? 0.48
-              : 0.3) * alphaScale
+              ? 0.52
+              : 0.26) * alphaScale
     const baseWidth =
-      (isSelected ? 1.85 : isHovered ? 1.55 : isPrimary ? 1.44 : isSecondary ? 1.12 : 0.78) *
+      (isSelected ? 1.85 : isHovered ? 1.55 : isPrimary ? 1.48 : isSecondary ? 1.12 : 0.76) *
       zoomWidth
 
     const bands = 20
