@@ -227,11 +227,14 @@ async function save(share: boolean) {
         </button>
       </div>
 
-      <blockquote class="syn-quote">
-        {{ presentation.quote }}
-      </blockquote>
-
-      <p class="ins-copy">{{ presentation.song.sourceCredit }} · {{ presentation.note }}</p>
+      <Transition name="track-swap" mode="out-in">
+        <div :key="style" class="syn-quote-swap">
+          <blockquote class="syn-quote">
+            {{ presentation.quote }}
+          </blockquote>
+          <p class="ins-copy syn-song-line">{{ presentation.song.sourceCredit }} · {{ presentation.note }}</p>
+        </div>
+      </Transition>
       <div class="syn-footer-row">
         <p class="syn-disclaimer">
           综合指数与轨道形态反映本次答题中的引力线索，不代表现实关系成功概率。
@@ -585,6 +588,19 @@ async function save(share: boolean) {
 .style-tab.active {
   color: var(--ink-primary);
   border-bottom-color: var(--ink-accent);
+}
+
+.syn-quote-swap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.syn-song-line {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
 }
 
 .syn-quote {

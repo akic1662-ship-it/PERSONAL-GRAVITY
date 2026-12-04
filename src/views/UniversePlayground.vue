@@ -723,6 +723,31 @@ function handleKeyDown(e: KeyboardEvent): void {
     case 'Digit0':
       resetView()
       break
+    case 'ArrowRight':
+    case 'ArrowLeft': {
+      const list = telemetry.value.bodies
+      if (!list.length) break
+      e.preventDefault()
+      const idx = list.findIndex((b) => b.id === telemetry.value.selectedBodyId)
+      const dir = e.code === 'ArrowRight' ? 1 : -1
+      const next = idx < 0 ? 0 : (idx + dir + list.length) % list.length
+      selectBody(list[next]!.id)
+      break
+    }
+    case 'Digit1':
+    case 'Digit2':
+    case 'Digit3':
+    case 'Digit4':
+    case 'Digit5':
+    case 'Digit6':
+    case 'Digit7': {
+      const list = telemetry.value.bodies
+      const targetIdx = Number(e.code.slice(5)) - 1
+      if (list[targetIdx]) {
+        selectBody(list[targetIdx]!.id)
+      }
+      break
+    }
     case 'Escape':
       if (telemetry.value.selectedBodyId) {
         selectBody(null)
@@ -1082,7 +1107,11 @@ onBeforeUnmount(() => {
   color: var(--ink-secondary);
   cursor: pointer;
   white-space: nowrap;
-  transition: all var(--dur-hover) var(--ease-editorial);
+  transition:
+    color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out,
+    background-color var(--dur-hover) ease-out,
+    transform var(--dur-press) ease-out;
 }
 
 .skip-reveal-btn:hover {
@@ -1216,7 +1245,11 @@ onBeforeUnmount(() => {
   letter-spacing: 0.14em;
   color: var(--ink-secondary);
   cursor: pointer;
-  transition: all var(--dur-hover) var(--ease-editorial);
+  transition:
+    color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out,
+    background-color var(--dur-hover) ease-out,
+    transform var(--dur-press) ease-out;
 }
 
 .lab-tool-btn:hover {

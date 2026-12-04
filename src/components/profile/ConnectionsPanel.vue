@@ -714,7 +714,7 @@ onBeforeUnmount(() => {
   border: none;
   border-bottom: 1px solid var(--hairline-strong);
   font-family: var(--font-body);
-  font-size: 15px;
+  font-size: 16px;
   color: var(--ink-primary);
 }
 

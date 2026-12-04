@@ -580,6 +580,9 @@ function handleKeyDown(event: KeyboardEvent): void {
     if (event.code === 'Escape' && !event.repeat) emit('cancel')
     return
   }
+  const active = document.activeElement
+  if (active?.closest('input, textarea, select')) return
+
   if (event.repeat && (event.code === 'Enter' || event.code === 'Space')) {
     event.preventDefault()
     return
@@ -589,8 +592,46 @@ function handleKeyDown(event: KeyboardEvent): void {
     returnToRecord()
     return
   }
+  if (state.isLocked || state.submitted) return
+
+  const options = currentQuestion.value.options
+  if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
+    event.preventDefault()
+    const currentIndex = options.findIndex((o) => o.id === selectedOptionId.value)
+    const delta = event.code === 'ArrowDown' ? 1 : -1
+    const nextIndex =
+      currentIndex < 0
+        ? event.code === 'ArrowDown'
+          ? 0
+          : options.length - 1
+        : (currentIndex + delta + options.length) % options.length
+    const nextOpt = options[nextIndex]
+    if (nextOpt) {
+      chooseOption(nextOpt.id)
+      document.getElementById(`opt-${nextOpt.id}`)?.focus()
+    }
+    return
+  }
+
+  // Direct 1..6 numeric shortcut for swift keyboard selection
+  if (/^Digit[1-9]$/.test(event.code)) {
+    const idx = Number(event.code.slice(5)) - 1
+    const picked = options[idx]
+    if (picked) {
+      event.preventDefault()
+      chooseOption(picked.id)
+      document.getElementById(`opt-${picked.id}`)?.focus()
+    }
+    return
+  }
+
+  if (event.code === 'ArrowLeft' && currentIdx.value > 0) {
+    event.preventDefault()
+    goPrev()
+    return
+  }
+
   if (event.code === 'Enter' && selectedOptionId.value) {
-    const active = document.activeElement
     if (active?.closest('button:not([role="radio"]), input')) return
     event.preventDefault()
     confirmSelection()
@@ -1197,7 +1238,11 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: var(--bg-void);
   border: 1px solid rgba(217, 220, 226, 0.28);
-  transition: all 240ms var(--ease-editorial);
+  transition:
+    transform 240ms var(--ease-editorial),
+    background-color 240ms ease-out,
+    border-color 240ms ease-out,
+    box-shadow 240ms ease-out;
 }
 
 .orbital-node.completed .orbital-node-core {
@@ -1529,9 +1574,10 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
   white-space: nowrap;
   transition:
-    background-color var(--dur-hover) var(--ease-editorial),
-    border-color var(--dur-hover) var(--ease-editorial),
-    color var(--dur-hover) var(--ease-editorial);
+    background-color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out,
+    color var(--dur-hover) ease-out,
+    transform var(--dur-press) ease-out;
 }
 
 .confirm-btn.ready {
@@ -1541,9 +1587,15 @@ onBeforeUnmount(() => {
   cursor: pointer;
 }
 
-.confirm-btn.ready:hover {
-  background: var(--ink-accent);
-  border-color: var(--ink-accent);
+@media (hover: hover) {
+  .confirm-btn.ready:hover {
+    background: var(--ink-accent);
+    border-color: var(--ink-accent);
+  }
+}
+
+.confirm-btn.ready:not(:disabled):active {
+  transform: scale(0.96);
 }
 
 .confirm-btn.ready.final {

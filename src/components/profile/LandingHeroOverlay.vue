@@ -34,9 +34,41 @@ const introPlaying = ref(false)
 const introSettled = ref(true)
 const howItWorksOpen = ref(false)
 const isLaunching = ref(false)
+const reticleOffset = ref<{ x: number; y: number }>({ x: 0, y: 0 })
 let introTimer: number | null = null
 let introRaf: number | null = null
 let launchTimer: number | null = null
+let howTriggerEl: HTMLElement | null = null
+
+const reticleTransformStyle = computed(() =>
+  reducedMotion.value
+    ? undefined
+    : {
+        transform: `translate3d(calc(-50% + ${reticleOffset.value.x.toFixed(1)}px), calc(-50% + ${reticleOffset.value.y.toFixed(1)}px), 0)`,
+      },
+)
+
+function openHowItWorks(e: MouseEvent): void {
+  howTriggerEl = e.currentTarget as HTMLElement | null
+  howItWorksOpen.value = true
+  window.requestAnimationFrame(() => {
+    document.getElementById('btn-close-how')?.focus()
+  })
+}
+
+function closeHowItWorks(): void {
+  howItWorksOpen.value = false
+  window.requestAnimationFrame(() => {
+    howTriggerEl?.focus()
+  })
+}
+
+function onHeroPointerMove(e: PointerEvent): void {
+  if (reducedMotion.value || e.pointerType !== 'mouse') return
+  const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5
+  const ny = e.clientY / Math.max(1, window.innerHeight) - 0.5
+  reticleOffset.value = { x: nx * -16, y: ny * -12 }
+}
 
 const motionCssVars = computed(() =>
   getTestMotionCssVars(DEFAULT_MOTION_CONFIG, reducedMotion.value),
@@ -101,7 +133,7 @@ function skipIntro(): void {
 
 function handleKeyDown(e: KeyboardEvent): void {
   if (howItWorksOpen.value && e.code === 'Escape') {
-    howItWorksOpen.value = false
+    closeHowItWorks()
     return
   }
   if (!introPlaying.value) return
@@ -129,6 +161,7 @@ function handleStart(): void {
 
 onMounted(() => {
   window.addEventListener('keydown', handleKeyDown)
+  window.addEventListener('pointermove', onHeroPointerMove, { passive: true })
   const shouldPlayIntro =
     !reducedMotion.value &&
     !props.savedArchive &&
@@ -156,6 +189,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   clearTimers()
   window.removeEventListener('keydown', handleKeyDown)
+  window.removeEventListener('pointermove', onHeroPointerMove)
 })
 </script>
 
@@ -187,8 +221,8 @@ onBeforeUnmount(() => {
       SKIP INTRO · 跳过
     </button>
 
-    <!-- Delicate Astrometric Orbital Arcs (Subtle Background Instrument) -->
-    <div class="observatory-reticle" aria-hidden="true">
+    <!-- Delicate Astrometric Orbital Arcs (Pointer-Responsive Spatial Parallax) -->
+    <div class="observatory-reticle" :style="reticleTransformStyle" aria-hidden="true">
       <svg class="reticle-svg" viewBox="0 0 640 640" fill="none">
         <circle class="reticle-ring ring-outer" cx="320" cy="320" r="304" />
         <circle class="reticle-ring ring-mid" cx="320" cy="320" r="222" />
@@ -279,7 +313,7 @@ onBeforeUnmount(() => {
             id="btn-how-it-works"
             type="button"
             class="ed-btn-ghost hero-secondary"
-            @click="howItWorksOpen = true"
+            @click="openHowItWorks($event)"
           >
             HOW IT WORKS
           </button>
@@ -325,6 +359,7 @@ onBeforeUnmount(() => {
         >
           COGNITIVE MODE
         </button>
+        <span class="footer-sep" aria-hidden="true">/</span>
         <button type="button" class="footer-micro-btn" @click="emit('start-legacy')">
           V3 EXPLORATION · 双人邀请兼容版
         </button>
@@ -349,7 +384,7 @@ onBeforeUnmount(() => {
         role="dialog"
         aria-modal="true"
         aria-label="How Personal Gravity works"
-        @click.self="howItWorksOpen = false"
+        @click.self="closeHowItWorks"
       >
         <div class="how-panel ed-scroll">
           <header class="how-head">
@@ -362,7 +397,7 @@ onBeforeUnmount(() => {
               type="button"
               class="how-close"
               aria-label="Close"
-              @click="howItWorksOpen = false"
+              @click="closeHowItWorks"
             >
               ESC ✕
             </button>
@@ -492,7 +527,8 @@ onBeforeUnmount(() => {
   left: 64%;
   width: min(620px, 56vw);
   height: min(620px, 56vw);
-  transform: translate(-50%, -50%);
+  transform: translate3d(-50%, -50%, 0);
+  transition: transform 380ms var(--ease-editorial);
   z-index: 1;
   pointer-events: none;
   opacity: 0.55;

@@ -424,7 +424,16 @@ const showLongPressHint = computed(
   font-size: 10px;
   letter-spacing: 0.14em;
   cursor: pointer;
-  transition: all var(--dur-hover) var(--ease-editorial);
+  transition:
+    background-color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out,
+    color var(--dur-hover) ease-out,
+    transform var(--dur-press) ease-out;
+}
+
+.btn-secondary:not(:disabled):active,
+.btn-primary:not(:disabled):active {
+  transform: scale(0.96);
 }
 
 .btn-secondary {

@@ -32,8 +32,8 @@
 }
 
 /* ============================================================================
-   PERSONAL GRAVITY · DARK COSMIC EDITORIAL DESIGN SYSTEM V2
-   GENERATIVE ART × SCIENTIFIC EDITORIAL × INTERACTIVE COSMOS
+   PERSONAL GRAVITY · DARK COSMIC EDITORIAL DESIGN SYSTEM V2.1
+   GENERATIVE ART × SCIENTIFIC EDITORIAL × PRECISION INTERACTION CRAFT
    ============================================================================ */
 :root {
   /* Core Cosmic Palette */
@@ -52,7 +52,7 @@
   --hairline: rgba(217, 220, 226, 0.12);
   --hairline-strong: rgba(217, 220, 226, 0.26);
   --hairline-subtle: rgba(217, 220, 226, 0.065);
-  --hairline-accent: rgba(197, 169, 135, 0.36);
+  --hairline-accent: rgba(197, 169, 135, 0.38);
 
   /* Editorial Ink Hierarchy */
   --ink-primary: #e4e5e8;
@@ -91,13 +91,15 @@
   --radius-md: 4px;
   --radius-pill: 999px;
 
-  /* Unified Motion Timing & Curves */
+  /* Unified Motion Timing & Curves (better-motion aligned) */
   --ease-instrument: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-hover: 220ms;
-  --dur-select: 320ms;
-  --dur-transition: 460ms;
-  --dur-chapter: 620ms;
+  --ease-spring: cubic-bezier(0.2, 0, 0, 1);
+  --dur-press: 150ms;
+  --dur-hover: 180ms;
+  --dur-select: 300ms;
+  --dur-transition: 420ms;
+  --dur-chapter: 560ms;
 }
 
 @media (max-width: 767px) {
@@ -116,11 +118,11 @@
 }
 
 html,
-body,
-#app {
+body {
   width: 100%;
   height: 100%;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: hidden;
   background-color: var(--bg-void);
   color: var(--ink-primary);
   font-family: var(--font-body);
@@ -129,20 +131,43 @@ body,
   text-rendering: optimizeLegibility;
 }
 
+#app {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
 button,
 input,
 select,
 textarea {
   font-family: inherit;
   color: inherit;
+  -webkit-tap-highlight-color: transparent;
 }
 
+/* Instant, high-contrast keyboard focus indicator (WCAG 2.2 AA 1.4.11 / Hallmark Floor #6) */
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-a:focus-visible {
-  outline: 1px solid var(--ink-accent);
+summary:focus-visible,
+a:focus-visible,
+[tabindex]:focus-visible {
+  outline: 2px solid var(--ink-accent);
   outline-offset: 2px;
+}
+
+/* Screen-reader only live announcement utility */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Subtle Isometric Carbon Micro-Grid Utility (Inspired by Precision Astrometry) */
@@ -153,7 +178,7 @@ a:focus-visible {
   background-size: 64px 37px;
 }
 
-/* Editorial Hairline Button Primitives */
+/* Editorial Hairline Button Primitives (Exact 0.96 press scale + hover-capable gating) */
 .ed-btn-primary {
   display: inline-flex;
   align-items: center;
@@ -173,15 +198,21 @@ a:focus-visible {
   cursor: pointer;
   white-space: nowrap;
   transition:
-    background-color var(--dur-hover) var(--ease-editorial),
-    border-color var(--dur-hover) var(--ease-editorial),
-    transform var(--dur-hover) var(--ease-editorial);
+    background-color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out,
+    transform var(--dur-press) ease-out;
 }
 
-.ed-btn-primary:hover:not(:disabled) {
-  background: var(--ink-accent);
-  border-color: var(--ink-accent);
-  transform: translateY(-1px);
+@media (hover: hover) {
+  .ed-btn-primary:hover:not(:disabled) {
+    background: var(--ink-accent);
+    border-color: var(--ink-accent);
+    transform: translateY(-1px);
+  }
+}
+
+.ed-btn-primary:not(:disabled):active {
+  transform: scale(0.96);
 }
 
 .ed-btn-primary:disabled {
@@ -208,15 +239,22 @@ a:focus-visible {
   cursor: pointer;
   white-space: nowrap;
   transition:
-    color var(--dur-hover) var(--ease-editorial),
-    border-color var(--dur-hover) var(--ease-editorial),
-    background-color var(--dur-hover) var(--ease-editorial);
+    color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out,
+    background-color var(--dur-hover) ease-out,
+    transform var(--dur-press) ease-out;
 }
 
-.ed-btn-ghost:hover:not(:disabled) {
-  color: var(--ink-primary);
-  border-color: var(--hairline-strong);
-  background: var(--surface-hover);
+@media (hover: hover) {
+  .ed-btn-ghost:hover:not(:disabled) {
+    color: var(--ink-primary);
+    border-color: var(--hairline-strong);
+    background: var(--surface-hover);
+  }
+}
+
+.ed-btn-ghost:not(:disabled):active {
+  transform: scale(0.96);
 }
 
 .ed-btn-ghost:disabled {
@@ -240,13 +278,20 @@ a:focus-visible {
   color: var(--ink-secondary);
   cursor: pointer;
   transition:
-    color var(--dur-hover) var(--ease-editorial),
-    border-color var(--dur-hover) var(--ease-editorial);
+    color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out,
+    transform var(--dur-press) ease-out;
 }
 
-.ed-link-action:hover:not(:disabled) {
-  color: var(--ink-primary);
-  border-bottom-color: var(--ink-accent);
+@media (hover: hover) {
+  .ed-link-action:hover:not(:disabled) {
+    color: var(--ink-primary);
+    border-bottom-color: var(--ink-accent);
+  }
+}
+
+.ed-link-action:not(:disabled):active {
+  transform: scale(0.96);
 }
 
 /* Precision Observatory Range Slider */
@@ -258,10 +303,6 @@ a:focus-visible {
   background: transparent;
   cursor: pointer;
   touch-action: pan-y;
-}
-
-.obs-slider:focus {
-  outline: none;
 }
 
 .obs-slider::-webkit-slider-runnable-track {
@@ -280,10 +321,16 @@ a:focus-visible {
   background: var(--ink-primary);
   border: 1.5px solid var(--bg-void);
   box-shadow: 0 0 0 1px rgba(217, 220, 226, 0.38);
-  transition: transform 140ms var(--ease-instrument), background-color 140ms var(--ease-instrument);
+  transition: transform 150ms ease-out, background-color 150ms ease-out;
 }
 
-.obs-slider:hover::-webkit-slider-thumb,
+@media (hover: hover) {
+  .obs-slider:hover::-webkit-slider-thumb {
+    transform: scale(1.25);
+    background: var(--ink-accent);
+  }
+}
+
 .obs-slider:active::-webkit-slider-thumb {
   transform: scale(1.25);
   background: var(--ink-accent);
@@ -302,7 +349,7 @@ a:focus-visible {
   background: var(--ink-primary);
   border: 1.5px solid var(--bg-void);
   box-shadow: 0 0 0 1px rgba(217, 220, 226, 0.38);
-  transition: transform 140ms var(--ease-instrument);
+  transition: transform 150ms ease-out;
 }
 
 .obs-slider:disabled {
@@ -333,25 +380,66 @@ a:focus-visible {
   background: rgba(197, 169, 135, 0.32);
 }
 
-/* Vue Transitions */
-.obs-fade-enter-active,
-.obs-fade-leave-active {
-  transition: opacity 260ms var(--ease-editorial), transform 260ms var(--ease-editorial);
+/* Vue Transitions (Shorter exits than enters — better-motion rule) */
+.obs-fade-enter-active {
+  transition: opacity 260ms ease-out, transform 260ms var(--ease-editorial);
 }
 
-.obs-fade-enter-from,
+.obs-fade-leave-active {
+  transition: opacity 150ms ease-out, transform 150ms ease-out;
+}
+
+.obs-fade-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
 .obs-fade-leave-to {
   opacity: 0;
-  transform: translateY(6px);
+  transform: translateY(-6px);
 }
 
-.obs-drawer-enter-active,
+/* Contextual Text / Track Cross-Fade (better-motion exact 300ms / 150ms) */
+.track-swap-enter-active {
+  transition: opacity 260ms var(--ease-spring), transform 260ms var(--ease-spring);
+}
+
+.track-swap-leave-active {
+  transition: opacity 140ms ease-out, transform 140ms ease-out;
+}
+
+.track-swap-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.track-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+.obs-drawer-enter-active {
+  transition: opacity 280ms ease-out, transform 320ms var(--ease-editorial);
+}
+
 .obs-drawer-leave-active {
-  transition: opacity 280ms var(--ease-editorial), transform 320ms var(--ease-editorial);
+  transition: opacity 160ms ease-out, transform 180ms ease-out;
 }
 
 .obs-drawer-enter-from,
 .obs-drawer-leave-to {
   opacity: 0;
   transform: translateX(16px);
+}
+
+/* Global Reduced-Motion Safety Fallback (Opacities cross-fade, travel suppressed) */
+@media (prefers-reduced-motion: reduce) {
+  .obs-fade-enter-from,
+  .obs-fade-leave-to,
+  .track-swap-enter-from,
+  .track-swap-leave-to,
+  .obs-drawer-enter-from,
+  .obs-drawer-leave-to {
+    transform: none !important;
+  }
 }

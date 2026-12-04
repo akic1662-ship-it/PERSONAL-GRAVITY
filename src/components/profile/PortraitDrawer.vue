@@ -1,14 +1,15 @@
 <script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import GravityPolarDiagram, { type PolarGravityAxis } from './GravityPolarDiagram.vue'
 import { MODULE_LABELS } from '../../data/innerPortraitCopyV4'
 import { COSMIC_SIGNATURE_COPY_V4, SIGNATURE_DETAIL_LABELS } from '../../data/cosmicSignatureCopyV4'
 import { GRAVITY_DEFINITIONS_V4 } from '../../data/gravityDefinitionsV4'
+import { GRAVITY_ORDER_V4 } from '../../data/gravityScoringV4'
 import { V4_QUESTION_MAP } from '../../data/questionBankV4'
 import { personalTracks } from '../../data/personalLyricLibrary'
 import { displayTrackText, restorePersonalTrack } from '../../engine/profile/lyricSelectionV4'
 import { portraitCosmicIdV4 } from '../../engine/profile/universeBindingV4'
 import type { PortraitResultV4 } from '../../engine/profile/innerPortraitMatcher'
-
-import { computed, ref, watch } from 'vue'
 import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
 import { COSMIC_SIGNATURE_MAP } from '../../data/cosmicSignatures'
 import { GRAVITY_LABEL_COPY } from '../../data/profileCopyLibrary'
@@ -71,6 +72,12 @@ const emit = defineEmits<{
 }>()
 
 const universeHost = ref<HTMLElement | null>(null)
+const editorialPaneRef = ref<HTMLElement | null>(null)
+const workspaceRef = ref<HTMLElement | null>(null)
+const readProgress = ref(0)
+const activeChapterIdx = ref(0)
+const liveAnnouncement = ref('')
+
 watch(universeHost, (host) => emit('universe-host', host), { immediate: true })
 
 const showPublishConfirm = ref(false)
@@ -80,21 +87,192 @@ const copyState = ref<'idle' | 'copied' | 'manual'>('idle')
 
 const isSharedVisitorMode = computed(() => !props.result && Boolean(props.sharedSnapshot))
 
-const v4Signature = computed(() => props.portraitV4?.cosmicSignature ? COSMIC_SIGNATURE_COPY_V4[props.portraitV4.cosmicSignature] : null)
+const v4Signature = computed(() =>
+  props.portraitV4?.cosmicSignature ? COSMIC_SIGNATURE_COPY_V4[props.portraitV4.cosmicSignature] : null,
+)
 const v4Song = computed(() => {
   const result = props.portraitV4
-  return result?.cosmicSignature ? personalTracks(result.cosmicSignature).find(track => track.lyricId === result.selectedLyricId) : null
+  return result?.cosmicSignature
+    ? personalTracks(result.cosmicSignature).find((track) => track.lyricId === result.selectedLyricId)
+    : null
 })
 function changeV4Track() {
   const result = props.portraitV4
-  if (result) emit('change-v4-track', restorePersonalTrack(result.cosmicSignature, result.universeSeed, true)?.lyricId ?? null)
+  if (!result) return
+  const next = restorePersonalTrack(result.cosmicSignature, result.universeSeed, true)
+  emit('change-v4-track', next?.lyricId ?? null)
+  if (next) liveAnnouncement.value = `已切换主题曲注脚：${next.sourceCredit}`
 }
-const v4Scores = computed(() => props.portraitV4 ? displayGravityV3(props.portraitV4.gravityProfile) : null)
+const v4Scores = computed(() =>
+  props.portraitV4 ? displayGravityV3(props.portraitV4.gravityProfile) : null,
+)
+
+const v4SortedRows = computed(() => {
+  const r = props.portraitV4
+  const scores = v4Scores.value
+  if (!r || !scores) return []
+  return [...GRAVITY_ORDER_V4]
+    .map((id) => {
+      const bodyId = V3_BODY_FOR_PULL[id]
+      const markers = [
+        r.idealProfile.pull === id ? '◇' : '',
+        r.memoryProfile.pull === id ? '↗' : '',
+        r.protectionProfile.pull === id ? '⊙' : '',
+      ].filter(Boolean)
+      return {
+        id,
+        bodyId,
+        name: GRAVITY_DEFINITIONS_V4[id].name,
+        meaning: GRAVITY_DEFINITIONS_V4[id].meaning,
+        color: CELESTIAL_BODY_MAP[bodyId].color,
+        score: scores[id],
+        markers,
+      }
+    })
+    .sort((a, b) => b.score - a.score)
+})
+
+const v4TopThree = computed(() =>
+  v4SortedRows.value.slice(0, 3).map((row, idx) => ({
+    ...row,
+    role: idx === 0 ? '核心主引力' : idx === 1 ? '次级引力' : '第三引力',
+    roleEn: idx === 0 ? 'PRIMARY' : idx === 1 ? 'SECONDARY' : 'TERTIARY',
+  })),
+)
+
+const v4Chapters = computed(() => {
+  const r = props.portraitV4
+  if (!r) return []
+  const order: Array<{
+    num: string
+    key: keyof typeof MODULE_LABELS
+    variant: 'center' | 'orbital' | 'tension' | 'outer' | 'next'
+    linkedPulls: GravityId[]
+  }> = [
+    { num: '01', key: 'centerOfGravity', variant: 'center', linkedPulls: [r.primaryPull, r.secondaryPull] },
+    { num: '02', key: 'orbitalPattern', variant: 'orbital', linkedPulls: [r.primaryPull, r.memoryProfile.pull] },
+    { num: '03', key: 'gravitationalTension', variant: 'tension', linkedPulls: [r.protectionProfile.pull, r.idealProfile.pull] },
+    { num: '04', key: 'outerOrbit', variant: 'outer', linkedPulls: [r.thirdPull, r.protectionProfile.pull] },
+    { num: '05', key: 'nextTrajectory', variant: 'next', linkedPulls: [r.idealProfile.pull, r.memoryProfile.pull] },
+  ]
+  return order.map((item) => ({
+    ...item,
+    anchorId: `portrait-chapter-${item.num}`,
+    labelEn: MODULE_LABELS[item.key][0],
+    labelZh: MODULE_LABELS[item.key][1],
+    chapter: r.fivePortraitModules[item.key],
+    isLinkedToSelection: Boolean(
+      selectedPullV3.value && item.linkedPulls.includes(selectedPullV3.value),
+    ),
+  }))
+})
+
+const polarAxes = computed<PolarGravityAxis[]>(() => {
+  if (props.portraitV4 && v4Scores.value) {
+    const r = props.portraitV4
+    const scores = v4Scores.value
+    return GRAVITY_ORDER_V4.map((id) => {
+      const bodyId = V3_BODY_FOR_PULL[id]
+      const markers = [
+        r.idealProfile.pull === id ? '◇' : '',
+        r.memoryProfile.pull === id ? '↗' : '',
+        r.protectionProfile.pull === id ? '⊙' : '',
+      ].filter(Boolean)
+      return {
+        id,
+        bodyId,
+        nameZh: GRAVITY_DEFINITIONS_V4[id].name,
+        score: scores[id],
+        color: CELESTIAL_BODY_MAP[bodyId].color,
+        markers,
+      }
+    })
+  }
+  if (props.portraitV3) {
+    const r = props.portraitV3
+    const display = displayGravityV3(r.gravityProfile)
+    return GRAVITY_ORDER_V3.map((id) => {
+      const bodyId = V3_BODY_FOR_PULL[id]
+      const markers = [
+        r.idealProfile.pull === id ? '◇' : '',
+        r.actualOrbitProfile?.pull === id ? '↗' : '',
+        r.protectionProfile.pull === id ? '⊙' : '',
+      ].filter(Boolean)
+      return {
+        id,
+        bodyId,
+        nameZh: fundamentalPulls[id].nameZh,
+        score: display[id],
+        color: CELESTIAL_BODY_MAP[bodyId].color,
+        markers,
+      }
+    })
+  }
+  return []
+})
+
+const chapterNavItems = computed(() => {
+  if (props.portraitV4) {
+    return v4Chapters.value.map((c) => ({ num: c.num, anchorId: c.anchorId, title: c.labelZh }))
+  }
+  if (props.portraitV3) {
+    return v3Chapters.value.map((c) => ({ num: c.num, anchorId: `portrait-v3-${c.key}`, title: c.module.title }))
+  }
+  return []
+})
+
+function updateScrollTelemetry(el: HTMLElement | null): void {
+  if (!el) return
+  const maxScroll = Math.max(1, el.scrollHeight - el.clientHeight)
+  readProgress.value = Math.min(1, Math.max(0, el.scrollTop / maxScroll))
+
+  // Highlight active chapter closest to top third of reading pane
+  const items = chapterNavItems.value
+  if (!items.length) return
+  const paneTop = el.getBoundingClientRect().top + 110
+  let current = 0
+  for (let i = 0; i < items.length; i++) {
+    const target = document.getElementById(items[i]!.anchorId)
+    if (target && target.getBoundingClientRect().top <= paneTop) {
+      current = i
+    }
+  }
+  activeChapterIdx.value = current
+}
+
+function onPaneScroll(): void {
+  updateScrollTelemetry(editorialPaneRef.value)
+}
+
+function onWorkspaceScroll(): void {
+  if (window.innerWidth < 960) {
+    updateScrollTelemetry(workspaceRef.value)
+  }
+}
+
+function jumpToChapter(anchorId: string, idx: number): void {
+  activeChapterIdx.value = idx
+  const el = document.getElementById(anchorId)
+  if (!el) return
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  el.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'start' })
+  liveAnnouncement.value = `跳转至第 ${chapterNavItems.value[idx]?.num ?? idx + 1} 章`
+}
+
+onMounted(() => {
+  updateScrollTelemetry(editorialPaneRef.value)
+})
+
+onBeforeUnmount(() => {
+  liveAnnouncement.value = ''
+})
 
 const activeCosmicId = computed(() =>
-  props.portraitV4 ? portraitCosmicIdV4(props.portraitV4) : props.portraitV3
-    ? portraitCosmicIdV3(props.portraitV3)
-    : props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? '',
+  props.portraitV4
+    ? portraitCosmicIdV4(props.portraitV4)
+    : props.portraitV3
+      ? portraitCosmicIdV3(props.portraitV3)
+      : props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? '',
 )
 
 const activeSignatureMeta = computed(() => {
@@ -396,9 +574,14 @@ async function copyPublicLink(): Promise<void> {
     <div
       v-if="open && (activeSignature || portraitV3 || portraitV4)"
       id="portrait-drawer"
+      ref="workspaceRef"
       class="portrait-workspace"
       aria-label="Personal Gravity inner portrait"
+      @scroll.passive="onWorkspaceScroll"
     >
+      <!-- Persistent Screen-Reader Live Region (Mounted Empty First — better-accessibility) -->
+      <span class="sr-only" role="status" aria-live="polite">{{ liveAnnouncement }}</span>
+
       <!-- Mobile-Only Top Editorial Hero (Appears ABOVE the live cosmos on portrait screens) -->
       <section v-if="activeSignatureMeta" class="mobile-hero mobile-only">
         <div class="hero-kicker-row">
@@ -418,11 +601,20 @@ async function copyPublicLink(): Promise<void> {
 
         <!-- Subtle Orbit Legend Overlay (Top-Left of Stage) -->
         <div v-if="portraitV4" class="stage-legend">
-          <span class="legend-item">◇ 理想 · {{ GRAVITY_DEFINITIONS_V4[portraitV4.idealProfile.pull].name }}</span>
-          <span class="legend-item">↗ 珍惜 · {{ GRAVITY_DEFINITIONS_V4[portraitV4.memoryProfile.pull].name }}</span>
-          <span class="legend-item">⊙ 保护 · {{ GRAVITY_DEFINITIONS_V4[portraitV4.protectionProfile.pull].name }}</span>
+          <span class="legend-item">
+            <span class="legend-glyph">◇</span>
+            <span>理想 · {{ GRAVITY_DEFINITIONS_V4[portraitV4.idealProfile.pull].name }}</span>
+          </span>
+          <span class="legend-item">
+            <span class="legend-glyph">↗</span>
+            <span>珍惜 · {{ GRAVITY_DEFINITIONS_V4[portraitV4.memoryProfile.pull].name }}</span>
+          </span>
+          <span class="legend-item">
+            <span class="legend-glyph">⊙</span>
+            <span>保护 · {{ GRAVITY_DEFINITIONS_V4[portraitV4.protectionProfile.pull].name }}</span>
+          </span>
         </div>
-        <div v-if="portraitV3" class="stage-legend">
+        <div v-else-if="portraitV3" class="stage-legend">
           <span class="legend-item">
             <span class="legend-glyph">◇</span>
             <span>理想 · {{ fundamentalPulls[portraitV3.idealProfile.pull].nameZh }}</span>
@@ -444,6 +636,7 @@ async function copyPublicLink(): Promise<void> {
               id="stage-btn-play"
               type="button"
               class="ctrl-item"
+              :aria-pressed="!isRunning"
               @click="emit('toggle-play')"
             >
               {{ isRunning ? 'PAUSE' : 'PLAY' }}
@@ -452,6 +645,7 @@ async function copyPublicLink(): Promise<void> {
               type="button"
               class="ctrl-item"
               :class="{ active: layers.showTrails }"
+              :aria-pressed="layers.showTrails"
               @click="emit('toggle-trails')"
             >
               TRAILS
@@ -460,6 +654,7 @@ async function copyPublicLink(): Promise<void> {
               type="button"
               class="ctrl-item desktop-only"
               :class="{ active: layers.showField }"
+              :aria-pressed="layers.showField"
               @click="emit('toggle-field')"
             >
               FIELD
@@ -468,6 +663,7 @@ async function copyPublicLink(): Promise<void> {
               type="button"
               class="ctrl-item"
               :class="{ active: layers.showLabels }"
+              :aria-pressed="layers.showLabels"
               @click="emit('toggle-labels')"
             >
               LABELS
@@ -475,11 +671,11 @@ async function copyPublicLink(): Promise<void> {
           </div>
 
           <div class="ctrl-group">
-            <button type="button" class="ctrl-item desktop-only" @click="emit('zoom-out')">−</button>
-            <button type="button" class="ctrl-item" @click="emit('reset-view')">
+            <button type="button" class="ctrl-item desktop-only" aria-label="Zoom out" @click="emit('zoom-out')">−</button>
+            <button type="button" class="ctrl-item" title="Reset view (R)" @click="emit('reset-view')">
               {{ zoomPercent }}
             </button>
-            <button type="button" class="ctrl-item desktop-only" @click="emit('zoom-in')">+</button>
+            <button type="button" class="ctrl-item desktop-only" aria-label="Zoom in" @click="emit('zoom-in')">+</button>
             <button
               id="btn-close-portrait"
               type="button"
@@ -494,11 +690,39 @@ async function copyPublicLink(): Promise<void> {
       </section>
 
       <!-- RIGHT 32% DESKTOP / CONTINUOUS VERTICAL MOBILE: EDITORIAL PORTRAIT PANEL -->
-      <aside class="editorial-pane ed-scroll" aria-label="Inner Portrait Editorial Chapters">
+      <aside
+        ref="editorialPaneRef"
+        class="editorial-pane ed-scroll"
+        aria-label="Inner Portrait Editorial Chapters"
+        @scroll.passive="onPaneScroll"
+      >
+        <!-- Sticky Scroll-Linked Chapter Progress Rail (scroll-world + better-motion) -->
+        <nav
+          v-if="chapterNavItems.length"
+          class="chapter-rail"
+          aria-label="Portrait chapter navigation"
+        >
+          <div class="chapter-rail-progress" :style="{ transform: `scaleX(${readProgress})` }" aria-hidden="true" />
+          <div class="chapter-rail-items">
+            <button
+              v-for="(item, idx) in chapterNavItems"
+              :key="item.anchorId"
+              type="button"
+              class="rail-chip"
+              :class="{ active: activeChapterIdx === idx }"
+              :title="item.title"
+              :aria-current="activeChapterIdx === idx ? 'location' : undefined"
+              @click="jumpToChapter(item.anchorId, idx)"
+            >
+              {{ item.num }}
+            </button>
+          </div>
+        </nav>
+
         <!-- Desktop Hero Header (Hidden on mobile since mobile-hero renders above canvas) -->
         <header v-if="activeSignatureMeta" class="pane-hero desktop-only">
           <div class="hero-kicker-row">
-            <span class="kicker-mono">INNER PORTRAIT · {{ activeSignatureMeta.index }}</span>
+            <span class="kicker-mono">{{ portraitV4 && !v4Signature ? 'INNER PORTRAIT' : 'COSMIC SIGNATURE' }} · {{ activeSignatureMeta.index }}</span>
             <span class="kicker-id">{{ activeCosmicId }}</span>
           </div>
           <h1 class="sig-title">{{ activeSignatureMeta.nameEn }}</h1>
@@ -547,70 +771,213 @@ async function copyPublicLink(): Promise<void> {
           </button>
         </section>
 
-        <!-- V3 PORTRAIT FLOW -->
+        <!-- V4.0 EDITORIAL PORTRAIT FLOW (Default Primary Flow) -->
         <template v-if="portraitV4">
-          <section v-if="v4Signature" class="ed-section">
-            <p v-if="portraitV4.classification.classificationFit === 'limited'" class="evidence-body">
-              这是与你本次答题分布最接近的宇宙结构。下方五个模块提供更具体的答题线索。
-            </p>
-            <template v-else>
-              <p v-if="portraitV4.cosmicSignature === 'OFF_AXIS'" class="evidence-body">
-                这次偏移来自综合答题线索与理想方向的比较。日常行为需要结合你的实际经历理解。
-              </p>
-              <p v-if="portraitV4.cosmicSignature === 'SPIRAL_FIELD'" class="evidence-body">
-                螺旋来自本次问卷不同场景中重复出现的引力组合。
-              </p>
-              <h2>{{ v4Signature[2] }}</h2>
-              <p class="evidence-body">{{ v4Signature[3] }}</p>
-              <details v-for="(label, index) in SIGNATURE_DETAIL_LABELS" :key="label">
-                <summary>{{ label }}</summary>
-                <p class="evidence-body">{{ v4Signature[index + 4] }}</p>
-              </details>
-            </template>
-          </section>
-          <section v-for="(chapter, key) in portraitV4.fivePortraitModules" :key="chapter.copyId" class="ed-section">
-            <div class="sec-head"><span class="kicker-mono">{{ MODULE_LABELS[key][0] }} · {{ MODULE_LABELS[key][1] }}</span></div>
-            <h2>{{ chapter.headline }}</h2>
-            <p class="evidence-body">{{ chapter.body }}</p>
-            <p v-if="chapter.deeperInsight" class="evidence-body">{{ chapter.deeperInsight }}</p>
-            <p v-if="chapter.reflection" class="evidence-quote">{{ chapter.reflection }}</p>
-            <details v-if="chapter.evidenceQuestionIds.length">
-              <summary>答题依据</summary>
-              <p v-for="id in chapter.evidenceQuestionIds" :key="id" class="evidence-body">
-                {{ id }} · {{ V4_QUESTION_MAP[id].title }}<br>
-                {{ V4_QUESTION_MAP[id].options.find(option => option.id === portraitV4?.answers[id])?.text }}
-              </p>
-            </details>
-          </section>
-          <section v-if="portraitV4.closerLook.length" class="ed-section">
-            <div class="sec-head"><span class="kicker-mono">A CLOSER LOOK · 深层发现</span></div>
-            <article v-for="finding in portraitV4.closerLook" :key="finding.copyId">
-              <h2>{{ finding.headline }}</h2>
-              <p class="evidence-body">{{ finding.body }}</p>
-              <details><summary>答题依据</summary>
-                <p v-for="id in finding.evidenceQuestionIds" :key="id" class="evidence-body">
-                  {{ id }} · {{ V4_QUESTION_MAP[id].title }}<br>
-                  {{ V4_QUESTION_MAP[id].options.find(option => option.id === portraitV4?.answers[id])?.text }}
-                </p>
-              </details>
-            </article>
-          </section>
-          <section v-if="v4Scores" class="ed-section">
-            <div class="sec-head"><span class="kicker-mono">GRAVITY PROFILE · 七维引力分布</span></div>
+          <!-- Top 3 Dominant Forces (Interactive — Click to Focus Celestial Body) -->
+          <section v-if="v4TopThree.length" class="ed-section">
+            <div class="sec-head">
+              <span class="kicker-mono">DOMINANT FORCES · 主导引力结构</span>
+              <span class="sec-hint">点击定位天体</span>
+            </div>
             <div class="top-pulls-list">
-              <button v-for="(definition, id) in GRAVITY_DEFINITIONS_V4" :key="id" type="button" class="pull-row" @click="focusBody(V3_BODY_FOR_PULL[id])">
-                <span class="pull-zh">{{ definition.name }}</span>
-                <span class="pull-code">{{ id }} · {{ v4Scores[id] }}%</span>
+              <button
+                v-for="item in v4TopThree"
+                :key="item.id"
+                type="button"
+                class="pull-row"
+                :class="{ active: selectedBody?.id === item.bodyId }"
+                @click="focusBody(item.bodyId)"
+              >
+                <span class="pull-dot" :style="{ backgroundColor: item.color }" />
+                <div class="pull-main">
+                  <div class="pull-line">
+                    <span class="pull-zh">{{ item.name }}</span>
+                    <span class="pull-code">{{ item.id }}</span>
+                  </div>
+                  <span class="pull-role">{{ item.role }} · {{ item.roleEn }}</span>
+                </div>
+                <span class="pull-pct">{{ item.score.toFixed(1) }}%</span>
               </button>
             </div>
           </section>
-          <section v-if="v4Song" class="ed-section">
-            <div class="sec-head"><span class="kicker-mono">THEME SONG · 画像主题曲</span></div>
-            <p class="evidence-body">{{ v4Song.sourceCredit }}</p>
-            <p class="evidence-quote">{{ displayTrackText(v4Song) }}</p>
-            <button type="button" class="ed-link-action" @click="changeV4Track">更换同一画像的主题曲</button>
+
+          <!-- V4 Cosmic Signature Structural Reading + Styled Hairline Disclosures -->
+          <section v-if="v4Signature" class="ed-section v4-signature-block">
+            <div class="sec-head">
+              <span class="kicker-mono">STRUCTURAL READING · 宇宙形态解读</span>
+              <span v-if="portraitV4.classification.classificationFit === 'limited'" class="sec-accent">近似形态</span>
+            </div>
+            <p v-if="portraitV4.classification.classificationFit === 'limited'" class="chapter-copy">
+              这是与你本次答题分布最接近的宇宙结构。下方五个章节提供更具体的答题线索。
+            </p>
+            <template v-else>
+              <p v-if="portraitV4.cosmicSignature === 'OFF_AXIS'" class="v4-context-note">
+                这次偏移来自综合答题线索与理想方向的比较，日常行为需结合你的实际经历理解。
+              </p>
+              <p v-if="portraitV4.cosmicSignature === 'SPIRAL_FIELD'" class="v4-context-note">
+                螺旋来自本次问卷不同场景中重复出现的引力组合。
+              </p>
+              <h2 class="v4-sig-headline">{{ v4Signature[2] }}</h2>
+              <p class="chapter-copy">{{ v4Signature[3] }}</p>
+
+              <div class="v4-accordions">
+                <details
+                  v-for="(label, index) in SIGNATURE_DETAIL_LABELS"
+                  :key="label"
+                  class="ed-accordion"
+                >
+                  <summary class="ed-accordion-sum">
+                    <span>{{ label }}</span>
+                    <span class="acc-plus" aria-hidden="true">+</span>
+                  </summary>
+                  <p class="ed-accordion-body">{{ v4Signature[index + 4] }}</p>
+                </details>
+              </div>
+            </template>
+          </section>
+
+          <!-- V4 Five Editorial Portrait Chapters (01-05 with Astrometric Emblems & Body Sync) -->
+          <section class="chapters-stack" aria-label="Five V4 Inner Portrait Chapters">
+            <article
+              v-for="item in v4Chapters"
+              :id="item.anchorId"
+              :key="item.chapter.copyId"
+              class="ed-chapter"
+              :class="[
+                `chapter--${item.variant}`,
+                { 'chapter--linked': item.isLinkedToSelection },
+              ]"
+            >
+              <div class="chapter-header">
+                <span class="chapter-num">{{ item.num }}</span>
+                <div class="chapter-titles">
+                  <span class="chapter-en" lang="en">{{ item.labelEn }}</span>
+                  <h2 class="chapter-zh">{{ item.labelZh }}</h2>
+                </div>
+                <svg class="chapter-emblem" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+                  <template v-if="item.variant === 'center'">
+                    <circle cx="14" cy="14" r="10" stroke="currentColor" stroke-width="0.9" opacity="0.4" />
+                    <circle cx="14" cy="14" r="3" fill="currentColor" />
+                  </template>
+                  <template v-else-if="item.variant === 'orbital'">
+                    <ellipse cx="14" cy="14" rx="11" ry="5.5" transform="rotate(-24 14 14)" stroke="currentColor" stroke-width="0.9" opacity="0.55" />
+                    <circle cx="22" cy="10" r="2" fill="currentColor" />
+                  </template>
+                  <template v-else-if="item.variant === 'tension'">
+                    <line x1="4" y1="14" x2="24" y2="14" stroke="currentColor" stroke-width="0.9" opacity="0.45" />
+                    <circle cx="6" cy="14" r="2.2" fill="currentColor" />
+                    <circle cx="22" cy="14" r="2.2" stroke="currentColor" stroke-width="1" />
+                  </template>
+                  <template v-else-if="item.variant === 'outer'">
+                    <circle cx="14" cy="14" r="11" stroke="currentColor" stroke-width="0.9" stroke-dasharray="2 3" opacity="0.5" />
+                    <rect x="12" y="12" width="4" height="4" transform="rotate(45 14 14)" stroke="currentColor" stroke-width="0.9" />
+                  </template>
+                  <template v-else>
+                    <path d="M5 20 Q 14 8 23 8" stroke="currentColor" stroke-width="0.95" opacity="0.7" />
+                    <path d="M19 5 L23 8 L20 12" stroke="currentColor" stroke-width="0.95" />
+                  </template>
+                </svg>
+              </div>
+
+              <h3 class="chapter-headline">{{ item.chapter.headline }}</h3>
+              <p class="chapter-copy">{{ item.chapter.body }}</p>
+              <p v-if="item.chapter.deeperInsight" class="chapter-copy muted">{{ item.chapter.deeperInsight }}</p>
+              <p v-if="item.chapter.reflection" class="chapter-reflection">{{ item.chapter.reflection }}</p>
+
+              <details v-if="item.chapter.evidenceQuestionIds.length" class="chapter-evidence">
+                <summary>查看观测依据 · {{ item.chapter.evidenceQuestionIds.length }} 项线索</summary>
+                <ul>
+                  <li v-for="id in item.chapter.evidenceQuestionIds" :key="id">
+                    <strong>{{ id }} · {{ V4_QUESTION_MAP[id].title }}</strong>
+                    <span>{{ V4_QUESTION_MAP[id].options.find((option) => option.id === portraitV4?.answers[id])?.text }}</span>
+                  </li>
+                </ul>
+              </details>
+            </article>
+          </section>
+
+          <!-- V4 Closer Look (Deep Cross-Question Discoveries) -->
+          <section v-if="portraitV4.closerLook.length" class="ed-section closer-look-section">
+            <div class="sec-head">
+              <span class="kicker-mono">A CLOSER LOOK · 深层发现</span>
+            </div>
+            <article v-for="finding in portraitV4.closerLook" :key="finding.copyId" class="closer-card">
+              <h3 class="chapter-headline">{{ finding.headline }}</h3>
+              <p class="chapter-copy">{{ finding.body }}</p>
+              <details v-if="finding.evidenceQuestionIds.length" class="chapter-evidence">
+                <summary>查看观测依据 · {{ finding.evidenceQuestionIds.length }} 项线索</summary>
+                <ul>
+                  <li v-for="id in finding.evidenceQuestionIds" :key="id">
+                    <strong>{{ id }} · {{ V4_QUESTION_MAP[id].title }}</strong>
+                    <span>{{ V4_QUESTION_MAP[id].options.find((option) => option.id === portraitV4?.answers[id])?.text }}</span>
+                  </li>
+                </ul>
+              </details>
+            </article>
+          </section>
+
+          <!-- Interactive 7-Axis Celestial Polar Diagram + Sorted 7D Distribution -->
+          <section v-if="v4SortedRows.length" id="gravity-profile-v4" class="ed-section">
+            <div class="sec-head">
+              <span class="kicker-mono">GRAVITY SPECTRUM · 七维引力星图</span>
+              <span class="sec-hint">可点击联动</span>
+            </div>
+
+            <GravityPolarDiagram
+              :axes="polarAxes"
+              :selected-body-id="selectedBody?.id ?? null"
+              @select="focusBody"
+            />
+
+            <div class="dist-list">
+              <div
+                v-for="row in v4SortedRows"
+                :key="row.id"
+                class="dist-row"
+                :class="{ active: selectedBody?.id === row.bodyId }"
+              >
+                <button type="button" class="dist-trigger" @click="focusBody(row.bodyId)">
+                  <div class="dist-meta">
+                    <span class="dist-name">
+                      <span class="pull-dot" :style="{ backgroundColor: row.color }" />
+                      <span>{{ row.name }}</span>
+                      <span class="dist-code">{{ row.id }}</span>
+                      <span v-if="row.markers.length" class="dist-markers">{{ row.markers.join('') }}</span>
+                    </span>
+                    <span class="dist-val">{{ row.score.toFixed(1) }}%</span>
+                  </div>
+                  <div class="dist-track">
+                    <div
+                      class="dist-fill"
+                      :style="{ width: `${Math.min(100, row.score)}%`, backgroundColor: row.color }"
+                    />
+                  </div>
+                </button>
+              </div>
+            </div>
+          </section>
+
+          <!-- V4 Astrometric Theme Song Soundtrack Strip -->
+          <section v-if="v4Song" class="ed-section soundtrack-strip">
+            <div class="sec-head">
+              <span class="kicker-mono">THEME SOUNDTRACK · 画像主题曲注脚</span>
+              <div class="eq-bars" aria-hidden="true">
+                <span /><span /><span /><span />
+              </div>
+            </div>
+            <Transition name="track-swap" mode="out-in">
+              <div :key="v4Song.lyricId" class="soundtrack-body">
+                <p class="soundtrack-lyric">{{ displayTrackText(v4Song) }}</p>
+                <p class="soundtrack-credit">{{ v4Song.sourceCredit }}</p>
+              </div>
+            </Transition>
+            <button type="button" class="ed-link-action soundtrack-swap-btn" @click="changeV4Track">
+              CYCLE TRACK · 更换同一画像的主题曲 ↻
+            </button>
           </section>
         </template>
+
+        <!-- V3 PORTRAIT FLOW -->
         <template v-else-if="portraitV3">
           <!-- Top 3 Gravity Hierarchy (Interactive — Click to Focus Body in Cosmos) -->
           <section class="ed-section">
@@ -704,6 +1071,13 @@ async function copyPublicLink(): Promise<void> {
               <span class="kicker-mono">GRAVITY DISTRIBUTION · 七维引力分布</span>
               <span v-if="portraitV3.dualCore" class="sec-accent">双核区间</span>
             </div>
+
+            <GravityPolarDiagram
+              :axes="polarAxes"
+              :selected-body-id="selectedBody?.id ?? null"
+              @select="focusBody"
+            />
+
             <div class="dist-list">
               <div
                 v-for="row in v3Rows"
@@ -1799,6 +2173,274 @@ async function copyPublicLink(): Promise<void> {
     padding: 0 12px;
     font-size: 10px;
     letter-spacing: 0.12em;
+  }
+
+  .chapter-rail {
+    top: 0;
+    margin: -18px -20px 6px;
+    padding: 10px 20px;
+  }
+}
+
+/* ============================================================================
+   V4 & INTERACTION UPGRADE: STICKY CHAPTER RAIL, ACCORDIONS & SOUNDTRACK STRIP
+   ============================================================================ */
+.chapter-rail {
+  position: sticky;
+  top: -32px;
+  z-index: 10;
+  margin: -32px calc(clamp(24px, 2.4vw, 38px) * -1) 0;
+  padding: 12px clamp(24px, 2.4vw, 38px) 10px;
+  background: rgba(13, 16, 23, 0.92);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hairline-subtle);
+}
+
+.chapter-rail-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1.5px;
+  background: var(--ink-accent);
+  transform-origin: left center;
+  transition: transform 90ms linear;
+}
+
+.chapter-rail-items {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.rail-chip {
+  flex: 1;
+  min-height: 28px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ink-muted);
+  cursor: pointer;
+  transition:
+    color var(--dur-hover) ease-out,
+    border-color var(--dur-hover) ease-out,
+    background-color var(--dur-hover) ease-out,
+    transform var(--dur-press) ease-out;
+}
+
+@media (hover: hover) {
+  .rail-chip:hover {
+    color: var(--ink-primary);
+    background: var(--surface-hover);
+  }
+}
+
+.rail-chip:active {
+  transform: scale(0.96);
+}
+
+.rail-chip.active {
+  color: var(--ink-accent);
+  border-color: var(--hairline-accent);
+  background: rgba(197, 169, 135, 0.08);
+}
+
+.v4-signature-block {
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+
+.v4-context-note {
+  padding: 10px 12px;
+  border-left: 1.5px solid var(--hairline-accent);
+  background: rgba(197, 169, 135, 0.05);
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+.v4-sig-headline {
+  font-family: var(--font-body);
+  font-size: 17px;
+  font-weight: 500;
+  line-height: 1.45;
+  color: var(--ink-primary);
+}
+
+.v4-accordions {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--hairline-subtle);
+}
+
+.ed-accordion {
+  border-bottom: 1px solid var(--hairline-subtle);
+}
+
+.ed-accordion-sum {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 2px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--ink-primary);
+  cursor: pointer;
+  transition: color var(--dur-hover) ease-out;
+}
+
+.ed-accordion-sum::-webkit-details-marker {
+  display: none;
+}
+
+@media (hover: hover) {
+  .ed-accordion-sum:hover {
+    color: var(--ink-accent);
+  }
+}
+
+.acc-plus {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink-muted);
+  transition: transform 200ms var(--ease-spring), color 180ms ease-out;
+}
+
+.ed-accordion[open] .acc-plus {
+  transform: rotate(45deg);
+  color: var(--ink-accent);
+}
+
+.ed-accordion-body {
+  padding: 0 2px 14px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.78;
+  color: var(--ink-secondary);
+}
+
+.chapter-reflection {
+  padding-left: 12px;
+  border-left: 1px solid var(--hairline-accent);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.68;
+  color: var(--ink-accent);
+}
+
+.closer-look-section {
+  padding-top: 22px;
+  border-top: 1px solid var(--hairline-accent);
+}
+
+.closer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--hairline-subtle);
+}
+
+.closer-card:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.dist-markers {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-accent);
+  letter-spacing: 0.08em;
+}
+
+/* Astrometric Theme Soundtrack Strip */
+.soundtrack-strip {
+  padding: 18px 16px;
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  gap: 12px;
+}
+
+.soundtrack-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.soundtrack-lyric {
+  font-family: var(--font-body);
+  font-size: 14px;
+  line-height: 1.72;
+  color: var(--ink-primary);
+}
+
+.soundtrack-credit {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+}
+
+.soundtrack-swap-btn {
+  align-self: flex-start;
+  color: var(--ink-accent);
+}
+
+.eq-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2.5px;
+  height: 12px;
+}
+
+.eq-bars span {
+  width: 2px;
+  background: var(--ink-accent);
+  opacity: 0.72;
+  animation: eqPulse 1.6s ease-in-out infinite;
+}
+
+.eq-bars span:nth-child(1) {
+  height: 5px;
+  animation-delay: 0s;
+}
+.eq-bars span:nth-child(2) {
+  height: 11px;
+  animation-delay: 0.25s;
+}
+.eq-bars span:nth-child(3) {
+  height: 7px;
+  animation-delay: 0.5s;
+}
+.eq-bars span:nth-child(4) {
+  height: 9px;
+  animation-delay: 0.75s;
+}
+
+@keyframes eqPulse {
+  0%,
+  100% {
+    transform: scaleY(0.45);
+    transform-origin: bottom;
+  }
+  50% {
+    transform: scaleY(1);
+    transform-origin: bottom;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .eq-bars span {
+    animation: none !important;
   }
 }
 </style>
