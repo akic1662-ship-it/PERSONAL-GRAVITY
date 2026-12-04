@@ -101,7 +101,7 @@ function changeV4Track() {
   if (!result) return
   const next = restorePersonalTrack(result.cosmicSignature, result.universeSeed, true)
   emit('change-v4-track', next?.lyricId ?? null)
-  if (next) liveAnnouncement.value = `已切换主题曲注脚：${next.sourceCredit}`
+  if (next) liveAnnouncement.value = `已切换主题曲：${next.sourceCredit}`
 }
 const v4Scores = computed(() =>
   props.portraitV4 ? displayGravityV3(props.portraitV4.gravityProfile) : null,
@@ -960,7 +960,7 @@ async function copyPublicLink(): Promise<void> {
           <!-- V4 Astrometric Theme Song Soundtrack Strip -->
           <section v-if="v4Song" class="ed-section soundtrack-strip">
             <div class="sec-head">
-              <span class="kicker-mono">THEME SOUNDTRACK · 画像主题曲注脚</span>
+              <span class="kicker-mono">THEME SOUNDTRACK · 画像主题曲</span>
               <div class="eq-bars" aria-hidden="true">
                 <span /><span /><span /><span />
               </div>

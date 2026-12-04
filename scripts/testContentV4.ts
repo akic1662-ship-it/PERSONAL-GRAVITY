@@ -4,7 +4,7 @@ import { QUESTION_BANK_V4 } from '../src/data/questionBankV4'
 import { QUESTION_WEIGHTS, OPTION_SCORES_V4 } from '../src/data/gravityScoringV4'
 import { COSMIC_SIGNATURE_COPY_V4 } from '../src/data/cosmicSignatureCopyV4'
 import { personalTracks } from '../src/data/personalLyricLibrary'
-import { relationshipTrack } from '../src/data/relationshipLyricLibrary'
+import { RELATIONSHIP_LYRIC_LIBRARY, relationshipTrack } from '../src/data/relationshipLyricLibrary'
 import { generatePortraitV4 } from '../src/engine/profile/innerPortraitMatcher'
 import { displayTrackText, restorePersonalTrack } from '../src/engine/profile/lyricSelectionV4'
 import { COSMIC_SIGNATURE_MAP } from '../src/data/cosmicSignatures'
@@ -52,13 +52,27 @@ assert(first.closerLook.length > 0)
 assert(first.closerLook.every(finding => new Set(finding.evidenceQuestionIds).size >= 2))
 assert.notEqual(first.fivePortraitModules.nextTrajectory.headline, future.fivePortraitModules.nextTrajectory.headline)
 
+for (const song of Object.values(RELATIONSHIP_LYRIC_LIBRARY).flat()) {
+  assert.equal(song.rightsStatus, 'licensed')
+  assert(song.lyricExcerpt?.trim())
+  assert.equal(displayTrackText(song), song.lyricExcerpt)
+}
+
 for (const id of Object.keys(COSMIC_SIGNATURE_COPY_V4) as (keyof typeof COSMIC_SIGNATURE_COPY_V4)[]) {
-  assert.equal(personalTracks(id).length, 2)
+  const pool = personalTracks(id)
+  assert.equal(pool.length, 2)
+  for (const song of pool) {
+    assert.equal(song.rightsStatus, 'licensed')
+    assert(song.lyricExcerpt?.trim())
+    assert.equal(displayTrackText(song), song.lyricExcerpt)
+    assert.equal(displayTrackText({ ...song, rightsStatus: 'unlicensed' }), song.originalNote)
+  }
   const firstTrack = restorePersonalTrack(id, 42)!
   assert.equal(restorePersonalTrack(id, 42)?.lyricId, firstTrack.lyricId)
-  assert.equal(displayTrackText(firstTrack), firstTrack.originalNote)
+  assert.equal(displayTrackText(firstTrack), firstTrack.lyricExcerpt)
   const swapped = restorePersonalTrack(id, 42, true)!
   assert.notEqual(swapped.lyricId, firstTrack.lyricId)
+  assert.equal(displayTrackText(swapped), swapped.lyricExcerpt)
   assert.equal(restorePersonalTrack(id, 42)?.lyricId, swapped.lyricId)
 }
 assert(relationshipTrack('FRIENDSHIP', 'CROSSING_ORBITS').lyricId.startsWith('pair.friendship.'))

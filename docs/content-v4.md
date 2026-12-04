@@ -21,7 +21,7 @@
 
 ## Signature V4.0
 
-八种规则已启用。阈值、优先级、证据要求、实例和版本策略见 [Cosmic Signature V4.0 判定规则](cosmic-signature-v4.md)。最终 Signature 同时用于个人结果、宇宙、曲库与海报。两套曲库独立配置，当前公开页面和海报使用原创注脚。
+八种规则已启用。阈值、优先级、证据要求、实例和版本策略见 [Cosmic Signature V4.0 判定规则](cosmic-signature-v4.md)。最终 Signature 同时用于个人结果、宇宙、曲库与海报。两套曲库独立配置，已配置的授权曲目显示原歌词片段，缺少可展示片段时回退到原创注脚。
 
 ## 双人兼容
 

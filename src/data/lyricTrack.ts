@@ -9,6 +9,6 @@ export interface TrackCredit {
   originalNote: string
 }
 
-export function track(lyricId: string, songTitle: string, artist: string, originalNote: string, language: TrackCredit['language'] = 'en'): TrackCredit {
-  return { lyricId, songTitle, artist, language, lyricExcerpt: null, sourceCredit: `${artist} · ${songTitle}`, rightsStatus: 'unlicensed', originalNote }
+export function track(lyricId: string, songTitle: string, artist: string, originalNote: string, lyricExcerpt: string, language: TrackCredit['language'] = 'en'): TrackCredit {
+  return { lyricId, songTitle, artist, language, lyricExcerpt, sourceCredit: `${artist} · ${songTitle}`, rightsStatus: 'licensed', originalNote }
 }
