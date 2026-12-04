@@ -1,3 +1,4 @@
+import { QUESTION_BANK_V4, V4_QUESTION_MAP } from '../../data/questionBankV4'
 import { QUESTION_ORDER } from '../../data/questionBank'
 import {
   isV3Option,
@@ -24,8 +25,13 @@ export interface QuestionRecord {
   observation?: CognitiveObservation
 }
 
+export type SessionBankVersion = typeof questionBankVersion | typeof QUESTION_BANK_V4.version
+export const questionMapForSession = (version: SessionBankVersion) => version === QUESTION_BANK_V4.version ? V4_QUESTION_MAP : V3_QUESTION_MAP
+const validOption = (version: SessionBankVersion, id: QuestionId, option: unknown): option is V3OptionId =>
+  version === questionBankVersion ? isV3Option(id, option) : V4_QUESTION_MAP[id].options.some(item => item.id === option)
+
 export interface QuestionnaireSessionV3 {
-  version: typeof questionBankVersion
+  version: SessionBankVersion
   mode: QuestionnaireMode
   status: 'in_progress' | 'exited' | 'completed'
   currentQuestionId: QuestionId
@@ -34,9 +40,9 @@ export interface QuestionnaireSessionV3 {
 }
 
 const ACTIVE_MODE_KEY = 'pg_questionnaire_v3_active'
-const storageKey = (mode: QuestionnaireMode) => `pg_questionnaire_${questionBankVersion}_${mode}`
+const storageKey = (mode: QuestionnaireMode, version: SessionBankVersion) => `pg_questionnaire_${version}_${mode}`
 
-export function createV3Session(mode: QuestionnaireMode): QuestionnaireSessionV3 {
+export function createV3Session(mode: QuestionnaireMode, version: SessionBankVersion = questionBankVersion): QuestionnaireSessionV3 {
   const questions = {} as QuestionnaireSessionV3['questions']
   for (const id of QUESTION_ORDER) {
     questions[id] = { selectedOptionId: null, confirmedOptionId: null }
@@ -46,13 +52,13 @@ export function createV3Session(mode: QuestionnaireMode): QuestionnaireSessionV3
       }
     }
   }
-  return { version: questionBankVersion, mode, status: 'in_progress', currentQuestionId: 'Q01', explicitlyExited: false, questions }
+  return { version, mode, status: 'in_progress', currentQuestionId: 'Q01', explicitlyExited: false, questions }
 }
 
 export function restoreV3Machine(session: QuestionnaireSessionV3): QuestionnaireMachineState<V3OptionId> {
   const state = createQuestionnaireState<V3OptionId>({
-    isOption: isV3Option,
-    title: (id) => V3_QUESTION_MAP[id].title,
+    isOption: (id, option) => validOption(session.version, id, option),
+    title: (id) => questionMapForSession(session.version)[id].title,
     requireConfirmation: true,
   })
   state.currentQuestionId = session.currentQuestionId
@@ -76,24 +82,24 @@ export function recordV3Confirmation(session: QuestionnaireSessionV3, id: Questi
   question.confirmedOptionId = optionId
 }
 
-export function loadV3Session(mode: QuestionnaireMode): QuestionnaireSessionV3 | null {
+export function loadV3Session(mode: QuestionnaireMode, version: SessionBankVersion = questionBankVersion): QuestionnaireSessionV3 | null {
   try {
-    const raw = localStorage.getItem(storageKey(mode))
+    const raw = localStorage.getItem(storageKey(mode, version))
     if (!raw) return null
     const data = JSON.parse(raw) as QuestionnaireSessionV3
-    if (data.version !== questionBankVersion || data.mode !== mode ||
+    if (data.version !== version || data.mode !== mode ||
       !QUESTION_ORDER.includes(data.currentQuestionId) ||
       !['in_progress', 'exited', 'completed'].includes(data.status)) return null
 
-    const session = createV3Session(mode)
+    const session = createV3Session(mode, version)
     session.status = data.status
     session.currentQuestionId = data.currentQuestionId
     session.explicitlyExited = data.explicitlyExited === true
     for (const id of QUESTION_ORDER) {
       const source = data.questions[id]
       const target = session.questions[id]
-      if (isV3Option(id, source.selectedOptionId)) target.selectedOptionId = source.selectedOptionId
-      if (isV3Option(id, source.confirmedOptionId)) target.confirmedOptionId = source.confirmedOptionId
+      if (validOption(version, id, source.selectedOptionId)) target.selectedOptionId = source.selectedOptionId
+      if (validOption(version, id, source.confirmedOptionId)) target.confirmedOptionId = source.confirmedOptionId
       if (target.observation && source.observation) {
         const { durationMs, returnCount, revisionCount, difficultyUnderstanding, multipleOptionsFit } = source.observation
         target.observation.durationMs = Number.isSafeInteger(durationMs) && durationMs >= 0 ? durationMs : 0
@@ -121,7 +127,7 @@ export function loadV3Session(mode: QuestionnaireMode): QuestionnaireSessionV3 |
 
 export function saveV3Session(session: QuestionnaireSessionV3): boolean {
   try {
-    localStorage.setItem(storageKey(session.mode), JSON.stringify(session))
+    localStorage.setItem(storageKey(session.mode, session.version), JSON.stringify(session))
     return true
   } catch {
     return false
@@ -151,7 +157,7 @@ export function completedV3Answers(session: QuestionnaireSessionV3 | null): V3An
   const answers = {} as V3Answers
   for (const id of QUESTION_ORDER) {
     const { selectedOptionId, confirmedOptionId } = session.questions[id]
-    if (!isV3Option(id, confirmedOptionId) || selectedOptionId !== confirmedOptionId) return null
+    if (!validOption(session.version, id, confirmedOptionId) || selectedOptionId !== confirmedOptionId) return null
     answers[id] = confirmedOptionId
   }
   return answers
@@ -170,7 +176,7 @@ export function exportV3Session(session: QuestionnaireSessionV3) {
     }) ?? null,
     questions: QUESTION_ORDER.map((questionId) => {
       const { selectedOptionId, confirmedOptionId, observation } = session.questions[questionId]
-      const option = V3_QUESTION_MAP[questionId].options.find(({ id }) => id === selectedOptionId)
+      const option = questionMapForSession(session.version)[questionId].options.find(({ id }) => id === selectedOptionId)
       return {
         questionId,
         selectedOptionId,

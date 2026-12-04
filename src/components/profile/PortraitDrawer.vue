@@ -1,4 +1,13 @@
 <script setup lang="ts">
+import { MODULE_LABELS } from '../../data/innerPortraitCopyV4'
+import { COSMIC_SIGNATURE_COPY_V4, SIGNATURE_DETAIL_LABELS } from '../../data/cosmicSignatureCopyV4'
+import { GRAVITY_DEFINITIONS_V4 } from '../../data/gravityDefinitionsV4'
+import { V4_QUESTION_MAP } from '../../data/questionBankV4'
+import { personalTracks } from '../../data/personalLyricLibrary'
+import { displayTrackText, restorePersonalTrack } from '../../engine/profile/lyricSelectionV4'
+import { portraitCosmicIdV4 } from '../../engine/profile/universeBindingV4'
+import type { PortraitResultV4 } from '../../engine/profile/innerPortraitMatcher'
+
 import { computed, ref, watch } from 'vue'
 import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
 import { COSMIC_SIGNATURE_MAP } from '../../data/cosmicSignatures'
@@ -28,6 +37,7 @@ import type { BodyTelemetryItem, CelestialBodyId, VisualLayersConfig } from '../
 const props = defineProps<{
   open: boolean
   result: PersonalGravityResult | null
+  portraitV4?: PortraitResultV4 | null
   portraitV3?: PortraitResult | null
   sharedSnapshot: PublicShareSnapshot | null
   shareRecord: LocalShareRecord | null
@@ -42,6 +52,7 @@ const props = defineProps<{
 }>()
 
 const emit = defineEmits<{
+  (e: 'change-v4-track', id: string | null): void
   (e: 'close'): void
   (e: 'universe-host', host: HTMLElement | null): void
   (e: 'open-poster'): void
@@ -69,13 +80,30 @@ const copyState = ref<'idle' | 'copied' | 'manual'>('idle')
 
 const isSharedVisitorMode = computed(() => !props.result && Boolean(props.sharedSnapshot))
 
+const v4Signature = computed(() => props.portraitV4?.cosmicSignature ? COSMIC_SIGNATURE_COPY_V4[props.portraitV4.cosmicSignature] : null)
+const v4Song = computed(() => {
+  const result = props.portraitV4
+  return result?.cosmicSignature ? personalTracks(result.cosmicSignature).find(track => track.lyricId === result.selectedLyricId) : null
+})
+function changeV4Track() {
+  const result = props.portraitV4
+  if (result) emit('change-v4-track', restorePersonalTrack(result.cosmicSignature, result.universeSeed, true)?.lyricId ?? null)
+}
+const v4Scores = computed(() => props.portraitV4 ? displayGravityV3(props.portraitV4.gravityProfile) : null)
+
 const activeCosmicId = computed(() =>
-  props.portraitV3
+  props.portraitV4 ? portraitCosmicIdV4(props.portraitV4) : props.portraitV3
     ? portraitCosmicIdV3(props.portraitV3)
     : props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? '',
 )
 
 const activeSignatureMeta = computed(() => {
+  if (props.portraitV4) return {
+    index: props.portraitV4.cosmicSignature ? COSMIC_SIGNATURE_MAP[props.portraitV4.cosmicSignature].index : 'V4.0',
+    nameEn: v4Signature.value?.[0] ?? 'INNER PORTRAIT',
+    subtitle: v4Signature.value?.[1] ?? '你的个人引力画像',
+    declaration: props.portraitV4.personalStatement,
+  }
   if (props.portraitV3) {
     const cfg = COSMIC_SIGNATURE_MAP[props.portraitV3.visual.signature]
     return {
@@ -366,7 +394,7 @@ async function copyPublicLink(): Promise<void> {
 <template>
   <Transition name="obs-fade">
     <div
-      v-if="open && (activeSignature || portraitV3)"
+      v-if="open && (activeSignature || portraitV3 || portraitV4)"
       id="portrait-drawer"
       class="portrait-workspace"
       aria-label="Personal Gravity inner portrait"
@@ -374,7 +402,7 @@ async function copyPublicLink(): Promise<void> {
       <!-- Mobile-Only Top Editorial Hero (Appears ABOVE the live cosmos on portrait screens) -->
       <section v-if="activeSignatureMeta" class="mobile-hero mobile-only">
         <div class="hero-kicker-row">
-          <span class="kicker-mono">COSMIC SIGNATURE · {{ activeSignatureMeta.index }}</span>
+          <span class="kicker-mono">{{ portraitV4 && !v4Signature ? 'INNER PORTRAIT' : 'COSMIC SIGNATURE' }} · {{ activeSignatureMeta.index }}</span>
           <span class="kicker-id">{{ activeCosmicId }}</span>
         </div>
         <h1 class="sig-title">{{ activeSignatureMeta.nameEn }}</h1>
@@ -389,6 +417,11 @@ async function copyPublicLink(): Promise<void> {
         <div ref="universeHost" class="universe-host-frame" />
 
         <!-- Subtle Orbit Legend Overlay (Top-Left of Stage) -->
+        <div v-if="portraitV4" class="stage-legend">
+          <span class="legend-item">◇ 理想 · {{ GRAVITY_DEFINITIONS_V4[portraitV4.idealProfile.pull].name }}</span>
+          <span class="legend-item">↗ 珍惜 · {{ GRAVITY_DEFINITIONS_V4[portraitV4.memoryProfile.pull].name }}</span>
+          <span class="legend-item">⊙ 保护 · {{ GRAVITY_DEFINITIONS_V4[portraitV4.protectionProfile.pull].name }}</span>
+        </div>
         <div v-if="portraitV3" class="stage-legend">
           <span class="legend-item">
             <span class="legend-glyph">◇</span>
@@ -515,7 +548,70 @@ async function copyPublicLink(): Promise<void> {
         </section>
 
         <!-- V3 PORTRAIT FLOW -->
-        <template v-if="portraitV3">
+        <template v-if="portraitV4">
+          <section v-if="v4Signature" class="ed-section">
+            <p v-if="portraitV4.classification.classificationFit === 'limited'" class="evidence-body">
+              这是与你本次答题分布最接近的宇宙结构。下方五个模块提供更具体的答题线索。
+            </p>
+            <template v-else>
+              <p v-if="portraitV4.cosmicSignature === 'OFF_AXIS'" class="evidence-body">
+                这次偏移来自综合答题线索与理想方向的比较。日常行为需要结合你的实际经历理解。
+              </p>
+              <p v-if="portraitV4.cosmicSignature === 'SPIRAL_FIELD'" class="evidence-body">
+                螺旋来自本次问卷不同场景中重复出现的引力组合。
+              </p>
+              <h2>{{ v4Signature[2] }}</h2>
+              <p class="evidence-body">{{ v4Signature[3] }}</p>
+              <details v-for="(label, index) in SIGNATURE_DETAIL_LABELS" :key="label">
+                <summary>{{ label }}</summary>
+                <p class="evidence-body">{{ v4Signature[index + 4] }}</p>
+              </details>
+            </template>
+          </section>
+          <section v-for="(chapter, key) in portraitV4.fivePortraitModules" :key="chapter.copyId" class="ed-section">
+            <div class="sec-head"><span class="kicker-mono">{{ MODULE_LABELS[key][0] }} · {{ MODULE_LABELS[key][1] }}</span></div>
+            <h2>{{ chapter.headline }}</h2>
+            <p class="evidence-body">{{ chapter.body }}</p>
+            <p v-if="chapter.deeperInsight" class="evidence-body">{{ chapter.deeperInsight }}</p>
+            <p v-if="chapter.reflection" class="evidence-quote">{{ chapter.reflection }}</p>
+            <details v-if="chapter.evidenceQuestionIds.length">
+              <summary>答题依据</summary>
+              <p v-for="id in chapter.evidenceQuestionIds" :key="id" class="evidence-body">
+                {{ id }} · {{ V4_QUESTION_MAP[id].title }}<br>
+                {{ V4_QUESTION_MAP[id].options.find(option => option.id === portraitV4?.answers[id])?.text }}
+              </p>
+            </details>
+          </section>
+          <section v-if="portraitV4.closerLook.length" class="ed-section">
+            <div class="sec-head"><span class="kicker-mono">A CLOSER LOOK · 深层发现</span></div>
+            <article v-for="finding in portraitV4.closerLook" :key="finding.copyId">
+              <h2>{{ finding.headline }}</h2>
+              <p class="evidence-body">{{ finding.body }}</p>
+              <details><summary>答题依据</summary>
+                <p v-for="id in finding.evidenceQuestionIds" :key="id" class="evidence-body">
+                  {{ id }} · {{ V4_QUESTION_MAP[id].title }}<br>
+                  {{ V4_QUESTION_MAP[id].options.find(option => option.id === portraitV4?.answers[id])?.text }}
+                </p>
+              </details>
+            </article>
+          </section>
+          <section v-if="v4Scores" class="ed-section">
+            <div class="sec-head"><span class="kicker-mono">GRAVITY PROFILE · 七维引力分布</span></div>
+            <div class="top-pulls-list">
+              <button v-for="(definition, id) in GRAVITY_DEFINITIONS_V4" :key="id" type="button" class="pull-row" @click="focusBody(V3_BODY_FOR_PULL[id])">
+                <span class="pull-zh">{{ definition.name }}</span>
+                <span class="pull-code">{{ id }} · {{ v4Scores[id] }}%</span>
+              </button>
+            </div>
+          </section>
+          <section v-if="v4Song" class="ed-section">
+            <div class="sec-head"><span class="kicker-mono">THEME SONG · 画像主题曲</span></div>
+            <p class="evidence-body">{{ v4Song.sourceCredit }}</p>
+            <p class="evidence-quote">{{ displayTrackText(v4Song) }}</p>
+            <button type="button" class="ed-link-action" @click="changeV4Track">更换同一画像的主题曲</button>
+          </section>
+        </template>
+        <template v-else-if="portraitV3">
           <!-- Top 3 Gravity Hierarchy (Interactive — Click to Focus Body in Cosmos) -->
           <section class="ed-section">
             <div class="sec-head">

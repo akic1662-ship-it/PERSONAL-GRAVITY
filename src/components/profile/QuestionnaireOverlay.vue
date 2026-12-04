@@ -4,13 +4,15 @@ import { QUESTION_ORDER } from '../../data/questionBank'
 import {
   categoryLabels,
   questionBankV3,
-  V3_QUESTION_MAP,
+  questionBankVersion,
   type QuestionnaireMode,
   type V3OptionId,
   type V3Answers,
 } from '../../data/questionBankV3'
 import {
   completedV3Answers,
+  questionMapForSession,
+  type SessionBankVersion,
   createV3Session,
   exportV3Session,
   loadV3Session,
@@ -32,11 +34,16 @@ import {
 } from '../../engine/profile/questionnaireState'
 import type { QuestionId } from '../../types/profile'
 
-const props = defineProps<{ questionnaireMode: QuestionnaireMode }>()
+import { QUESTION_BANK_V4 } from '../../data/questionBankV4'
+
+const props = defineProps<{ questionnaireMode: QuestionnaireMode; bankVersion?: SessionBankVersion }>()
+const version = props.bankVersion ?? questionBankVersion
+const bank = version === QUESTION_BANK_V4.version ? QUESTION_BANK_V4 : questionBankV3
+const questionMap = questionMapForSession(version)
 const emit = defineEmits<{ (e: 'cancel'): void; (e: 'portrait', answers: V3Answers): void }>()
 
-const restored = loadV3Session(props.questionnaireMode)
-const session = ref(restored ?? createV3Session(props.questionnaireMode))
+const restored = loadV3Session(props.questionnaireMode, version)
+const session = ref(restored ?? createV3Session(props.questionnaireMode, version))
 const state = reactive(restoreV3Machine(session.value))
 // For normal exploration from Home, start immediately on Q01 if fresh (cognitive_test keeps its briefing intro)
 const showIntro = ref(!restored && props.questionnaireMode === 'cognitive_test')
@@ -97,7 +104,7 @@ function returnToRecord(): void {
 }
 
 function restartSession(): void {
-  session.value = createV3Session(props.questionnaireMode)
+  session.value = createV3Session(props.questionnaireMode, version)
   Object.assign(state, restoreV3Machine(session.value))
   showRecord.value = false
   showIntro.value = props.questionnaireMode === 'cognitive_test'
@@ -160,8 +167,8 @@ interface ConvergeMote {
 let activeMotes: ConvergeMote[] = []
 
 const currentIdx = computed(() => getQuestionIndex(state.currentQuestionId))
-const currentQuestion = computed(() => V3_QUESTION_MAP[state.currentQuestionId])
-const totalQuestions = questionBankV3.questions.length
+const currentQuestion = computed(() => questionMap[state.currentQuestionId])
+const totalQuestions = bank.questions.length
 const selectedOptionId = computed(() => state.answersById[state.currentQuestionId] ?? null)
 const isLastQuestion = computed(() => currentIdx.value === totalQuestions - 1)
 const answeredCount = computed(
@@ -662,7 +669,7 @@ onBeforeUnmount(() => {
 
       <div class="candidate-body">
         <p class="q-meta">
-          <span class="q-code">{{ questionBankV3.title }}</span>
+          <span class="q-code">{{ bank.title }}</span>
           <span class="q-sep">·</span>
           <span class="q-title-en">{{ props.questionnaireMode === 'cognitive_test' ? '认知测试模式' : '观测档案' }}</span>
         </p>
@@ -671,7 +678,7 @@ onBeforeUnmount(() => {
           {{ showIntro ? 'REAL LIFE. HIDDEN FORCES.' : session.status === 'completed' ? '观测记录已完成' : '已暂停当前观测' }}
         </h2>
 
-        <p v-if="showIntro" class="q-prompt">{{ questionBankV3.instructions }}</p>
+        <p v-if="showIntro" class="q-prompt">{{ bank.instructions }}</p>
         <p v-else class="q-prompt">
           已完成 {{ answeredCount }} / {{ totalQuestions }} 道情境确认。你可以继续完成、查看个人引力画像，或导出本机记录。
         </p>
@@ -780,7 +787,7 @@ onBeforeUnmount(() => {
                 current: isNodeCurrent(qid),
                 pending: !isNodeCompleted(qid) && !isNodeCurrent(qid),
               }"
-              :title="`${String(idx + 1).padStart(2, '0')} · ${V3_QUESTION_MAP[qid].title}`"
+              :title="`${String(idx + 1).padStart(2, '0')} · ${questionMap[qid].title}`"
             >
               <span class="orbital-node-halo" aria-hidden="true" />
               <span class="orbital-node-core" aria-hidden="true" />

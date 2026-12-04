@@ -1,4 +1,7 @@
 <script setup lang="ts">
+import type { PortraitResultV4 } from '../../engine/profile/innerPortraitMatcher'
+import { portraitCosmicIdV4 } from '../../engine/profile/universeBindingV4'
+
 import { computed, ref, watch } from 'vue'
 import { renderPersonalGravityPoster } from '../../engine/rendering/shareCardRenderer'
 import type { PortraitResult } from '../../types/portraitV3'
@@ -9,6 +12,7 @@ import type { PublicShareSnapshot } from '../../types/share'
 const props = defineProps<{
   open: boolean
   result: PersonalGravityResult | null
+  portraitV4?: PortraitResultV4 | null
   portraitV3?: PortraitResult | null
   sharedSnapshot?: PublicShareSnapshot | null
 }>()
@@ -33,6 +37,7 @@ const isMobileDevice =
   isIOS || /Android|Mobile/i.test(ua) || (typeof window !== 'undefined' && window.innerWidth < 720)
 
 const activeTitle = computed(() => {
+  if (props.portraitV4) return `INNER PORTRAIT · ${portraitCosmicIdV4(props.portraitV4)}`
   if (props.portraitV3) return `INNER PORTRAIT · ${portraitCosmicIdV3(props.portraitV3)}`
   if (props.result) return `${props.result.signature.name} · ${props.result.share.cosmicId}`
   if (props.sharedSnapshot) {
@@ -42,11 +47,11 @@ const activeTitle = computed(() => {
 })
 
 const activeCosmicId = computed(
-  () => props.portraitV3 ? portraitCosmicIdV3(props.portraitV3) : props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? 'archive',
+  () => props.portraitV4 ? portraitCosmicIdV4(props.portraitV4) : props.portraitV3 ? portraitCosmicIdV3(props.portraitV3) : props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? 'archive',
 )
 
 const activeKey = computed(() =>
-  props.portraitV3 ? `v3:${activeCosmicId.value}` : props.result ? `res:${props.result.share.cosmicId}` : props.sharedSnapshot ? `snap:${props.sharedSnapshot.cosmicId}` : '',
+  props.portraitV4 ? `v4:${activeCosmicId.value}:${props.portraitV4.selectedLyricId}` : props.portraitV3 ? `v3:${activeCosmicId.value}` : props.result ? `res:${props.result.share.cosmicId}` : props.sharedSnapshot ? `snap:${props.sharedSnapshot.cosmicId}` : '',
 )
 
 function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -60,7 +65,7 @@ function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 
 async function generatePreview(): Promise<void> {
   if (!props.open) return
-  if (!props.portraitV3 && !props.result && !props.sharedSnapshot) return
+  if (!props.portraitV4 && !props.portraitV3 && !props.result && !props.sharedSnapshot) return
 
   isRendering.value = true
   errorMsg.value = null
@@ -68,7 +73,9 @@ async function generatePreview(): Promise<void> {
   canNativeFileShare.value = false
 
   try {
-    const canvas = await renderPersonalGravityPoster(props.portraitV3
+    const canvas = await renderPersonalGravityPoster(props.portraitV4
+      ? { kind: 'v4', result: props.portraitV4 }
+      : props.portraitV3
       ? { kind: 'v3', result: props.portraitV3 }
       : props.result
         ? { kind: 'result', result: props.result }
@@ -176,7 +183,7 @@ const showLongPressHint = computed(
 <template>
   <Transition name="modal-fade">
     <div
-      v-if="open && (portraitV3 || result || sharedSnapshot)"
+      v-if="open && (portraitV4 || portraitV3 || result || sharedSnapshot)"
       id="share-card-modal"
       class="modal-backdrop"
       role="dialog"

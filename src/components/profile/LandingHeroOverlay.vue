@@ -23,6 +23,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   (e: 'start'): void
   (e: 'start-cognitive'): void
+  (e: 'start-legacy'): void
   (e: 'resume-archive'): void
   (e: 'clear-archive'): void
   (e: 'open-lab'): void
@@ -206,7 +207,7 @@ onBeforeUnmount(() => {
         <div class="hero-kicker-row">
           <span class="kicker-index">00</span>
           <span class="kicker-rule" aria-hidden="true" />
-          <span class="kicker-label">GENERATIVE CELESTIAL STUDY · V3.0</span>
+          <span class="kicker-label">GENERATIVE CELESTIAL STUDY · {{ inviterNickname ? 'V3.0' : 'V4.0' }}</span>
         </div>
 
         <h1 class="hero-title">PERSONAL<br />GRAVITY</h1>
@@ -323,6 +324,9 @@ onBeforeUnmount(() => {
           @click="emit('start-cognitive')"
         >
           COGNITIVE MODE
+        </button>
+        <button type="button" class="footer-micro-btn" @click="emit('start-legacy')">
+          V3 EXPLORATION · 双人邀请兼容版
         </button>
         <span class="footer-sep" aria-hidden="true">/</span>
         <button

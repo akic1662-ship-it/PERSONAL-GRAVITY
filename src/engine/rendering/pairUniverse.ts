@@ -2,7 +2,7 @@ import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
 import { GRAVITY_ORDER_V3 } from '../../data/gravityScoringMatrixV3'
 import { fundamentalPulls, type GravityId } from '../../data/questionBankV3'
 import type { Connection, Invitation, PairSnapshot, PairStyle } from '../profile/pairing'
-import { relationshipQuote } from '../profile/pairing'
+import { matchRelationshipCopyV4 } from '../profile/gravityRelationshipMatcher'
 import { V3_BODY_FOR_PULL } from '../profile/universeBindingV3'
 import { createSeededRandom } from '../generator/seedRandom'
 import { hexToRgba } from './fieldRenderer'
@@ -355,7 +355,7 @@ export async function pairPoster(
   // Names & Relationship Archetype
   drawText(`${names[0]}  ×  ${names[1]}`, 84, 214, `500 54px ${displayFont}`, '#E4E5E8', 912)
   drawText(
-    `${connection.relationship.type}   ·   RESONANCE INDEX ${connection.relationship.index} / 100`,
+    `${matchRelationshipCopyV4(connection.relationship, style).title}   ·   RESONANCE INDEX ${connection.relationship.index} / 100`,
     84,
     264,
     `400 24px ${bodyFont}`,
@@ -408,7 +408,9 @@ export async function pairPoster(
   // Editorial Pull Quote
   ctx.fillStyle = '#C5A987'
   ctx.fillRect(84, 1134, 3, 66)
-  drawText(relationshipQuote(connection.relationship, style), 108, 1178, `400 30px ${bodyFont}`, '#E4E5E8', 884)
+  const presentation = matchRelationshipCopyV4(connection.relationship, style)
+  drawText(presentation.note, 108, 1220, `400 22px ${bodyFont}`, '#A9ABB4', 884)
+  drawText(presentation.quote, 108, 1178, `400 30px ${bodyFont}`, '#E4E5E8', 884)
 
   // Bottom Registration Footer
   ctx.strokeStyle = 'rgba(217, 220, 226, 0.10)'

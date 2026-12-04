@@ -15,7 +15,10 @@ import TechnogenicPrototypeLab from '../components/universe/TechnogenicPrototype
 import UniverseCanvas from '../components/universe/UniverseCanvas.vue'
 import { DEFAULT_SIMULATION_PARAMS, DEFAULT_VISUAL_LAYERS } from '../data/celestialBodies'
 import { COSMIC_SIGNATURE_MAP, DEFAULT_DIMENSION_SCORES } from '../data/cosmicSignatures'
-import type { QuestionnaireMode, V3Answers } from '../data/questionBankV3'
+import { generatePortraitV4, type PortraitResultV4 } from '../engine/profile/innerPortraitMatcher'
+import { portraitCosmicIdV4 } from '../engine/profile/universeBindingV4'
+import { QUESTION_BANK_V4 } from '../data/questionBankV4'
+import { questionBankVersion, type QuestionnaireMode, type V3Answers } from '../data/questionBankV3'
 import {
   completedV3Answers,
   getActiveV3Mode,
@@ -60,6 +63,8 @@ const inviteId = ref<string | null>(null)
 const questionnaireMode = ref<QuestionnaireMode>('normal')
 const savedArchive = ref<LocalPersonalArchive | null>(loadLocalPersonalArchive())
 const personalResult = ref<PersonalGravityResult | null>(null)
+const portraitV4 = ref<PortraitResultV4 | null>(null)
+const useV4Questionnaire = ref(false)
 const portraitV3 = ref<PortraitResult | null>(null)
 const sharedSnapshot = ref<PublicShareSnapshot | null>(null)
 const activeShareRecord = ref<LocalShareRecord | null>(null)
@@ -123,7 +128,7 @@ const statusText = computed(() => {
 })
 
 const activeCosmicId = computed(() =>
-  portraitV3.value
+  portraitV4.value ? portraitCosmicIdV4(portraitV4.value) : portraitV3.value
     ? portraitCosmicIdV3(portraitV3.value)
     : personalResult.value?.share.cosmicId ?? sharedSnapshot.value?.cosmicId ?? null,
 )
@@ -141,7 +146,7 @@ const isSplitPortraitActive = computed(
     portraitOpen.value &&
     showInteractivePanels.value &&
     uiRevealOpacity.value > 0.35 &&
-    Boolean(portraitV3.value || personalResult.value || sharedSnapshot.value),
+    Boolean(portraitV4.value || portraitV3.value || personalResult.value || sharedSnapshot.value),
 )
 
 const showGlobalEditorialNav = computed(
@@ -177,11 +182,23 @@ function hydrateSavedV3IfNeeded(): boolean {
   if (!saved) return false
   const result = generatePortraitV3(saved)
   portraitV3.value = result
-  if (simulationRef.value) {
+  if (simulationRef.value && !portraitV4.value) {
     simulationRef.value.applyPortraitV3(result, 'none')
     dimensionScores.value = { ...simulationRef.value.getParams().dimensionScores }
   }
   return true
+}
+
+function hydrateSavedPortrait(): boolean {
+  if (activeCosmicId.value) return true
+  if (!inviteId.value) {
+    const saved = completedV3Answers(loadV3Session('normal', QUESTION_BANK_V4.version))
+    if (saved) {
+      applyV4Portrait(saved, 'none')
+      return true
+    }
+  }
+  return hydrateSavedV3IfNeeded()
 }
 
 function handleEditorialNavigate(target: EditorialNavTarget): void {
@@ -189,6 +206,7 @@ function handleEditorialNavigate(target: EditorialNavTarget): void {
     labOpen.value = false
     portraitOpen.value = false
     mode.value = 'landing'
+    setExplorationRoute()
     return
   }
   if (target === 'test') {
@@ -196,7 +214,7 @@ function handleEditorialNavigate(target: EditorialNavTarget): void {
     return
   }
   if (target === 'universe') {
-    hydrateSavedV3IfNeeded()
+    if (!activeCosmicId.value) hydrateSavedPortrait()
     labOpen.value = false
     portraitOpen.value = false
     mode.value = 'result'
@@ -204,7 +222,7 @@ function handleEditorialNavigate(target: EditorialNavTarget): void {
   }
   if (target === 'portrait') {
     if (!activeCosmicId.value) {
-      if (!hydrateSavedV3IfNeeded()) {
+      if (!hydrateSavedPortrait()) {
         startQuestionnaire('normal')
         return
       }
@@ -212,7 +230,8 @@ function handleEditorialNavigate(target: EditorialNavTarget): void {
     labOpen.value = false
     mode.value = 'result'
     portraitOpen.value = true
-    if (portraitV3.value) setExplorationRoute('portrait')
+    if (portraitV4.value) setExplorationRoute('portrait-v4')
+    else if (portraitV3.value) setExplorationRoute('portrait')
     return
   }
   if (target === 'connections') {
@@ -228,6 +247,7 @@ function applyPersonalResultToStage(
   result: PersonalGravityResult,
   revealMode: RevealMode,
 ): void {
+  portraitV4.value = null
   portraitV3.value = null
   personalResult.value = result
   sharedSnapshot.value = null
@@ -245,7 +265,7 @@ function applyPersonalResultToStage(
   }
 }
 
-function setExplorationRoute(view?: 'portrait' | 'questionnaire' | 'connections'): void {
+function setExplorationRoute(view?: 'portrait' | 'questionnaire' | 'connections' | 'portrait-v4' | 'questionnaire-v4'): void {
   const search = new URLSearchParams()
   if (inviteId.value) search.set('invite', inviteId.value)
   if (view) search.set('view', view)
@@ -258,8 +278,35 @@ function beginExploration(): void {
   else startQuestionnaire()
 }
 
+function applyQuestionnairePortrait(answers: V3Answers): void {
+  if (useV4Questionnaire.value) applyV4Portrait(answers)
+  else applyV3Portrait(answers)
+}
+
+function applyV4Portrait(answers: V3Answers, reveal: RevealMode = 'full'): void {
+  const result = generatePortraitV4(answers)
+  portraitV4.value = result
+  portraitV3.value = null
+  personalResult.value = null
+  sharedSnapshot.value = null
+  activeShareRecord.value = null
+  shareNotice.value = null
+  shareError.value = null
+  setActiveV3Mode(null)
+  setExplorationRoute('portrait-v4')
+  pendingRevealMode.value = reveal
+  mode.value = 'result'
+  labOpen.value = false
+  portraitOpen.value = true
+  if (simulationRef.value) {
+    simulationRef.value.applyPortraitV4(result, reveal)
+    dimensionScores.value = { ...simulationRef.value.getParams().dimensionScores }
+  }
+}
+
 function applyV3Portrait(answers: V3Answers, reveal: RevealMode = 'full'): void {
   const result = generatePortraitV3(answers)
+  portraitV4.value = null
   setActiveV3Mode(null)
   setExplorationRoute('portrait')
   portraitV3.value = result
@@ -282,6 +329,7 @@ function applySharedSnapshotToStage(
   snapshot: PublicShareSnapshot,
   revealMode: RevealMode = 'quick',
 ): void {
+  portraitV4.value = null
   portraitV3.value = null
   personalResult.value = null
   sharedSnapshot.value = snapshot
@@ -391,9 +439,16 @@ async function hydrateInitialRoute(): Promise<void> {
     return
   }
 
+  if (sp.get('view') === 'portrait-v4' || sp.get('view') === 'questionnaire-v4') {
+    const saved = completedV3Answers(loadV3Session('normal', QUESTION_BANK_V4.version))
+    if (sp.get('view') === 'portrait-v4' && saved) applyV4Portrait(saved, 'quick')
+    else startQuestionnaire()
+    return
+  }
+
   const activeMode = getActiveV3Mode()
   if (activeMode) {
-    startQuestionnaire(activeMode)
+    startQuestionnaire(activeMode, true)
   } else if (sp.get('view') === 'connections') {
     hydrateSavedV3IfNeeded()
     mode.value = 'connections'
@@ -406,7 +461,9 @@ async function hydrateInitialRoute(): Promise<void> {
 function onSimulationReady(sim: UniverseSimulation): void {
   simulationRef.value = sim
   layers.value = sim.getLayers()
-  if (portraitV3.value) {
+  if (portraitV4.value) {
+    sim.applyPortraitV4(portraitV4.value, pendingRevealMode.value)
+  } else if (portraitV3.value) {
     sim.applyPortraitV3(portraitV3.value, pendingRevealMode.value)
   } else if (personalResult.value) {
     sim.applyPersonalResult(personalResult.value, pendingRevealMode.value)
@@ -420,10 +477,12 @@ function onTelemetry(next: SimulationTelemetry): void {
   telemetry.value = next
 }
 
-function startQuestionnaire(nextMode: QuestionnaireMode = 'normal'): void {
+function startQuestionnaire(nextMode: QuestionnaireMode = 'normal', legacy = false): void {
   questionnaireMode.value = nextMode
-  setActiveV3Mode(nextMode)
-  if (inviteId.value) setExplorationRoute('questionnaire')
+  useV4Questionnaire.value = !legacy && !inviteId.value && nextMode === 'normal'
+  setActiveV3Mode(useV4Questionnaire.value ? null : nextMode)
+  if (useV4Questionnaire.value) setExplorationRoute('questionnaire-v4')
+  else if (inviteId.value || legacy) setExplorationRoute('questionnaire')
   labOpen.value = false
   portraitOpen.value = false
   posterModalOpen.value = false
@@ -441,11 +500,12 @@ function cancelQuestionnaire(): void {
     }
   }
   if (activeCosmicId.value) {
-    if (portraitV3.value) setExplorationRoute('portrait')
+    if (portraitV4.value) setExplorationRoute('portrait-v4')
+    else if (portraitV3.value) setExplorationRoute('portrait')
     mode.value = 'result'
     portraitOpen.value = true
   } else {
-    if (inviteId.value) setExplorationRoute()
+    setExplorationRoute()
     mode.value = 'landing'
   }
 }
@@ -533,16 +593,21 @@ function exitLabMode(): void {
 
 function togglePortrait(): void {
   if (!activeCosmicId.value) {
-    if (!hydrateSavedV3IfNeeded()) {
+    if (!hydrateSavedPortrait()) {
       startQuestionnaire()
       return
     }
   }
   portraitOpen.value = !portraitOpen.value
   if (portraitOpen.value) {
-    if (portraitV3.value && labOpen.value) simulationRef.value?.applyPortraitV3(portraitV3.value, 'none')
+    if (labOpen.value && portraitV4.value) simulationRef.value?.applyPortraitV4(portraitV4.value, 'none')
+    else if (labOpen.value && portraitV3.value) simulationRef.value?.applyPortraitV3(portraitV3.value, 'none')
     labOpen.value = false
   }
+}
+
+function setV4Track(id: string | null): void {
+  if (portraitV4.value) portraitV4.value = { ...portraitV4.value, selectedLyricId: id }
 }
 
 function openPosterModal(): void {
@@ -721,6 +786,7 @@ onBeforeUnmount(() => {
       :inviter-nickname="incomingInvite?.nickname"
       :invite-closed="incomingInvite?.accepting === false"
       @start="beginExploration"
+      @start-legacy="startQuestionnaire('normal', true)"
       @start-cognitive="startQuestionnaire('cognitive_test')"
       @resume-archive="resumeLocalArchive"
       @clear-archive="clearSavedArchive"
@@ -731,7 +797,8 @@ onBeforeUnmount(() => {
     <QuestionnaireOverlay
       v-if="mode === 'questionnaire'"
       :questionnaire-mode="questionnaireMode"
-      @portrait="applyV3Portrait"
+      :bank-version="useV4Questionnaire ? QUESTION_BANK_V4.version : questionBankVersion"
+      @portrait="applyQuestionnairePortrait"
       @cancel="cancelQuestionnaire"
     />
 
@@ -866,6 +933,7 @@ onBeforeUnmount(() => {
     <!-- Inner Portrait Editorial Split Workspace (68% Cosmos + 32% Editorial Chapters / Mobile Vertical Flow) -->
     <PortraitDrawer
       :open="isSplitPortraitActive"
+      :portrait-v4="portraitV4"
       :portrait-v3="portraitV3"
       :result="personalResult"
       :shared-snapshot="sharedSnapshot"
@@ -879,6 +947,7 @@ onBeforeUnmount(() => {
       :zoom-percent="zoomPercent"
       :has-incoming-invite="Boolean(incomingInvite)"
       @close="portraitOpen = false"
+      @change-v4-track="setV4Track"
       @universe-host="portraitUniverseHost = $event"
       @open-poster="openPosterModal"
       @open-connections="handleEditorialNavigate('connections')"
@@ -913,6 +982,7 @@ onBeforeUnmount(() => {
     <!-- High-Resolution PNG Poster Modal -->
     <ShareCardModal
       :open="posterModalOpen"
+      :portrait-v4="portraitV4"
       :portrait-v3="portraitV3"
       :result="personalResult"
       :shared-snapshot="sharedSnapshot"

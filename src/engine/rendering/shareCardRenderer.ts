@@ -1,3 +1,9 @@
+import { GRAVITY_DEFINITIONS_V4 } from '../../data/gravityDefinitionsV4'
+import { COSMIC_SIGNATURE_COPY_V4 } from '../../data/cosmicSignatureCopyV4'
+import { personalTracks } from '../../data/personalLyricLibrary'
+import { displayTrackText } from '../profile/lyricSelectionV4'
+import type { PortraitResultV4 } from '../profile/innerPortraitMatcher'
+import { bindPortraitV4ToUniverse, presentV4UniverseBodies } from '../profile/universeBindingV4'
 import { PHYSICS_LIMITS } from '../../data/celestialBodies'
 import { GRAVITY_LABEL_COPY } from '../../data/profileCopyLibrary'
 import { DIMENSION_KEY_TO_ID } from '../../data/questionBank'
@@ -384,6 +390,7 @@ export type PosterSource =
   | { kind: 'result'; result: PersonalGravityResult }
   | { kind: 'snapshot'; snapshot: PublicShareSnapshot }
   | { kind: 'v3'; result: PortraitResult }
+  | { kind: 'v4'; result: PortraitResultV4 }
 
 interface PosterPull {
   role: string
@@ -393,6 +400,29 @@ interface PosterPull {
 }
 
 function posterContent(source: PosterSource) {
+  if (source.kind === 'v4') {
+    const { result } = source
+    const bound = bindPortraitV4ToUniverse(result)
+    const generated = generateUniverse(bound.simulationParams, bound.gravityProfileInput)
+    presentV4UniverseBodies(generated.bodies, result)
+    const signatureCopy = result.cosmicSignature ? COSMIC_SIGNATURE_COPY_V4[result.cosmicSignature] : null
+    const selected = result.cosmicSignature ? personalTracks(result.cosmicSignature).find(song => song.lyricId === result.selectedLyricId) : null
+    const pullCards: PosterPull[] = [result.primaryPull, result.secondaryPull, result.thirdPull].map((pull, index) => ({
+      role: ['PRIMARY PULL', 'SECONDARY PULL', 'THIRD PULL'][index]!,
+      dimId: V3_BODY_FOR_PULL[pull],
+      label: { nameZh: GRAVITY_DEFINITIONS_V4[pull].name, displayCode: pull, nameEn: GRAVITY_DEFINITIONS_V4[pull].english },
+      scorePct: result.gravityProfile[pull],
+    }))
+    return {
+      version: result.portraitVersion, cosmicId: bound.cosmicId,
+      signature: { id: bound.signatureId.toLowerCase(), name: signatureCopy?.[0] ?? 'INNER PORTRAIT', subtitle: signatureCopy?.[1] ?? '你的个人引力画像', declaration: '' },
+      statement: result.personalStatement, relationshipTitle: '',
+      shareDescription: result.fivePortraitModules.centerOfGravity.body,
+      closingQuote: selected ? displayTrackText(selected) : result.fivePortraitModules.nextTrajectory.headline,
+      bound, generated, pullCards, identityLabel: 'PERSONAL GRAVITY V4',
+    }
+  }
+
   if (source.kind === 'v3') {
     const result = source.result
     const bound = bindPortraitV3ToUniverse(result)

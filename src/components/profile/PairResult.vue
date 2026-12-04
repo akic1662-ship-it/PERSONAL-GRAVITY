@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, shallowRef, watch } from 'vue'
+import { RELATIONSHIP_METRIC_COPY_V4 } from '../../data/gravityRelationshipCopyV4'
+import { matchRelationshipCopyV4 } from '../../engine/profile/gravityRelationshipMatcher'
 import PairUniverse from './PairUniverse.vue'
 import {
   PAIR_STYLES,
   pairPullName,
-  relationshipQuote,
   type Connection,
   type Invitation,
   type PairStyle,
@@ -17,6 +18,7 @@ const nameA = ref(props.invitation.nickname)
 const nameB = ref(props.connection.nickname)
 const style = ref<PairStyle>('FRIENDSHIP')
 const editingNames = ref(false)
+const presentation = computed(() => matchRelationshipCopyV4(props.connection.relationship, style.value))
 
 const names = computed(
   () =>
@@ -118,7 +120,7 @@ async function save(share: boolean) {
         <div class="syn-index-cluster">
           <div class="syn-type-block">
             <span class="syn-type-kicker">RELATIONSHIP ARCHETYPE</span>
-            <span class="syn-type-zh">{{ connection.relationship.type }}</span>
+            <span class="syn-type-zh">{{ presentation.title }}</span>
           </div>
           <div class="syn-score-block">
             <span class="syn-score-num">{{ String(connection.relationship.index).padStart(2, '0') }}</span>
@@ -138,6 +140,7 @@ async function save(share: boolean) {
           <input v-model="nameB" maxlength="24" placeholder="输入昵称" />
         </label>
       </div>
+      <p class="ins-copy">{{ presentation.headline }} {{ presentation.description }}</p>
     </header>
 
     <!-- Centerpiece Live Unified Dual-System Universe -->
@@ -147,7 +150,7 @@ async function save(share: boolean) {
 
     <!-- 4 Editorial Relationship Metrics Separated by Vertical Hairlines -->
     <dl class="syn-metrics-grid">
-      <div v-for="[key, label, zh] in PAIR_METRICS" :key="key" class="syn-metric-cell">
+      <div v-for="[key, label, zh] in PAIR_METRICS" :key="key" class="syn-metric-cell" :title="RELATIONSHIP_METRIC_COPY_V4[key]">
         <dt class="m-head">
           <span class="m-en">{{ label }}</span>
           <span class="m-zh">{{ zh }}</span>
@@ -225,9 +228,10 @@ async function save(share: boolean) {
       </div>
 
       <blockquote class="syn-quote">
-        {{ relationshipQuote(connection.relationship, style) }}
+        {{ presentation.quote }}
       </blockquote>
 
+      <p class="ins-copy">{{ presentation.song.sourceCredit }} · {{ presentation.note }}</p>
       <div class="syn-footer-row">
         <p class="syn-disclaimer">
           综合指数与轨道形态反映本次答题中的引力线索，不代表现实关系成功概率。

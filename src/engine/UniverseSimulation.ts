@@ -1,3 +1,5 @@
+import type { PortraitResultV4 } from './profile/innerPortraitMatcher'
+import { bindPortraitV4ToUniverse, presentV4UniverseBodies } from './profile/universeBindingV4'
 import {
   DEFAULT_SIMULATION_PARAMS,
   DEFAULT_VISUAL_LAYERS,
@@ -77,6 +79,7 @@ export class UniverseSimulation {
   private params: SimulationParams
   private layers: VisualLayersConfig
   private profile?: GravityProfileInput
+  private portraitV4?: PortraitResultV4
   private portraitV3?: PortraitResult
   private activeSignatureConfig: SignatureConfig
   private motionConfig: MotionConfig = { ...DEFAULT_MOTION_CONFIG }
@@ -122,6 +125,7 @@ export class UniverseSimulation {
     }
     this.layers = { ...DEFAULT_VISUAL_LAYERS, ...initialLayers }
     this.portraitV3 = undefined
+    this.portraitV4 = undefined
     this.profile = profile
     this.activeSignatureConfig = COSMIC_SIGNATURE_MAP[this.params.signature]
 
@@ -267,8 +271,9 @@ export class UniverseSimulation {
    * 7D gravity scores, or seed using the exact same shared engine and GPU pools.
    */
   public applySignaturePreview(req: SignaturePreviewRequest): void {
-    if (this.portraitV3) {
+    if (this.portraitV3 || this.portraitV4) {
       this.portraitV3 = undefined
+      this.portraitV4 = undefined
       this.profile = undefined
     }
     if (req.signature) {
@@ -300,17 +305,26 @@ export class UniverseSimulation {
     reveal: RevealMode = 'full',
   ): void {
     this.portraitV3 = undefined
+    this.portraitV4 = undefined
     this.applyBoundUniverse(bindResultToUniverseConfig(result), reveal)
   }
 
   public applyPortraitV3(result: PortraitResult, reveal: RevealMode = 'full'): void {
+    this.portraitV4 = undefined
     this.portraitV3 = result
     this.applyBoundUniverse(bindPortraitV3ToUniverse(result), reveal)
+  }
+
+  public applyPortraitV4(result: PortraitResultV4, reveal: RevealMode = 'full'): void {
+    this.portraitV3 = undefined
+    this.portraitV4 = result
+    this.applyBoundUniverse(bindPortraitV4ToUniverse(result), reveal)
   }
 
   /** Renders public archives from sanitized snapshot data. */
   public applyPublicShareSnapshot(snapshot: PublicShareSnapshot, reveal: RevealMode = 'quick'): void {
     this.portraitV3 = undefined
+    this.portraitV4 = undefined
     this.applyBoundUniverse(bindPublicShareSnapshotToUniverseConfig(snapshot), reveal)
   }
 
@@ -380,6 +394,7 @@ export class UniverseSimulation {
 
     this.bodies = generated.bodies
     if (this.portraitV3) presentV3UniverseBodies(this.bodies, this.portraitV3)
+    if (this.portraitV4) presentV4UniverseBodies(this.bodies, this.portraitV4)
     this.labelLayoutEpoch += 1
     this.elapsedTime = 0
     this.accumulator = 0
