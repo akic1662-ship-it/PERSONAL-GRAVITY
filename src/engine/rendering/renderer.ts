@@ -148,9 +148,13 @@ export class UniverseRenderer {
       return scoreA - scoreB
     })
 
+    const anySelected = drawOrder.some((b) => b.selected)
+
     for (let i = 0; i < drawOrder.length; i++) {
       const body = drawOrder[i]!
-      const bodyAlpha = body.hierarchyRank <= 1 ? rev.primaryBodyAlpha : rev.secondaryBodyAlpha
+      const baseAlpha = body.hierarchyRank <= 1 ? rev.primaryBodyAlpha : rev.secondaryBodyAlpha
+      const focusScale = anySelected && !body.selected && !body.hovered ? 0.48 : 1
+      const bodyAlpha = baseAlpha * focusScale
       renderCelestialBody(
         ctx,
         camera,

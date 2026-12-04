@@ -1,10 +1,22 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { QUESTION_ORDER } from '../../data/questionBank'
-import { categoryLabels, questionBankV3, V3_QUESTION_MAP, type QuestionnaireMode, type V3OptionId, type V3Answers } from '../../data/questionBankV3'
 import {
-  completedV3Answers, createV3Session, exportV3Session, loadV3Session, recordV3Confirmation,
-  restoreV3Machine, saveV3Session,
+  categoryLabels,
+  questionBankV3,
+  V3_QUESTION_MAP,
+  type QuestionnaireMode,
+  type V3OptionId,
+  type V3Answers,
+} from '../../data/questionBankV3'
+import {
+  completedV3Answers,
+  createV3Session,
+  exportV3Session,
+  loadV3Session,
+  recordV3Confirmation,
+  restoreV3Machine,
+  saveV3Session,
 } from '../../engine/profile/questionnaireSessionV3'
 import {
   DEFAULT_MOTION_CONFIG,
@@ -26,7 +38,8 @@ const emit = defineEmits<{ (e: 'cancel'): void; (e: 'portrait', answers: V3Answe
 const restored = loadV3Session(props.questionnaireMode)
 const session = ref(restored ?? createV3Session(props.questionnaireMode))
 const state = reactive(restoreV3Machine(session.value))
-const showIntro = ref(!restored)
+// For normal exploration from Home, start immediately on Q01 if fresh (cognitive_test keeps its briefing intro)
+const showIntro = ref(!restored && props.questionnaireMode === 'cognitive_test')
 const showRecord = ref(restored?.status === 'completed' || restored?.status === 'exited')
 const savedLocally = ref(true)
 let timingStartedAt: number | null = null
@@ -45,7 +58,13 @@ function stopTiming(): void {
 }
 
 function startTiming(): void {
-  if (currentObservation.value && !document.hidden && !showIntro.value && !showRecord.value && !state.isLocked) {
+  if (
+    currentObservation.value &&
+    !document.hidden &&
+    !showIntro.value &&
+    !showRecord.value &&
+    !state.isLocked
+  ) {
     timingStartedAt = performance.now()
   }
 }
@@ -67,6 +86,10 @@ function beginSession(): void {
 function returnToRecord(): void {
   if (state.isLocked) return
   stopTiming()
+  if (answeredCount.value === 0 && props.questionnaireMode === 'normal') {
+    emit('cancel')
+    return
+  }
   session.value.status = 'exited'
   session.value.explicitlyExited = true
   showRecord.value = true
@@ -77,7 +100,10 @@ function restartSession(): void {
   session.value = createV3Session(props.questionnaireMode)
   Object.assign(state, restoreV3Machine(session.value))
   showRecord.value = false
-  showIntro.value = true
+  showIntro.value = props.questionnaireMode === 'cognitive_test'
+  if (!showIntro.value) {
+    beginSession()
+  }
 }
 
 function downloadRecord(): void {
@@ -101,7 +127,6 @@ const revealSeed = ref(0)
 const pulseWaveOptionId = ref<V3OptionId | null>(null)
 const pulseWaveOrigin = ref<{ x: number; y: number }>({ x: 26, y: 24 })
 
-// Orbital progress traveling light state
 const orbitalPulse = ref<{ active: boolean; fromIdx: number; toIdx: number; key: number }>({
   active: false,
   fromIdx: 0,
@@ -109,7 +134,6 @@ const orbitalPulse = ref<{ active: boolean; fromIdx: number; toIdx: number; key:
   key: 0,
 })
 
-// Final Signal Synthesis state (after Q09 confirmed)
 const synthesisActive = ref(false)
 const synthesisProgress = ref(0)
 
@@ -214,13 +238,12 @@ function spawnSelectionParticles(targetX: number, targetY: number): void {
 
   const now = performance.now()
   const dur = DEFAULT_MOTION_CONFIG.selectionDuration
-  const count = 11
+  const count = 12
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.42
-    const dist = 34 + Math.random() * 44
+    const dist = 30 + Math.random() * 44
     const sx = targetX + Math.cos(angle) * dist
     const sy = targetY + Math.sin(angle) * dist
-    // Slight tangential curvature so motes glide like orbital dust rather than linear darts
     const swirl = (i % 2 === 0 ? 1 : -1) * (10 + Math.random() * 14)
     const mx = (sx + targetX) * 0.5 - Math.sin(angle) * swirl
     const my = (sy + targetY) * 0.5 + Math.cos(angle) * swirl
@@ -231,10 +254,10 @@ function spawnSelectionParticles(targetX: number, targetY: number): void {
       ty: targetY,
       cpx: mx,
       cpy: my,
-      size: 1.1 + Math.random() * 1.1,
-      alpha: 0.45 + Math.random() * 0.35,
-      startMs: now + i * 10,
-      durationMs: dur + Math.random() * 80,
+      size: 1.0 + Math.random() * 1.1,
+      alpha: 0.42 + Math.random() * 0.34,
+      startMs: now + i * 9,
+      durationMs: dur + Math.random() * 75,
     })
   }
 
@@ -266,14 +289,13 @@ function renderFxCanvas(now: number): void {
       continue
     }
     if (raw >= 1) continue
-    // Smooth cubic-out convergence
     const t = 1 - Math.pow(1 - raw, 3)
     const inv = 1 - t
     const x = inv * inv * m.sx + 2 * inv * t * m.cpx + t * t * m.tx
     const y = inv * inv * m.sy + 2 * inv * t * m.cpy + t * t * m.ty
     const fade = Math.sin(raw * Math.PI) * m.alpha
 
-    ctx.fillStyle = `rgba(235, 200, 154, ${fade.toFixed(3)})`
+    ctx.fillStyle = `rgba(197, 169, 135, ${fade.toFixed(3)})`
     ctx.beginPath()
     ctx.arc(x, y, m.size, 0, Math.PI * 2)
     ctx.fill()
@@ -295,13 +317,12 @@ function chooseOption(optionId: V3OptionId, event?: MouseEvent): void {
   session.value.questions[qid].selectedOptionId = optionId
   saveProgress()
 
-  // Compute radial wave origin and particle convergence reticle coordinates
   const btn = event?.currentTarget as HTMLElement | null
   if (btn) {
     const rect = btn.getBoundingClientRect()
     const reticle = btn.querySelector('.opt-reticle') as HTMLElement | null
     const rRect = reticle?.getBoundingClientRect()
-    const rx = rRect ? rRect.left + rRect.width * 0.5 : rect.left + 28
+    const rx = rRect ? rRect.left + rRect.width * 0.5 : rect.left + 20
     const ry = rRect ? rRect.top + rRect.height * 0.5 : rect.top + rect.height * 0.5
 
     pulseWaveOrigin.value = {
@@ -389,31 +410,28 @@ function startFinalSignalSynthesis(): void {
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
         ctx.clearRect(0, 0, w, h)
         const cx = w * 0.5
-        const cy = h * 0.48
-        const maxR = Math.min(w, h) * 0.36
+        const cy = h * 0.46
+        const maxR = Math.min(w, h) * 0.34
         const ease = 1 - Math.pow(1 - p, 3)
 
-        // 1. Background starlight gently intensifies
         for (let i = 0; i < 42; i++) {
           const a = i * 2.39996 + p * 0.12
           const dist = maxR * (0.45 + ((i * 73) % 100) / 110) * (1 - ease * 0.16)
           const sx = cx + Math.cos(a) * dist
           const sy = cy + Math.sin(a) * dist
-          const lum = (0.14 + 0.42 * Math.sin(p * Math.PI)) * (0.6 + (i % 3) * 0.2)
-          ctx.fillStyle = `rgba(234, 231, 224, ${lum.toFixed(3)})`
+          const lum = (0.14 + 0.4 * Math.sin(p * Math.PI)) * (0.6 + (i % 3) * 0.2)
+          ctx.fillStyle = `rgba(217, 220, 226, ${lum.toFixed(3)})`
           ctx.beginPath()
-          ctx.arc(sx, sy, i % 5 === 0 ? 1.5 : 0.95, 0, Math.PI * 2)
+          ctx.arc(sx, sy, i % 5 === 0 ? 1.4 : 0.9, 0, Math.PI * 2)
           ctx.fill()
         }
 
-        // 2. Nine choice signals converge along curved gravity spirals to central focus
         for (let n = 0; n < 9; n++) {
           const baseAng = (n / 9) * Math.PI * 2 - Math.PI * 0.5
           const startR = maxR * (0.94 + (n % 2) * 0.14)
           const curR = startR * Math.pow(1 - ease, 1.35)
           const swirlAng = baseAng + ease * 1.15
 
-          // Faint curved convergence wake
           ctx.beginPath()
           for (let s = 0; s <= 16; s++) {
             const frac = s / 16
@@ -425,20 +443,18 @@ function startFinalSignalSynthesis(): void {
             if (s === 0) ctx.moveTo(px, py)
             else ctx.lineTo(px, py)
           }
-          ctx.strokeStyle = `rgba(229, 185, 138, ${(0.26 * (1 - p * 0.35)).toFixed(3)})`
+          ctx.strokeStyle = `rgba(197, 169, 135, ${(0.28 * (1 - p * 0.35)).toFixed(3)})`
           ctx.lineWidth = 0.85
           ctx.stroke()
 
-          // Converging signal orb
           const ox = cx + Math.cos(swirlAng) * curR
           const oy = cy + Math.sin(swirlAng) * curR
-          ctx.fillStyle = `rgba(245, 224, 192, ${(0.88 * (1 - p * 0.18)).toFixed(3)})`
+          ctx.fillStyle = `rgba(228, 229, 232, ${(0.88 * (1 - p * 0.18)).toFixed(3)})`
           ctx.beginPath()
-          ctx.arc(ox, oy, 2.3 - ease * 0.7, 0, Math.PI * 2)
+          ctx.arc(ox, oy, 2.2 - ease * 0.7, 0, Math.PI * 2)
           ctx.fill()
         }
 
-        // 3. Concentric orbital structure materializes around central gravity center
         const ringFade = Math.max(0, (p - 0.25) / 0.75)
         const rings = [0.22, 0.42, 0.64]
         rings.forEach((mul, idx) => {
@@ -446,17 +462,16 @@ function startFinalSignalSynthesis(): void {
           const sweep = Math.min(Math.PI * 2, ringFade * Math.PI * 2.25)
           ctx.beginPath()
           ctx.arc(cx, cy, r, -Math.PI * 0.5 + idx * 0.7, -Math.PI * 0.5 + idx * 0.7 + sweep)
-          ctx.strokeStyle = `rgba(229, 185, 138, ${(0.28 - idx * 0.06) * ringFade})`
+          ctx.strokeStyle = `rgba(197, 169, 135, ${(0.28 - idx * 0.06) * ringFade})`
           ctx.lineWidth = idx === 0 ? 1.0 : 0.7
           ctx.stroke()
         })
 
-        // 4. Central singularity ignition (restrained warm glow, never white flash)
         const coreR = 8 + ease * 36
         const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR)
-        grad.addColorStop(0, `rgba(247, 232, 206, ${(0.35 + 0.52 * ease).toFixed(3)})`)
-        grad.addColorStop(0.45, `rgba(229, 185, 138, ${(0.24 * ease).toFixed(3)})`)
-        grad.addColorStop(1, 'rgba(229, 185, 138, 0)')
+        grad.addColorStop(0, `rgba(228, 229, 232, ${(0.34 + 0.48 * ease).toFixed(3)})`)
+        grad.addColorStop(0.45, `rgba(197, 169, 135, ${(0.24 * ease).toFixed(3)})`)
+        grad.addColorStop(1, 'rgba(197, 169, 135, 0)')
         ctx.fillStyle = grad
         ctx.beginPath()
         ctx.arc(cx, cy, coreR, 0, Math.PI * 2)
@@ -525,7 +540,7 @@ function confirmSelection(event?: MouseEvent): void {
   triggerOrbitalPulse(fromIdx, fromIdx + 1)
 
   isExiting.value = !reducedMotion.value
-  const exitMs = reducedMotion.value ? 160 : Math.round(DEFAULT_MOTION_CONFIG.transitionDuration * 0.48)
+  const exitMs = reducedMotion.value ? 150 : Math.round(DEFAULT_MOTION_CONFIG.transitionDuration * 0.48)
   transitionTimer = window.setTimeout(() => {
     transitionTimer = null
     finishAdvance(fromId)
@@ -595,17 +610,15 @@ onBeforeUnmount(() => {
 <template>
   <section
     id="questionnaire-overlay"
-    class="quest-overlay"
+    class="quest-overlay cosmic-microgrid"
     :class="{ 'reduced-motion': reducedMotion, 'is-synthesizing': synthesisActive }"
     :style="motionCssVars"
     aria-label="Personal Gravity self-exploration observatory"
   >
-    <div class="quest-backdrop" />
-
-    <!-- Micro-particle convergence canvas (selection feedback) -->
+    <div class="quest-backdrop" aria-hidden="true" />
     <canvas ref="fxCanvasRef" class="fx-canvas" aria-hidden="true" />
 
-    <!-- Q09 confirmation ceremony -->
+    <!-- Final Signal Synthesis Ceremony -->
     <div
       v-if="synthesisActive"
       id="signal-synthesis-stage"
@@ -616,46 +629,109 @@ onBeforeUnmount(() => {
       <canvas ref="synthesisCanvasRef" class="synthesis-canvas" aria-hidden="true" />
 
       <div class="synthesis-hud">
-        <!-- All 9 orbital nodes illuminated -->
         <div class="orbital-progress synthesis-nodes" aria-hidden="true">
-          <div class="orbital-track-base" />
-          <div class="orbital-track-active" style="width: 100%" />
-          <div class="orbital-nodes">
-            <span v-for="qid in QUESTION_ORDER" :key="qid" class="orbital-node completed" />
+          <div class="orbital-track-wrap">
+            <div class="orbital-track-base" />
+            <div class="orbital-track-active" style="width: 100%" />
+            <div class="orbital-nodes">
+              <span v-for="qid in QUESTION_ORDER" :key="qid" class="orbital-node completed">
+                <span class="orbital-node-core" />
+              </span>
+            </div>
           </div>
         </div>
 
         <span class="synthesis-kicker">
-          RECORD COMPLETE · 09 / 09 ORBITS LOCKED · {{ Math.round(synthesisProgress * 100) }}%
+          SIGNAL SYNTHESIS · 09 / 09 ORBITS LOCKED · {{ Math.round(synthesisProgress * 100) }}%
         </span>
-        <p class="synthesis-title">正在确认九道题的答题记录</p>
+        <p class="synthesis-title">正在汇聚九道引力信号，生成你的个人宇宙…</p>
       </div>
     </div>
 
-    <section v-else-if="showIntro || showRecord" class="quest-shell candidate-panel">
-      <p class="q-meta">{{ questionBankV3.title }} · {{ props.questionnaireMode === 'cognitive_test' ? '认知测试' : '探索模式' }}</p>
-      <h2 class="q-title-zh">{{ showIntro ? 'REAL LIFE. HIDDEN FORCES.' : session.status === 'completed' ? '答题完成' : '已退出答题' }}</h2>
-      <p v-if="showIntro">{{ questionBankV3.instructions }}</p>
-      <p v-else>{{ answeredCount }} / {{ totalQuestions }} 题已确认。可下载本机记录。</p>
-      <p v-if="showIntro">这是尚未经过心理测量学验证的自我探索问卷。{{ props.questionnaireMode === 'normal' ? '完成后可查看引力画像。' : '完成后可下载答题记录。' }}</p>
-      <p v-if="showIntro && props.questionnaireMode === 'cognitive_test'">
-        此模式在本机记录答题用时、修改次数和你主动勾选的反馈，供题目优化使用。
-      </p>
-      <p v-if="!savedLocally" role="alert">浏览器存储不可用。刷新或关闭前请下载记录。</p>
-      <div class="candidate-actions">
-        <button v-if="showIntro || session.status === 'exited'" id="btn-start-v3" class="nav-btn" type="button" @click="beginSession">
-          {{ showIntro ? '开始答题' : '继续答题' }}
+    <!-- Frameless Editorial Briefing / Record State -->
+    <section v-else-if="showIntro || showRecord" class="quest-editorial-column candidate-stage ed-scroll">
+      <header class="quest-top">
+        <div class="quest-brand">
+          <span class="brand-diamond" aria-hidden="true" />
+          <span class="quest-wordmark">PERSONAL GRAVITY</span>
+        </div>
+        <button type="button" class="quest-exit-btn" @click="emit('cancel')">
+          ESC · RETURN
         </button>
-        <button v-if="showRecord && session.status === 'completed' && props.questionnaireMode === 'normal'" id="btn-view-v3-portrait" class="nav-btn" type="button" @click="openPortrait">查看引力画像</button>
-        <button v-if="showRecord" id="btn-export-v3" class="nav-btn" type="button" @click="downloadRecord">下载答题记录 JSON</button>
-        <button v-if="showRecord && session.status === 'completed'" class="nav-btn" type="button" @click="restartSession">开始新一轮</button>
-        <button class="nav-btn" type="button" @click="emit('cancel')">返回</button>
+      </header>
+
+      <div class="candidate-body">
+        <p class="q-meta">
+          <span class="q-code">{{ questionBankV3.title }}</span>
+          <span class="q-sep">·</span>
+          <span class="q-title-en">{{ props.questionnaireMode === 'cognitive_test' ? '认知测试模式' : '观测档案' }}</span>
+        </p>
+
+        <h2 class="q-title-zh">
+          {{ showIntro ? 'REAL LIFE. HIDDEN FORCES.' : session.status === 'completed' ? '观测记录已完成' : '已暂停当前观测' }}
+        </h2>
+
+        <p v-if="showIntro" class="q-prompt">{{ questionBankV3.instructions }}</p>
+        <p v-else class="q-prompt">
+          已完成 {{ answeredCount }} / {{ totalQuestions }} 道情境确认。你可以继续完成、查看个人引力画像，或导出本机记录。
+        </p>
+
+        <p v-if="showIntro" class="candidate-note">
+          这是一套尚未经过心理测量学验证的自我探索问卷。{{ props.questionnaireMode === 'normal' ? '完成后将为你生成实时引力宇宙与内在画像。' : '此模式会在本机记录答题用时、修改次数与题目反馈，供题目优化使用。' }}
+        </p>
+
+        <p v-if="!savedLocally" class="validation-banner" role="alert">
+          浏览器存储不可用。刷新或关闭前请下载记录。
+        </p>
+
+        <div class="candidate-actions">
+          <button
+            v-if="showIntro || session.status === 'exited'"
+            id="btn-start-v3"
+            class="ed-btn-primary"
+            type="button"
+            @click="beginSession"
+          >
+            {{ showIntro ? '开始观测 →' : '继续观测 →' }}
+          </button>
+          <button
+            v-if="showRecord && session.status === 'completed' && props.questionnaireMode === 'normal'"
+            id="btn-view-v3-portrait"
+            class="ed-btn-primary"
+            type="button"
+            @click="openPortrait"
+          >
+            查看我的引力画像 →
+          </button>
+          <button
+            v-if="showRecord && session.status === 'completed'"
+            class="ed-btn-ghost"
+            type="button"
+            @click="restartSession"
+          >
+            开始新一轮观测
+          </button>
+          <button
+            v-if="showRecord"
+            id="btn-export-v3"
+            class="ed-btn-ghost"
+            type="button"
+            @click="downloadRecord"
+          >
+            下载记录 JSON
+          </button>
+          <button class="ed-link-action" type="button" @click="emit('cancel')">
+            ← 返回
+          </button>
+        </div>
       </div>
     </section>
 
-    <div v-else class="quest-shell" :aria-busy="state.isLocked">
+    <!-- Main Single-Question Editorial Stage (Frameless, Hairline-Separated) -->
+    <div v-else class="quest-editorial-column" :aria-busy="state.isLocked">
       <header class="quest-top">
         <div class="quest-brand">
+          <span class="brand-diamond" aria-hidden="true" />
           <span class="quest-wordmark">PERSONAL GRAVITY</span>
           <span class="quest-step">
             {{ String(currentIdx + 1).padStart(2, '0') }} / {{ String(totalQuestions).padStart(2, '0') }}
@@ -673,7 +749,7 @@ onBeforeUnmount(() => {
         </button>
       </header>
 
-      <!-- 9-Node Orbital Progress Indicator (Fine Observatory Track) -->
+      <!-- 9-Node Orbital Progress Hairline -->
       <div
         id="orbital-progress"
         class="orbital-progress"
@@ -713,31 +789,32 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Explicit Missing-Answer Validation Banner -->
+      <!-- Validation Banner -->
       <div v-if="state.validationError" id="quest-validation-error" class="validation-banner" role="alert">
         {{ state.validationError }}
       </div>
 
-      <!-- Single Question Content Stage -->
+      <!-- Scrollable Question & Hairline-Separated Options Stage -->
       <div
         ref="bodyScrollRef"
         :key="`${currentQuestion.id}-${revealSeed}`"
-        class="quest-body"
+        class="quest-body ed-scroll"
         :class="{ 'quest-body-exit': isExiting }"
       >
-        <div class="q-meta q-reveal-meta">
-          <span class="q-code">{{ currentQuestion.id }}</span>
-          <span class="q-sep">·</span>
-          <span class="q-title-en">{{ categoryLabels[currentQuestion.category] }}</span>
-        </div>
+        <div class="q-header-block">
+          <div class="q-meta q-reveal-meta">
+            <span class="q-code">{{ currentQuestion.id }}</span>
+            <span class="q-sep">·</span>
+            <span class="q-title-en">{{ categoryLabels[currentQuestion.category] }}</span>
+          </div>
 
-        <h2 class="q-title-zh q-reveal-title">{{ currentQuestion.title }}</h2>
-        <p class="q-prompt q-reveal-desc">{{ currentQuestion.prompt }}</p>
+          <h2 class="q-title-zh q-reveal-title">{{ currentQuestion.title }}</h2>
+          <p class="q-prompt q-reveal-desc">{{ currentQuestion.prompt }}</p>
+        </div>
 
         <div
           class="options-list"
           :class="{
-            compact: currentQuestion.options.length > 5,
             'has-selection': Boolean(selectedOptionId),
           }"
           role="radiogroup"
@@ -749,7 +826,7 @@ onBeforeUnmount(() => {
             :id="`opt-${opt.id}`"
             type="button"
             role="radio"
-            class="option-card q-reveal-option"
+            class="option-row q-reveal-option"
             :class="{
               selected: selectedOptionId === opt.id,
               dimmed: Boolean(selectedOptionId) && selectedOptionId !== opt.id,
@@ -759,7 +836,7 @@ onBeforeUnmount(() => {
             :disabled="state.isLocked || state.submitted"
             @click="chooseOption(opt.id, $event)"
           >
-            <!-- Soft radial light ripple on selection -->
+            <!-- Soft radial light wave on selection -->
             <span
               v-if="pulseWaveOptionId === opt.id"
               class="opt-radial-wave"
@@ -767,7 +844,6 @@ onBeforeUnmount(() => {
               aria-hidden="true"
             />
 
-            <!-- Non-color-dependent circular confirmation reticle -->
             <span class="opt-reticle" aria-hidden="true">
               <span class="opt-reticle-ring" />
               <svg
@@ -789,13 +865,12 @@ onBeforeUnmount(() => {
 
             <span class="opt-text">{{ opt.text }}</span>
 
-            <!-- Accessible non-color selected marker -->
             <span
               class="opt-selected-tag"
               :class="{ 'tag-hidden': selectedOptionId !== opt.id }"
               aria-hidden="true"
             >
-              {{ state.isLocked ? 'CONFIRMING' : state.confirmedIds[currentQuestion.id] ? 'CONFIRMED' : 'SELECTED' }}
+              {{ state.isLocked ? 'LOCKING' : state.confirmedIds[currentQuestion.id] ? 'CONFIRMED' : 'SELECTED' }}
             </span>
           </button>
         </div>
@@ -808,26 +883,27 @@ onBeforeUnmount(() => {
       </div>
 
       <p v-if="!savedLocally" class="validation-banner" role="alert">浏览器存储不可用。退出前可下载记录。</p>
-      <!-- Observatory Footer: Previous + Explicit Confirm Selection -->
+
+      <!-- Fixed Bottom Editorial Confirmation Bar -->
       <footer class="quest-footer">
         <button
           id="btn-q-prev"
           type="button"
-          class="nav-btn"
+          class="ed-link-action prev-btn"
           :disabled="currentIdx === 0 || state.isLocked || state.submitted"
           @click="goPrev"
         >
-          ← PREVIOUS
+          ← BACK
         </button>
 
-        <span class="quest-note">
+        <span class="quest-note desktop-only">
           {{ String(answeredCount).padStart(2, '0') }} / {{ String(totalQuestions).padStart(2, '0') }} OBSERVED
         </span>
 
         <button
           :id="isLastQuestion ? 'btn-q-submit' : 'btn-q-confirm'"
           type="button"
-          class="nav-btn confirm-btn"
+          class="confirm-btn"
           :class="{
             ready: Boolean(selectedOptionId) && !state.isLocked && !state.submitted,
             final: isLastQuestion,
@@ -836,7 +912,7 @@ onBeforeUnmount(() => {
           @click="confirmSelection"
         >
           <span class="confirm-dot" aria-hidden="true" />
-          <span>{{ isLastQuestion ? 'CONFIRM & FINISH →' : 'CONFIRM SELECTION →' }}</span>
+          <span>{{ isLastQuestion ? 'CONFIRM & GENERATE →' : 'CONFIRM SELECTION →' }}</span>
         </button>
       </footer>
     </div>
@@ -847,11 +923,9 @@ onBeforeUnmount(() => {
 .quest-overlay {
   position: fixed;
   inset: 0;
-  z-index: 40;
+  z-index: 42;
   display: flex;
-  align-items: center;
   justify-content: center;
-  padding: 20px;
   overflow: hidden;
   pointer-events: auto;
 }
@@ -859,18 +933,22 @@ onBeforeUnmount(() => {
 .quest-backdrop {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 42%, rgba(6, 7, 10, 0.72), rgba(4, 5, 8, 0.93));
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: radial-gradient(circle at 50% 34%, rgba(8, 10, 15, 0.78), rgba(8, 10, 15, 0.94));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
 }
 
-.fx-canvas {
+.fx-canvas,
+.synthesis-canvas {
   position: fixed;
   inset: 0;
   width: 100vw;
   height: 100dvh;
-  z-index: 45;
   pointer-events: none;
+}
+
+.fx-canvas {
+  z-index: 48;
 }
 
 /* Final Signal Synthesis Ceremony */
@@ -883,22 +961,14 @@ onBeforeUnmount(() => {
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  padding-bottom: max(12dvh, 72px);
-}
-
-.synthesis-canvas {
-  position: fixed;
-  inset: 0;
-  width: 100vw;
-  height: 100dvh;
-  pointer-events: none;
+  padding: 24px var(--gutter-x) max(12dvh, 72px);
 }
 
 .synthesis-hud {
   position: relative;
   z-index: 4;
   width: 100%;
-  max-width: 440px;
+  max-width: 460px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -909,7 +979,8 @@ onBeforeUnmount(() => {
 
 .synthesis-nodes {
   width: 100%;
-  padding: 0 12px;
+  padding: 0;
+  border-bottom: none;
 }
 
 .synthesis-kicker {
@@ -922,67 +993,76 @@ onBeforeUnmount(() => {
 
 .synthesis-title {
   font-family: var(--font-body);
-  font-size: 14px;
-  letter-spacing: 0.06em;
+  font-size: 14.5px;
+  letter-spacing: 0.05em;
   color: var(--ink-primary);
 }
 
-/* Single-Question Observatory Shell */
-.quest-shell {
+/* Frameless Editorial Column (Desktop 760-860px, Mobile Full-Bleed 100dvh) */
+.quest-editorial-column {
   position: relative;
   z-index: 2;
   width: 100%;
-  max-width: 692px;
-  max-height: calc(100dvh - 32px);
+  max-width: 840px;
+  height: 100dvh;
+  padding: max(20px, env(safe-area-inset-top)) var(--gutter-x) 0;
   display: flex;
   flex-direction: column;
-  background: rgba(9, 11, 16, 0.88);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  box-shadow: 0 32px 84px rgba(0, 0, 0, 0.72);
-  overflow: hidden;
+  min-width: 0;
 }
 
-.candidate-panel {
+.candidate-stage {
+  justify-content: flex-start;
   overflow-y: auto;
-  padding: clamp(18px, 5vw, 32px);
-  gap: 12px;
-  color: var(--ink-secondary);
-  font-family: var(--font-zh);
+  padding-bottom: max(32px, env(safe-area-inset-bottom));
+}
+
+.candidate-body {
+  margin-top: clamp(32px, 10vh, 96px);
+  max-width: 620px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.candidate-note {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  line-height: 1.75;
+  color: var(--ink-muted);
 }
 
 .candidate-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-}
-
-.candidate-feedback {
-  margin-top: 16px;
-  color: var(--ink-secondary);
-  font-size: 13px;
-}
-
-.candidate-feedback label {
-  display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 36px;
+  gap: 12px;
+  margin-top: 10px;
 }
 
+/* Top Observatory Bar */
 .quest-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 18px 26px 12px;
+  gap: 14px;
+  padding: 8px 0 18px;
+  flex-shrink: 0;
 }
 
 .quest-brand {
   display: inline-flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
   min-width: 0;
+}
+
+.brand-diamond {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--ink-accent);
+  transform: rotate(45deg);
+  flex-shrink: 0;
 }
 
 .quest-wordmark {
@@ -995,9 +1075,11 @@ onBeforeUnmount(() => {
 }
 
 .quest-step {
+  padding-left: 12px;
+  border-left: 1px solid var(--hairline);
   font-family: var(--font-mono);
   font-size: 11px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.16em;
   color: var(--ink-accent);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1005,22 +1087,22 @@ onBeforeUnmount(() => {
 
 .quest-exit-btn {
   min-height: 32px;
+  padding: 0 4px;
   background: transparent;
-  border: 1px solid var(--hairline-subtle);
-  border-radius: var(--radius-pill);
-  padding: 0 12px;
+  border: none;
+  border-bottom: 1px solid transparent;
   font-family: var(--font-mono);
-  font-size: 9px;
-  letter-spacing: 0.12em;
-  color: var(--ink-secondary);
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
   cursor: pointer;
   white-space: nowrap;
-  transition: border-color 150ms var(--ease-instrument), color 150ms var(--ease-instrument);
+  transition: color var(--dur-hover) var(--ease-editorial), border-color var(--dur-hover) var(--ease-editorial);
 }
 
 .quest-exit-btn:hover:not(:disabled) {
   color: var(--ink-primary);
-  border-color: var(--hairline-strong);
+  border-bottom-color: var(--hairline-strong);
 }
 
 .quest-exit-btn:disabled {
@@ -1028,10 +1110,10 @@ onBeforeUnmount(() => {
   cursor: not-allowed;
 }
 
-/* Section VIII: 9-Node Orbital Progress Indicator */
+/* 9-Node Orbital Progress Hairline */
 .orbital-progress {
-  padding: 8px 26px 14px;
-  border-bottom: 1px solid var(--hairline-subtle);
+  padding: 6px 0 22px;
+  flex-shrink: 0;
 }
 
 .orbital-track-wrap {
@@ -1048,7 +1130,7 @@ onBeforeUnmount(() => {
   top: 50%;
   height: 1px;
   transform: translateY(-50%);
-  background: rgba(234, 231, 224, 0.11);
+  background: var(--hairline);
 }
 
 .orbital-track-active {
@@ -1057,30 +1139,36 @@ onBeforeUnmount(() => {
   top: 50%;
   height: 1px;
   transform: translateY(-50%);
-  background: linear-gradient(90deg, rgba(229, 185, 138, 0.35), rgba(229, 185, 138, 0.85));
-  transition: width var(--motion-progress, 460ms) var(--ease-editorial);
+  background: linear-gradient(90deg, rgba(197, 169, 135, 0.36), rgba(197, 169, 135, 0.92));
+  transition: width var(--pg-progress-dur, 400ms) var(--ease-editorial);
 }
 
 .orbital-pulse-orb {
   position: absolute;
   top: 50%;
-  left: var(--pulse-from);
-  width: 7px;
-  height: 7px;
+  left: var(--pulse-from, 0%);
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: #f6e4c8;
-  box-shadow:
-    0 0 10px rgba(229, 185, 138, 0.9),
-    0 0 20px rgba(229, 185, 138, 0.42);
   transform: translate(-50%, -50%);
-  pointer-events: none;
-  z-index: 3;
-  animation: orbitalPulseTravel var(--motion-progress, 460ms) var(--ease-editorial) forwards;
+  background: var(--ink-primary);
+  box-shadow: 0 0 12px rgba(197, 169, 135, 0.85);
+  animation: orbitalTravel var(--pg-progress-dur, 400ms) var(--ease-editorial) forwards;
+}
+
+@keyframes orbitalTravel {
+  0% {
+    left: var(--pulse-from, 0%);
+    opacity: 0.95;
+  }
+  100% {
+    left: var(--pulse-to, 100%);
+    opacity: 0;
+  }
 }
 
 .orbital-nodes {
   position: relative;
-  z-index: 2;
   width: 100%;
   display: flex;
   align-items: center;
@@ -1089,356 +1177,372 @@ onBeforeUnmount(() => {
 
 .orbital-node {
   position: relative;
-  width: 14px;
-  height: 14px;
+  width: 12px;
+  height: 12px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
 }
 
-.orbital-node-halo {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 1px solid transparent;
-  transition: border-color var(--motion-progress, 460ms) var(--ease-editorial),
-    box-shadow var(--motion-progress, 460ms) var(--ease-editorial),
-    transform var(--motion-progress, 460ms) var(--ease-editorial);
-}
-
 .orbital-node-core {
-  width: 5px;
-  height: 5px;
+  width: 4.5px;
+  height: 4.5px;
   border-radius: 50%;
-  background: rgba(234, 231, 224, 0.22);
-  transition: background-color var(--motion-progress, 460ms) var(--ease-editorial),
-    box-shadow var(--motion-progress, 460ms) var(--ease-editorial),
-    transform var(--motion-progress, 460ms) var(--ease-editorial);
+  background: var(--bg-void);
+  border: 1px solid rgba(217, 220, 226, 0.28);
+  transition: all 240ms var(--ease-editorial);
 }
 
 .orbital-node.completed .orbital-node-core {
+  width: 5px;
+  height: 5px;
+  border-radius: 0;
+  transform: rotate(45deg);
   background: var(--ink-accent);
-  box-shadow: 0 0 6px rgba(229, 185, 138, 0.45);
-}
-
-.orbital-node.current .orbital-node-halo {
-  border-color: rgba(229, 185, 138, 0.65);
-  box-shadow: 0 0 10px rgba(229, 185, 138, 0.32);
+  border-color: var(--ink-accent);
 }
 
 .orbital-node.current .orbital-node-core {
-  background: #f5e6cf;
-  transform: scale(1.22);
-  box-shadow: 0 0 8px rgba(229, 185, 138, 0.8);
+  width: 6px;
+  height: 6px;
+  background: var(--ink-primary);
+  border-color: var(--ink-primary);
+  box-shadow: 0 0 10px rgba(217, 220, 226, 0.65);
+}
+
+.orbital-node-halo {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px solid transparent;
+  transition: border-color 240ms var(--ease-editorial);
+}
+
+.orbital-node.current .orbital-node-halo {
+  border-color: rgba(197, 169, 135, 0.52);
 }
 
 .validation-banner {
-  padding: 10px 26px;
-  background: rgba(223, 138, 88, 0.14);
-  border-bottom: 1px solid rgba(223, 138, 88, 0.36);
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border-left: 2px solid var(--gravity-re);
+  background: rgba(223, 138, 88, 0.08);
   font-family: var(--font-body);
-  font-size: 12px;
-  color: #f4c6a8;
+  font-size: 13px;
+  color: #f3c6a8;
+  flex-shrink: 0;
 }
 
-/* Single Question Body & Reveal Choreography (Section V) */
+/* Main Scrollable Editorial Question Body */
 .quest-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  overflow-x: hidden;
+  overscroll-behavior: contain;
   touch-action: pan-y;
-  padding: 26px 28px 22px;
-  display: flex;
-  flex-direction: column;
-  transition: opacity 200ms var(--ease-editorial);
+  padding: clamp(12px, 3vh, 32px) 0 28px;
+  transition: opacity 200ms var(--ease-editorial), transform 200ms var(--ease-editorial);
 }
 
 .quest-body-exit {
   opacity: 0;
-  pointer-events: none;
+  transform: translateY(-6px);
+}
+
+.q-header-block {
+  margin-bottom: clamp(22px, 3.6vh, 36px);
 }
 
 .q-meta {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.16em;
-  color: var(--ink-accent);
-  margin-bottom: 9px;
-}
-
-.q-sep {
+  font-size: 10.5px;
+  letter-spacing: 0.18em;
   color: var(--ink-muted);
+  margin-bottom: 12px;
 }
 
-.q-title-en {
-  color: var(--ink-secondary);
+.q-code {
+  color: var(--ink-accent);
 }
 
 .q-title-zh {
   font-family: var(--font-body);
-  font-size: 21px;
-  font-weight: 400;
-  letter-spacing: 0.04em;
-  line-height: 1.42;
+  font-size: clamp(22px, 2.6vw, 30px);
+  font-weight: 500;
+  line-height: 1.36;
+  letter-spacing: 0.01em;
   color: var(--ink-primary);
   margin-bottom: 10px;
 }
 
 .q-prompt {
-  white-space: pre-line;
+  max-width: 680px;
   font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.78;
+  font-size: clamp(14.5px, 1.3vw, 16px);
+  font-weight: 400;
+  line-height: 1.75;
   color: var(--ink-secondary);
-  margin-bottom: 22px;
 }
 
-/* Stagger opacity so each line stays in its reading position. */
-.q-reveal-meta {
-  animation: qContentReveal 240ms var(--ease-editorial) 0ms both;
-}
-
-.q-reveal-title {
-  animation: qContentReveal var(--motion-question-enter, 350ms) var(--ease-editorial) 50ms both;
-}
-
-.q-reveal-desc {
-  animation: qContentReveal var(--motion-desc-enter, 450ms) var(--ease-editorial) 120ms both;
-}
-
-.q-reveal-option {
-  animation: qContentReveal 320ms var(--ease-editorial)
-    calc(180ms + var(--opt-index, 0) * var(--motion-option-stagger, 80ms)) both;
-}
-
+/* Hairline-Separated Options (No Heavy Rectangular Box Cards) */
 .options-list {
   display: flex;
   flex-direction: column;
-  gap: 9px;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
 }
 
-.options-list.compact {
-  gap: 7px;
-}
-
-.option-card {
+.option-row {
   position: relative;
   overflow: hidden;
   width: 100%;
-  min-height: 48px;
-  display: flex;
-  align-items: flex-start;
-  gap: 14px;
-  padding: 13px 16px;
+  display: grid;
+  grid-template-columns: 32px 1fr auto;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 14px 18px 8px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--hairline-subtle);
   text-align: left;
-  background: rgba(234, 231, 224, 0.022);
-  border: 1px solid var(--hairline-subtle);
-  border-radius: var(--radius-sm);
   cursor: pointer;
   transition:
-    background-color var(--motion-selection, 340ms) var(--ease-editorial),
-    border-color var(--motion-selection, 340ms) var(--ease-editorial),
-    box-shadow var(--motion-selection, 340ms) var(--ease-editorial),
-    opacity var(--motion-selection, 340ms) var(--ease-editorial);
+    background-color var(--dur-hover) var(--ease-editorial),
+    opacity var(--dur-select) var(--ease-editorial),
+    border-color var(--dur-hover) var(--ease-editorial);
 }
 
-.options-list.compact .option-card {
-  min-height: 44px;
-  padding: 10px 14px;
+.option-row:last-child {
+  border-bottom: none;
 }
 
-.option-card:hover:not(:disabled) {
-  background: rgba(234, 231, 224, 0.055);
-  border-color: var(--hairline-strong);
+.option-row::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink-accent);
+  transform: scaleY(0);
+  transform-origin: center;
+  transition: transform 240ms var(--ease-editorial);
 }
 
-.option-card:focus-visible {
-  outline: 1px solid var(--ink-accent);
-  outline-offset: 2px;
+.option-row:hover:not(:disabled) {
+  background: rgba(217, 220, 226, 0.035);
 }
 
-.option-card:disabled {
+.option-row.dimmed {
+  opacity: 0.46;
+}
+
+.option-row.dimmed:hover:not(:disabled) {
+  opacity: 0.85;
+}
+
+.option-row.selected {
+  opacity: 1;
+  background: linear-gradient(90deg, rgba(197, 169, 135, 0.1) 0%, rgba(197, 169, 135, 0.02) 78%, transparent 100%);
+}
+
+.option-row.selected::before {
+  transform: scaleY(1);
+}
+
+.option-row:disabled {
   cursor: default;
 }
 
-.option-card.dimmed {
-  opacity: 0.72;
-}
-
-.option-card.dimmed:hover:not(:disabled) {
-  opacity: 0.94;
-}
-
-.option-card.selected {
-  background: rgba(229, 185, 138, 0.095);
-  border-color: rgba(229, 185, 138, 0.68);
-  box-shadow:
-    inset 0 0 0 1px rgba(229, 185, 138, 0.14),
-    0 0 22px rgba(229, 185, 138, 0.08);
-  opacity: 1;
-}
-
-/* Soft radial light ripple on click (zero white flash) */
 .opt-radial-wave {
   position: absolute;
-  width: 18px;
-  height: 18px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(229, 185, 138, 0.34) 0%, rgba(229, 185, 138, 0) 70%);
-  transform: translate(-50%, -50%) scale(0.6);
+  transform: translate(-50%, -50%) scale(0.3);
+  background: radial-gradient(circle, rgba(197, 169, 135, 0.28) 0%, rgba(197, 169, 135, 0) 70%);
   pointer-events: none;
-  animation: optRadialWave var(--motion-selection, 340ms) var(--ease-editorial) forwards;
+  animation: optionWave var(--pg-select-dur, 320ms) var(--ease-editorial) forwards;
 }
 
-/* Circular Reticle (Non-Color Confirmation State) */
+@keyframes optionWave {
+  to {
+    transform: translate(-50%, -50%) scale(16);
+    opacity: 0;
+  }
+}
+
 .opt-reticle {
   position: relative;
-  width: 22px;
-  height: 22px;
-  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid var(--hairline);
-  border-radius: 50%;
-  color: var(--ink-secondary);
-  margin-top: 1px;
-  transition:
-    background-color var(--motion-selection, 340ms) var(--ease-editorial),
-    border-color var(--motion-selection, 340ms) var(--ease-editorial),
-    color var(--motion-selection, 340ms) var(--ease-editorial);
+  flex-shrink: 0;
 }
 
 .opt-reticle-ring {
   position: absolute;
-  inset: -4px;
+  inset: 0;
   border-radius: 50%;
-  border: 1px solid transparent;
-  transition: border-color var(--motion-selection, 340ms) var(--ease-editorial);
+  border: 1px solid var(--hairline-strong);
+  transition: border-color var(--dur-hover) var(--ease-editorial), background-color var(--dur-hover) var(--ease-editorial);
 }
 
-.option-card.selected .opt-reticle {
-  background: var(--ink-accent);
+.option-row:hover .opt-reticle-ring {
+  border-color: var(--ink-primary);
+}
+
+.option-row.selected .opt-reticle-ring {
   border-color: var(--ink-accent);
-  color: #06070a;
-}
-
-.option-card.selected .opt-reticle-ring {
-  border-color: rgba(229, 185, 138, 0.42);
+  background: rgba(197, 169, 135, 0.16);
 }
 
 .opt-letter {
   font-family: var(--font-mono);
   font-size: 10px;
-  line-height: 1;
+  letter-spacing: 0.06em;
+  color: var(--ink-muted);
 }
 
 .opt-check-svg {
   width: 12px;
   height: 12px;
+  color: var(--ink-accent);
 }
 
 .opt-text {
-  flex: 1;
   font-family: var(--font-body);
-  font-size: 13.5px;
-  line-height: 1.62;
+  font-size: clamp(14.5px, 1.3vw, 15.5px);
+  line-height: 1.68;
   color: var(--ink-primary);
 }
 
-.opt-selected-tag.tag-hidden {
-  visibility: hidden;
-}
-
 .opt-selected-tag {
-  min-width: 12ch;
-  text-align: center;
-  flex-shrink: 0;
-  align-self: center;
   font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.14em;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
   color: var(--ink-accent);
-  padding: 2px 6px;
-  border: 1px solid rgba(229, 185, 138, 0.36);
-  border-radius: 2px;
+  white-space: nowrap;
+  transition: opacity 200ms var(--ease-editorial);
 }
 
-/* Footer with Explicit Confirmation Control */
+.opt-selected-tag.tag-hidden {
+  opacity: 0;
+}
+
+.candidate-feedback {
+  margin-top: 20px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+
+.candidate-feedback label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+/* Staggered Editorial Reveal Animations */
+.q-reveal-meta {
+  animation: qContentReveal var(--pg-q-enter-dur, 420ms) var(--ease-editorial) both;
+}
+
+.q-reveal-title {
+  animation: qContentReveal var(--pg-q-enter-dur, 420ms) var(--ease-editorial) 45ms both;
+}
+
+.q-reveal-desc {
+  animation: qContentReveal var(--pg-q-enter-dur, 420ms) var(--ease-editorial) 90ms both;
+}
+
+.q-reveal-option {
+  animation: qContentReveal var(--pg-q-enter-dur, 420ms) var(--ease-editorial)
+    calc(115ms + var(--opt-index, 0) * var(--pg-opt-stagger, 36ms)) both;
+}
+
+@keyframes qContentReveal {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Fixed Bottom Confirmation Bar */
 .quest-footer {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 26px;
-  border-top: 1px solid var(--hairline-subtle);
-  background: rgba(6, 7, 10, 0.52);
+  gap: 16px;
+  padding: 16px 0 max(20px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--hairline);
+  background: rgba(8, 10, 15, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.prev-btn:disabled {
+  opacity: 0.28;
+  cursor: not-allowed;
 }
 
 .quest-note {
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
+  font-size: 10px;
+  letter-spacing: 0.16em;
   color: var(--ink-muted);
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
-}
-
-.nav-btn {
-  min-height: 36px;
-  padding: 0 15px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: transparent;
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-pill);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.13em;
-  color: var(--ink-secondary);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    background-color 180ms var(--ease-editorial),
-    border-color 180ms var(--ease-editorial),
-    color 180ms var(--ease-editorial),
-    opacity 220ms var(--ease-editorial);
-}
-
-.nav-btn:hover:not(:disabled) {
-  color: var(--ink-primary);
-  border-color: var(--hairline-strong);
-  background: var(--surface-hover);
-}
-
-.nav-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
 }
 
 .confirm-btn {
-  opacity: 0.35;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 22px;
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  letter-spacing: 0.15em;
+  color: var(--ink-muted);
+  cursor: not-allowed;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-hover) var(--ease-editorial),
+    border-color var(--dur-hover) var(--ease-editorial),
+    color var(--dur-hover) var(--ease-editorial);
 }
 
 .confirm-btn.ready {
-  opacity: 1;
-  color: #06070a;
-  background: var(--ink-accent);
-  border-color: var(--ink-accent);
-  font-weight: 500;
-  box-shadow: 0 0 18px rgba(229, 185, 138, 0.22);
+  background: var(--ink-cold);
+  border-color: var(--ink-cold);
+  color: var(--bg-void);
+  cursor: pointer;
 }
 
-.confirm-btn.ready:hover:not(:disabled) {
-  background: #f0ca9e;
-  border-color: #f0ca9e;
-  color: #06070a;
+.confirm-btn.ready:hover {
+  background: var(--ink-accent);
+  border-color: var(--ink-accent);
+}
+
+.confirm-btn.ready.final {
+  background: var(--ink-accent);
+  border-color: var(--ink-accent);
+  color: var(--bg-void);
 }
 
 .confirm-dot {
@@ -1449,43 +1553,6 @@ onBeforeUnmount(() => {
   opacity: 0.72;
 }
 
-@keyframes qContentReveal {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes optRadialWave {
-  0% {
-    opacity: 0.9;
-    transform: translate(-50%, -50%) scale(0.8);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -50%) scale(15);
-  }
-}
-
-@keyframes orbitalPulseTravel {
-  0% {
-    left: var(--pulse-from);
-    opacity: 0.4;
-  }
-  25% {
-    opacity: 1;
-  }
-  85% {
-    opacity: 0.95;
-  }
-  100% {
-    left: var(--pulse-to);
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
   .q-reveal-meta,
   .q-reveal-title,
@@ -1494,83 +1561,83 @@ onBeforeUnmount(() => {
   .opt-radial-wave,
   .orbital-pulse-orb {
     animation: none !important;
+    opacity: 1 !important;
     transform: none !important;
-  }
-
-  .quest-body {
-    transition: none !important;
   }
 }
 
-@media (max-width: 720px) {
-  .quest-overlay {
-    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+/* Dedicated Mobile Vertical Questionnaire (375×812 / 390×844 / 430×932) */
+@media (max-width: 767px) {
+  .desktop-only {
+    display: none !important;
   }
 
-  .quest-shell {
-    max-height: 100%;
+  .quest-editorial-column {
+    padding: max(12px, env(safe-area-inset-top)) 20px 0;
   }
 
   .quest-top {
-    padding: 14px 16px 10px;
+    padding: 4px 0 12px;
   }
 
   .quest-wordmark {
     font-size: 11px;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.16em;
+  }
+
+  .quest-step {
+    padding-left: 10px;
+    font-size: 10.5px;
   }
 
   .orbital-progress {
-    padding: 6px 16px 12px;
+    padding: 2px 0 14px;
   }
 
   .quest-body {
-    padding: 18px 16px 16px;
+    padding: 10px 0 22px;
+  }
+
+  .q-header-block {
+    margin-bottom: 18px;
   }
 
   .q-title-zh {
-    font-size: 18px;
+    font-size: 21px;
+    line-height: 1.38;
   }
 
   .q-prompt {
-    font-size: 13px;
-    margin-bottom: 16px;
+    font-size: 14px;
+    line-height: 1.68;
   }
 
-  .option-card {
-    min-height: 48px;
-    padding: 12px 13px;
-    gap: 11px;
-  }
-
-  .opt-text {
-    font-size: 13px;
+  .option-row {
+    grid-template-columns: 28px 1fr;
+    gap: 12px;
+    padding: 15px 6px 15px 6px;
   }
 
   .opt-selected-tag {
     display: none;
   }
 
+  .opt-text {
+    font-size: 14.5px;
+    line-height: 1.58;
+  }
+
   .quest-footer {
-    padding: 12px 14px;
-    gap: 8px;
+    padding: 12px 0 max(16px, env(safe-area-inset-bottom));
+    gap: 12px;
   }
 
-  .quest-note {
-    display: none;
-  }
-
-  .nav-btn {
-    min-height: 44px;
-    min-width: 0;
-    white-space: normal;
-    padding: 0 13px;
-    font-size: 9px;
-  }
-}
-@media (max-width: 600px) and (orientation: portrait) {
-  .quest-shell:not(.candidate-panel) {
-    height: 100%;
+  .confirm-btn {
+    flex: 1;
+    min-height: 46px;
+    padding: 0 14px;
+    font-size: 10px;
+    letter-spacing: 0.12em;
   }
 }
 </style>

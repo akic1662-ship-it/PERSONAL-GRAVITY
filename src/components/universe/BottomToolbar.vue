@@ -104,13 +104,13 @@ const emit = defineEmits<{
   transform: translateX(-50%);
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 6px;
-  background: var(--surface-glass);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  gap: 2px;
+  padding: 4px;
+  background: rgba(8, 10, 15, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   z-index: 30;
   pointer-events: auto;
   max-width: calc(100vw - 24px);
@@ -124,7 +124,7 @@ const emit = defineEmits<{
 
 .divider {
   width: 1px;
-  height: 16px;
+  height: 15px;
   margin: 0 4px;
   background: var(--hairline);
   flex-shrink: 0;
@@ -139,18 +139,18 @@ const emit = defineEmits<{
   padding: 0 12px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 400;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   color: var(--ink-secondary);
   white-space: nowrap;
   cursor: pointer;
   transition:
-    background-color 160ms var(--ease-instrument),
-    color 160ms var(--ease-instrument),
-    border-color 160ms var(--ease-instrument);
+    background-color var(--dur-hover) var(--ease-editorial),
+    color var(--dur-hover) var(--ease-editorial),
+    border-color var(--dur-hover) var(--ease-editorial);
 }
 
 .tool-btn:hover {
@@ -164,24 +164,24 @@ const emit = defineEmits<{
 
 .tool-btn.primary {
   color: var(--ink-primary);
-  min-width: 78px;
+  min-width: 76px;
 }
 
 .tool-btn.toggle.active {
   background: var(--surface-active);
   color: var(--ink-primary);
-  border-color: rgba(234, 231, 224, 0.14);
+  border-color: var(--hairline-accent);
 }
 
 .tool-btn.accent {
-  color: var(--ink-primary);
-  background: rgba(234, 231, 224, 0.06);
-  border-color: var(--hairline);
+  color: var(--ink-accent);
+  background: transparent;
+  border-color: transparent;
 }
 
 .tool-btn.accent:hover {
-  background: rgba(234, 231, 224, 0.14);
-  border-color: var(--hairline-strong);
+  background: var(--surface-hover);
+  color: var(--ink-primary);
 }
 
 .led {

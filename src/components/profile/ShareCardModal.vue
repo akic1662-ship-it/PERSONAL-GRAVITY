@@ -410,14 +410,14 @@ const showLongPressHint = computed(
 
 .btn-secondary,
 .btn-primary {
-  height: 32px;
-  padding: 0 14px;
-  border-radius: var(--radius-pill);
+  height: 38px;
+  padding: 0 18px;
+  border-radius: var(--radius-xs);
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
+  font-size: 10px;
+  letter-spacing: 0.14em;
   cursor: pointer;
-  transition: all 140ms var(--ease-instrument);
+  transition: all var(--dur-hover) var(--ease-editorial);
 }
 
 .btn-secondary {
@@ -432,15 +432,15 @@ const showLongPressHint = computed(
 }
 
 .btn-primary {
-  background: var(--ink-accent);
-  border: 1px solid var(--ink-accent);
-  color: #06070a;
+  background: var(--ink-cold);
+  border: 1px solid var(--ink-cold);
+  color: var(--bg-void);
   font-weight: 500;
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #f0ca9e;
-  border-color: #f0ca9e;
+  background: var(--ink-accent);
+  border-color: var(--ink-accent);
 }
 
 .btn-primary:disabled {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import EditorialNav, { type EditorialNavTarget } from '../components/layout/EditorialNav.vue'
 import ConnectionsPanel from '../components/profile/ConnectionsPanel.vue'
 import { fetchInvitation, validInvitationId } from '../engine/profile/pairingClient'
 import type { Invitation } from '../engine/profile/pairing'
@@ -15,7 +16,12 @@ import UniverseCanvas from '../components/universe/UniverseCanvas.vue'
 import { DEFAULT_SIMULATION_PARAMS, DEFAULT_VISUAL_LAYERS } from '../data/celestialBodies'
 import { COSMIC_SIGNATURE_MAP, DEFAULT_DIMENSION_SCORES } from '../data/cosmicSignatures'
 import type { QuestionnaireMode, V3Answers } from '../data/questionBankV3'
-import { completedV3Answers, getActiveV3Mode, loadV3Session, setActiveV3Mode } from '../engine/profile/questionnaireSessionV3'
+import {
+  completedV3Answers,
+  getActiveV3Mode,
+  loadV3Session,
+  setActiveV3Mode,
+} from '../engine/profile/questionnaireSessionV3'
 import { generatePortraitV3 } from '../engine/profile/innerPortraitEngineV3'
 import { portraitCosmicIdV3 } from '../engine/profile/universeBindingV3'
 import type { PortraitResult } from '../types/portraitV3'
@@ -46,7 +52,7 @@ import type {
   VisualLayersConfig,
 } from '../types/universe'
 
-type ProductMode = 'landing' | 'questionnaire' | 'result' | 'lab'
+type ProductMode = 'landing' | 'questionnaire' | 'result' | 'connections' | 'lab'
 
 const mode = ref<ProductMode>('landing')
 const incomingInvite = ref<Invitation | null>(null)
@@ -69,6 +75,7 @@ const posterModalOpen = ref(false)
 const labOpen = ref(false)
 const prototypeLabOpen = ref(false)
 const pendingRevealMode = ref<RevealMode>('none')
+const connectionsCount = ref(0)
 
 const simulationRef = ref<UniverseSimulation | null>(null)
 const layers = ref<VisualLayersConfig>({ ...DEFAULT_VISUAL_LAYERS })
@@ -115,15 +122,10 @@ const statusText = computed(() => {
   return telemetry.value.isRunning ? 'RUNNING' : 'PAUSED'
 })
 
-const activeCosmicId = computed(
-  () => portraitV3.value ? portraitCosmicIdV3(portraitV3.value) : personalResult.value?.share.cosmicId ?? sharedSnapshot.value?.cosmicId ?? null,
-)
-const activeResultSubtitle = computed(
-  () =>
-    (portraitV3.value ? '你的个人引力画像' : null) ??
-    personalResult.value?.signature.subtitle ??
-    sharedSnapshot.value?.signature.subtitle ??
-    activeSignatureConfig.value.nameZh,
+const activeCosmicId = computed(() =>
+  portraitV3.value
+    ? portraitCosmicIdV3(portraitV3.value)
+    : personalResult.value?.share.cosmicId ?? sharedSnapshot.value?.cosmicId ?? null,
 )
 
 const isRevealing = computed(() => telemetry.value.reveal.isActive)
@@ -133,6 +135,31 @@ const showInteractivePanels = computed(
   () => showStageChrome.value && uiRevealOpacity.value > 0.04,
 )
 
+const isSplitPortraitActive = computed(
+  () =>
+    mode.value === 'result' &&
+    portraitOpen.value &&
+    showInteractivePanels.value &&
+    uiRevealOpacity.value > 0.35 &&
+    Boolean(portraitV3.value || personalResult.value || sharedSnapshot.value),
+)
+
+const showGlobalEditorialNav = computed(
+  () =>
+    !prototypeLabOpen.value &&
+    (mode.value === 'landing' ||
+      mode.value === 'connections' ||
+      (mode.value === 'result' && showInteractivePanels.value)),
+)
+
+const activeNavTarget = computed<EditorialNavTarget>(() => {
+  if (mode.value === 'landing') return 'home'
+  if (mode.value === 'questionnaire') return 'test'
+  if (mode.value === 'connections') return 'connections'
+  if (mode.value === 'result') return portraitOpen.value ? 'portrait' : 'universe'
+  return 'universe'
+})
+
 function replaceBrowserSearch(search: string): void {
   if (typeof window === 'undefined') return
   try {
@@ -141,6 +168,59 @@ function replaceBrowserSearch(search: string): void {
     window.history.replaceState({}, '', url.toString())
   } catch {
     // Sandboxed iframe / srcdoc preview origins may disallow replaceState
+  }
+}
+
+function hydrateSavedV3IfNeeded(): boolean {
+  if (portraitV3.value) return true
+  const saved = completedV3Answers(loadV3Session('normal'))
+  if (!saved) return false
+  const result = generatePortraitV3(saved)
+  portraitV3.value = result
+  if (simulationRef.value) {
+    simulationRef.value.applyPortraitV3(result, 'none')
+    dimensionScores.value = { ...simulationRef.value.getParams().dimensionScores }
+  }
+  return true
+}
+
+function handleEditorialNavigate(target: EditorialNavTarget): void {
+  if (target === 'home') {
+    labOpen.value = false
+    portraitOpen.value = false
+    mode.value = 'landing'
+    return
+  }
+  if (target === 'test') {
+    startQuestionnaire('normal')
+    return
+  }
+  if (target === 'universe') {
+    hydrateSavedV3IfNeeded()
+    labOpen.value = false
+    portraitOpen.value = false
+    mode.value = 'result'
+    return
+  }
+  if (target === 'portrait') {
+    if (!activeCosmicId.value) {
+      if (!hydrateSavedV3IfNeeded()) {
+        startQuestionnaire('normal')
+        return
+      }
+    }
+    labOpen.value = false
+    mode.value = 'result'
+    portraitOpen.value = true
+    if (portraitV3.value) setExplorationRoute('portrait')
+    return
+  }
+  if (target === 'connections') {
+    hydrateSavedV3IfNeeded()
+    labOpen.value = false
+    portraitOpen.value = false
+    mode.value = 'connections'
+    setExplorationRoute('connections')
   }
 }
 
@@ -165,7 +245,7 @@ function applyPersonalResultToStage(
   }
 }
 
-function setExplorationRoute(view?: 'portrait' | 'questionnaire'): void {
+function setExplorationRoute(view?: 'portrait' | 'questionnaire' | 'connections'): void {
   const search = new URLSearchParams()
   if (inviteId.value) search.set('invite', inviteId.value)
   if (view) search.set('view', view)
@@ -239,10 +319,16 @@ async function hydrateInitialRoute(): Promise<void> {
       incomingInvite.value = await fetchInvitation(invite)
       shareNotice.value = null
     } catch (error) {
-      shareNotice.value = { kind: 'error', message: error instanceof Error ? error.message : '无法读取邀请。' }
+      shareNotice.value = {
+        kind: 'error',
+        message: error instanceof Error ? error.message : '无法读取邀请。',
+      }
     }
     if (sp.get('view') === 'questionnaire') {
       startQuestionnaire()
+    } else if (sp.get('view') === 'connections') {
+      hydrateSavedV3IfNeeded()
+      mode.value = 'connections'
     } else if (sp.get('view') === 'portrait') {
       const saved = completedV3Answers(loadV3Session('normal'))
       if (saved) applyV3Portrait(saved, 'quick')
@@ -283,7 +369,6 @@ async function hydrateInitialRoute(): Promise<void> {
     return
   }
 
-  // M6-01: Legacy plaintext ?u= tokens are deprecated for public sharing
   if (sp.has('u')) {
     replaceBrowserSearch('')
     shareNotice.value = {
@@ -309,6 +394,9 @@ async function hydrateInitialRoute(): Promise<void> {
   const activeMode = getActiveV3Mode()
   if (activeMode) {
     startQuestionnaire(activeMode)
+  } else if (sp.get('view') === 'connections') {
+    hydrateSavedV3IfNeeded()
+    mode.value = 'connections'
   } else if (sp.get('view') === 'portrait') {
     const answers = completedV3Answers(loadV3Session('normal'))
     if (answers) applyV3Portrait(answers, 'quick')
@@ -331,8 +419,6 @@ function onSimulationReady(sim: UniverseSimulation): void {
 function onTelemetry(next: SimulationTelemetry): void {
   telemetry.value = next
 }
-
-// --- V1 Product Flow Handlers ---
 
 function startQuestionnaire(nextMode: QuestionnaireMode = 'normal'): void {
   questionnaireMode.value = nextMode
@@ -367,9 +453,10 @@ function cancelQuestionnaire(): void {
 function resumeLocalArchive(): void {
   const archive = savedArchive.value ?? loadLocalPersonalArchive()
   if (!archive) return
-  const result = generatePersonalGravityResult(archive.answers, { questionBankVersion: archive.version })
+  const result = generatePersonalGravityResult(archive.answers, {
+    questionBankVersion: archive.version,
+  })
   replaceBrowserSearch('')
-  // M6.5: Short gentle fade-in when revisiting a saved archive (no full 6s repeat)
   applyPersonalResultToStage(result, 'quick')
 }
 
@@ -378,13 +465,10 @@ function clearSavedArchive(): void {
   savedArchive.value = null
 }
 
-// --- M6-01: Explicit Publish & Authenticated Server Revocation ---
-
 async function onPublishShare(includeGravityProfile: boolean): Promise<void> {
   if (!personalResult.value || isPublishingShare.value) return
   isPublishingShare.value = true
   shareError.value = null
-
   try {
     const snapshot = buildPublicShareSnapshot(personalResult.value, { includeGravityProfile })
     const created = await publishPublicShare(snapshot)
@@ -411,7 +495,6 @@ async function onRevokeShare(): Promise<void> {
   if (!rec || rec.status !== 'active' || isRevokingShare.value) return
   isRevokingShare.value = true
   shareError.value = null
-
   try {
     const outcome = await revokePublicShare(rec.shareId, rec.manageToken)
     if (outcome.status === 'revoked') {
@@ -436,10 +519,24 @@ function enterLabMode(): void {
   replaceBrowserSearch('?mode=lab')
 }
 
+function exitLabMode(): void {
+  labOpen.value = false
+  prototypeLabOpen.value = false
+  replaceBrowserSearch('')
+  if (activeCosmicId.value) {
+    mode.value = 'result'
+    portraitOpen.value = true
+  } else {
+    mode.value = 'landing'
+  }
+}
+
 function togglePortrait(): void {
   if (!activeCosmicId.value) {
-    startQuestionnaire()
-    return
+    if (!hydrateSavedV3IfNeeded()) {
+      startQuestionnaire()
+      return
+    }
   }
   portraitOpen.value = !portraitOpen.value
   if (portraitOpen.value) {
@@ -452,8 +549,6 @@ function openPosterModal(): void {
   if (!activeCosmicId.value) return
   posterModalOpen.value = true
 }
-
-// --- Observational & Lab Controls ---
 
 function togglePlay(): void {
   simulationRef.value?.togglePlay()
@@ -482,14 +577,15 @@ function resetView(): void {
 }
 
 function toggleLab(): void {
-  if (mode.value === 'landing') {
+  if (mode.value === 'landing' || mode.value === 'connections') {
+    enterLabMode()
+    return
+  }
+  if (mode.value !== 'lab') {
     enterLabMode()
     return
   }
   labOpen.value = !labOpen.value
-  if (labOpen.value) {
-    portraitOpen.value = false
-  }
 }
 
 function onSelectSignature(signature: CosmicSignatureId): void {
@@ -516,20 +612,21 @@ function onRegenerate(): void {
 
 function handleKeyDown(e: KeyboardEvent): void {
   const target = e.target as HTMLElement | null
-  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
+  if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
     return
   }
 
   if (mode.value === 'questionnaire') return
 
   if (posterModalOpen.value) {
-    if (e.code === 'Escape') {
-      posterModalOpen.value = false
-    }
+    if (e.code === 'Escape') posterModalOpen.value = false
     return
   }
 
-  if (mode.value === 'landing') return
+  if (mode.value === 'landing' || mode.value === 'connections') {
+    if (e.code === 'KeyG') toggleLab()
+    return
+  }
 
   if (isRevealing.value && (e.code === 'Escape' || e.code === 'Space')) {
     e.preventDefault()
@@ -552,7 +649,7 @@ function handleKeyDown(e: KeyboardEvent): void {
       toggleLayer('showLabels')
       break
     case 'KeyP':
-      if (activeCosmicId.value) togglePortrait()
+      if (activeCosmicId.value && mode.value === 'result') togglePortrait()
       break
     case 'KeyG':
       toggleLab()
@@ -592,7 +689,10 @@ onBeforeUnmount(() => {
     />
 
     <!-- Fullscreen Autonomous Generative Cosmos (Shared Across All Modes) -->
-    <Teleport :to="portraitUniverseHost ?? 'body'" :disabled="!portraitUniverseHost || !portraitOpen || !showInteractivePanels">
+    <Teleport
+      :to="portraitUniverseHost ?? 'body'"
+      :disabled="!portraitUniverseHost || !isSplitPortraitActive"
+    >
       <UniverseCanvas
         v-if="!prototypeLabOpen"
         :initial-layers="layers"
@@ -601,7 +701,19 @@ onBeforeUnmount(() => {
       />
     </Teleport>
 
-    <!-- Landing Entry Overlay (with M6-06 Local Archive Recovery & M6-01 Revoked Notice) -->
+    <!-- Unified Lightweight Global Editorial Navigation (Home, Portrait, Universe, Connections) -->
+    <EditorialNav
+      v-if="showGlobalEditorialNav"
+      :active="activeNavTarget"
+      :has-portrait="Boolean(activeCosmicId)"
+      :solid="mode === 'connections' || isSplitPortraitActive"
+      :cosmic-id="mode === 'result' ? activeCosmicId : null"
+      :connections-count="connectionsCount"
+      @navigate="handleEditorialNavigate"
+      @open-poster="openPosterModal"
+    />
+
+    <!-- Landing Entry Overlay -->
     <LandingHeroOverlay
       v-if="mode === 'landing'"
       :saved-archive="savedArchive"
@@ -615,7 +727,7 @@ onBeforeUnmount(() => {
       @open-lab="enterLabMode"
     />
 
-    <!-- V3 candidate questionnaire -->
+    <!-- V3 Questionnaire Observatory -->
     <QuestionnaireOverlay
       v-if="mode === 'questionnaire'"
       :questionnaire-mode="questionnaireMode"
@@ -623,7 +735,18 @@ onBeforeUnmount(() => {
       @cancel="cancelQuestionnaire"
     />
 
-    <!-- M6.5 5-Stage Cosmic Reveal Ceremony HUD (with Skip button) -->
+    <!-- Standalone MY COSMIC CONNECTIONS & COSMIC SYNASTRY View -->
+    <ConnectionsPanel
+      v-if="mode === 'connections'"
+      :key="activeCosmicId ?? 'empty'"
+      :result="portraitV3"
+      :incoming="incomingInvite"
+      @start-test="startQuestionnaire('normal')"
+      @back-portrait="handleEditorialNavigate('portrait')"
+      @count-change="connectionsCount = $event"
+    />
+
+    <!-- M6.5 5-Stage Cosmic Reveal Ceremony HUD -->
     <Transition name="reveal-hud-fade">
       <div
         v-if="showStageChrome && isRevealing && telemetry.reveal.stageLabel"
@@ -651,18 +774,19 @@ onBeforeUnmount(() => {
       </div>
     </Transition>
 
-    <!-- Observatory Top Header (Result & Lab Modes — glides in during Stage 5 Revelation) -->
+    <!-- Developer Observatory Lab Top Bar (Shown ONLY in ?mode=lab, separate from standard user nav) -->
     <header
-      v-if="showInteractivePanels"
-      class="playground-header"
+      v-if="mode === 'lab' && showInteractivePanels && !prototypeLabOpen"
+      class="lab-header-bar"
       :style="{ opacity: uiRevealOpacity }"
     >
       <div class="brand-cluster">
         <div class="brand-titles">
-          <h1 class="wordmark">PERSONAL GRAVITY</h1>
-          <span class="subtitle">
-            {{ activeCosmicId && mode === 'result' ? activeCosmicId : 'SIGNATURE PREVIEW LAB' }}
-          </span>
+          <button type="button" class="lab-wordmark-btn" @click="exitLabMode">
+            <span class="brand-diamond" aria-hidden="true" />
+            <span>PERSONAL GRAVITY</span>
+          </button>
+          <span class="lab-subtitle">OBSERVATORY LAB · DEVELOPER</span>
         </div>
 
         <div class="status-strip" aria-live="polite">
@@ -675,126 +799,73 @@ onBeforeUnmount(() => {
           <span class="meta-mono">{{ formattedEpoch }}</span>
           <span class="meta-sep desktop-only">·</span>
           <span class="seed-readout desktop-only">SEED {{ telemetry.seed }}</span>
+          <span class="meta-sep desktop-only">·</span>
+          <span class="sig-readout">{{ activeSignatureConfig.index }} {{ activeSignatureConfig.nameEn }}</span>
         </div>
-
-        <button
-          id="active-signature-badge"
-          type="button"
-          class="signature-badge"
-          :title="activeCosmicId && mode === 'result' ? 'Toggle Inner Portrait (P)' : 'Open Signature Preview Lab (G)'"
-          @click="activeCosmicId && mode === 'result' ? togglePortrait() : toggleLab()"
-        >
-          <span class="sig-badge-index">{{ portraitV3 && mode === 'result' ? 'V3' : activeSignatureConfig.index }}</span>
-          <span class="sig-badge-en">{{ portraitV3 && mode === 'result' ? 'INNER PORTRAIT' : activeSignatureConfig.nameEn }}</span>
-          <span class="sig-badge-sep desktop-only">·</span>
-          <span class="sig-badge-zh desktop-only">{{ activeResultSubtitle }}</span>
-        </button>
       </div>
 
       <div class="instrument-actions">
         <button
-          v-if="mode === 'result' && activeCosmicId"
-          id="btn-toggle-portrait"
-          type="button"
-          class="lab-toggle-btn"
-          :class="{ active: portraitOpen }"
-          title="Toggle Inner Portrait (P)"
-          @click="togglePortrait"
-        >
-          <span class="lab-dot" />
-          <span class="lab-toggle-text">PORTRAIT</span>
-        </button>
-
-        <button
-          v-if="mode === 'result' && activeCosmicId"
-          id="btn-header-poster"
-          type="button"
-          class="lab-toggle-btn accent-pill"
-          title="Save HD PNG Poster"
-          @click="openPosterModal"
-        >
-          <span class="lab-toggle-text">POSTER</span>
-        </button>
-
-        <button
-          v-if="mode === 'lab'"
           id="btn-header-prototypes"
           type="button"
-          class="lab-toggle-btn"
+          class="lab-tool-btn"
           title="Inspect 7 Technogenic Celestial Body V2 Material Prototypes"
           @click="prototypeLabOpen = true"
         >
-          <span class="lab-toggle-text">BODIES V2</span>
-        </button>
-
-        <button
-          v-if="mode === 'lab'"
-          id="btn-header-test"
-          type="button"
-          class="lab-toggle-btn accent-pill"
-          title="Take 9-Question Self-Exploration"
-          @click="startQuestionnaire()"
-        >
-          <span class="lab-toggle-text">TAKE TEST</span>
+          BODIES V2
         </button>
 
         <button
           id="btn-toggle-lab"
           type="button"
-          class="lab-toggle-btn desktop-lab-btn"
+          class="lab-tool-btn"
           :class="{ active: labOpen }"
           :aria-expanded="labOpen"
           title="Toggle Signature Preview Lab (G)"
           @click="toggleLab"
         >
-          <span class="lab-dot" />
-          <span class="lab-toggle-text">{{ mode === 'result' ? 'LAB' : 'SIGNATURE LAB' }}</span>
+          SIGNATURE LAB
         </button>
 
         <div class="zoom-cluster" aria-label="Viewport zoom controls">
-          <button
-            id="btn-zoom-out"
-            type="button"
-            class="zoom-btn"
-            title="Zoom out"
-            aria-label="Zoom out"
-            @click="zoomOut"
-          >
-            −
-          </button>
-          <button
-            id="btn-zoom-fit"
-            type="button"
-            class="zoom-readout"
-            title="Restore default view (R)"
-            @click="resetView"
-          >
+          <button id="btn-zoom-out" type="button" class="zoom-btn" aria-label="Zoom out" @click="zoomOut">−</button>
+          <button id="btn-zoom-fit" type="button" class="zoom-readout" title="Restore default view (R)" @click="resetView">
             {{ zoomPercent }}
           </button>
-          <button
-            id="btn-zoom-in"
-            type="button"
-            class="zoom-btn"
-            title="Zoom in"
-            aria-label="Zoom in"
-            @click="zoomIn"
-          >
-            +
-          </button>
+          <button id="btn-zoom-in" type="button" class="zoom-btn" aria-label="Zoom in" @click="zoomIn">+</button>
         </div>
+
+        <button type="button" class="lab-tool-btn accent" @click="exitLabMode">
+          EXIT LAB
+        </button>
       </div>
     </header>
 
-    <!-- Lightweight Floating Celestial Inspection Card -->
+    <!-- Fullscreen Universe Mode Quick Return Pill (when user expanded cosmos to fullscreen from Portrait) -->
+    <div
+      v-if="mode === 'result' && !isSplitPortraitActive && showInteractivePanels && activeCosmicId"
+      class="fullscreen-return-chip"
+    >
+      <button
+        id="btn-toggle-portrait"
+        type="button"
+        class="ed-btn-ghost return-portrait-btn"
+        @click="togglePortrait"
+      >
+        ← INNER PORTRAIT
+      </button>
+    </div>
+
+    <!-- Lightweight Floating Celestial Inspection Card (Fullscreen Universe & Lab Modes Only) -->
     <BodyInspector
-      v-if="showInteractivePanels"
+      v-if="showInteractivePanels && !isSplitPortraitActive"
       :body="selectedBody"
       @close="selectBody(null)"
     />
 
-    <!-- V1 Personalized Inner Portrait / Shared Archive Drawer (M6-01 & M6-05) -->
+    <!-- Inner Portrait Editorial Split Workspace (68% Cosmos + 32% Editorial Chapters / Mobile Vertical Flow) -->
     <PortraitDrawer
-      :open="showInteractivePanels && portraitOpen && uiRevealOpacity > 0.35"
+      :open="isSplitPortraitActive"
       :portrait-v3="portraitV3"
       :result="personalResult"
       :shared-snapshot="sharedSnapshot"
@@ -802,21 +873,31 @@ onBeforeUnmount(() => {
       :is-publishing-share="isPublishingShare"
       :is-revoking-share="isRevokingShare"
       :share-error="shareError"
+      :selected-body="selectedBody"
+      :is-running="telemetry.isRunning"
+      :layers="layers"
+      :zoom-percent="zoomPercent"
+      :has-incoming-invite="Boolean(incomingInvite)"
       @close="portraitOpen = false"
       @universe-host="portraitUniverseHost = $event"
       @open-poster="openPosterModal"
+      @open-connections="handleEditorialNavigate('connections')"
       @retake="startQuestionnaire()"
+      @select-body="selectBody"
+      @toggle-play="togglePlay"
+      @toggle-trails="toggleLayer('showTrails')"
+      @toggle-field="toggleLayer('showField')"
+      @toggle-labels="toggleLayer('showLabels')"
+      @reset-view="resetView"
+      @zoom-in="zoomIn"
+      @zoom-out="zoomOut"
       @publish-share="onPublishShare"
       @revoke-share="onRevokeShare"
-    >
-      <template #connections>
-        <ConnectionsPanel v-if="portraitV3" :key="activeCosmicId ?? undefined" :result="portraitV3" :incoming="incomingInvite" />
-      </template>
-    </PortraitDrawer>
+    />
 
-    <!-- M2 Developer Signature Preview Lab Drawer -->
+    <!-- Developer Signature Preview Lab Drawer -->
     <SignatureLabDrawer
-      :open="showInteractivePanels && labOpen"
+      :open="mode === 'lab' && showInteractivePanels && labOpen"
       :active-signature="telemetry.signature"
       :signature-config="activeSignatureConfig"
       :dimension-scores="dimensionScores"
@@ -829,7 +910,7 @@ onBeforeUnmount(() => {
       @regenerate="onRegenerate"
     />
 
-    <!-- V1 High-Resolution PNG Poster Modal (M6-03/04/07) -->
+    <!-- High-Resolution PNG Poster Modal -->
     <ShareCardModal
       :open="posterModalOpen"
       :portrait-v3="portraitV3"
@@ -838,9 +919,9 @@ onBeforeUnmount(() => {
       @close="posterModalOpen = false"
     />
 
-    <!-- Serene Bottom Observatory Toolbar -->
+    <!-- Bottom Observatory Toolbar (Fullscreen Universe & Lab Modes Only) -->
     <BottomToolbar
-      v-if="showInteractivePanels"
+      v-if="showInteractivePanels && !isSplitPortraitActive && !prototypeLabOpen"
       :style="{ opacity: uiRevealOpacity }"
       :is-running="telemetry.isRunning"
       :layers="layers"
@@ -853,12 +934,12 @@ onBeforeUnmount(() => {
 
     <!-- Quiet Spatial Observation Hint -->
     <p
-      v-if="showInteractivePanels"
+      v-if="showInteractivePanels && !isSplitPortraitActive && !prototypeLabOpen"
       class="interaction-footnote desktop-only"
       :style="{ opacity: uiRevealOpacity }"
       aria-hidden="true"
     >
-      PAN SPACE · SCROLL ZOOM · CLICK INSPECT · [G] LAB
+      PAN SPACE · SCROLL ZOOM · CLICK INSPECT
     </p>
   </main>
 </template>
@@ -869,6 +950,7 @@ onBeforeUnmount(() => {
   width: 100vw;
   height: 100dvh;
   overflow: hidden;
+  background: var(--bg-void);
 }
 
 .reveal-hud {
@@ -876,7 +958,7 @@ onBeforeUnmount(() => {
   left: 50%;
   bottom: 34px;
   transform: translateX(-50%);
-  z-index: 36;
+  z-index: 44;
   display: inline-flex;
   align-items: center;
   gap: 12px;
@@ -887,13 +969,13 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  height: 32px;
-  padding: 0 14px;
-  background: rgba(8, 10, 14, 0.78);
+  height: 34px;
+  padding: 0 16px;
+  background: rgba(8, 10, 15, 0.84);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
 }
 
 .reveal-stage-text {
@@ -907,7 +989,7 @@ onBeforeUnmount(() => {
 .reveal-progress-bar {
   width: 72px;
   height: 1.5px;
-  background: rgba(234, 231, 224, 0.14);
+  background: rgba(217, 220, 226, 0.14);
   overflow: hidden;
 }
 
@@ -919,20 +1001,18 @@ onBeforeUnmount(() => {
 }
 
 .skip-reveal-btn {
-  height: 32px;
-  padding: 0 12px;
-  background: rgba(8, 10, 14, 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  height: 34px;
+  padding: 0 14px;
+  background: rgba(8, 10, 15, 0.78);
   border: 1px solid var(--hairline-subtle);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 9.5px;
   letter-spacing: 0.14em;
   color: var(--ink-secondary);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 140ms var(--ease-instrument);
+  transition: all var(--dur-hover) var(--ease-editorial);
 }
 
 .skip-reveal-btn:hover {
@@ -942,7 +1022,7 @@ onBeforeUnmount(() => {
 
 .reveal-hud-fade-enter-active,
 .reveal-hud-fade-leave-active {
-  transition: opacity 280ms var(--ease-instrument);
+  transition: opacity 280ms var(--ease-editorial);
 }
 
 .reveal-hud-fade-enter-from,
@@ -950,16 +1030,19 @@ onBeforeUnmount(() => {
   opacity: 0;
 }
 
-.playground-header {
+/* Developer Observatory Lab Header Bar */
+.lab-header-bar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 20px 24px 0;
+  padding: max(14px, env(safe-area-inset-top)) var(--gutter-x) 14px;
+  background: linear-gradient(180deg, rgba(8, 10, 15, 0.9) 0%, rgba(8, 10, 15, 0) 100%);
+  border-bottom: 1px solid var(--hairline-subtle);
   z-index: 25;
   pointer-events: none;
 }
@@ -967,8 +1050,7 @@ onBeforeUnmount(() => {
 .brand-cluster {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  gap: 5px;
   pointer-events: auto;
 }
 
@@ -979,25 +1061,38 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
-.wordmark {
-  font-size: 14px;
+.lab-wordmark-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: transparent;
+  border: none;
+  font-family: var(--font-display);
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.22em;
   color: var(--ink-primary);
-  line-height: 1;
+  cursor: pointer;
 }
 
-.subtitle {
+.brand-diamond {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--ink-accent);
+  transform: rotate(45deg);
+}
+
+.lab-subtitle {
   font-family: var(--font-mono);
   font-size: 9.5px;
   letter-spacing: 0.16em;
-  color: var(--ink-muted);
+  color: var(--ink-accent);
 }
 
 .status-strip {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   font-family: var(--font-mono);
   font-size: 9.5px;
   letter-spacing: 0.12em;
@@ -1009,12 +1104,10 @@ onBeforeUnmount(() => {
   height: 5px;
   border-radius: 50%;
   background: var(--status-paused);
-  transition: background-color 200ms var(--ease-instrument), box-shadow 200ms var(--ease-instrument);
 }
 
 .status-dot.live {
   background: var(--status-live);
-  box-shadow: 0 0 8px rgba(154, 178, 172, 0.7);
 }
 
 .meta-sep {
@@ -1023,60 +1116,14 @@ onBeforeUnmount(() => {
 
 .meta-mono {
   font-variant-numeric: tabular-nums;
-  color: var(--ink-secondary);
 }
 
 .seed-readout {
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.12em;
   color: var(--ink-muted);
 }
 
-.signature-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-top: 2px;
-  padding: 4px 10px;
-  background: var(--surface-glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-pill);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.11em;
+.sig-readout {
   color: var(--ink-primary);
-  cursor: pointer;
-  white-space: nowrap;
-  transition:
-    border-color 150ms var(--ease-instrument),
-    background-color 150ms var(--ease-instrument);
-}
-
-.signature-badge:hover {
-  border-color: rgba(229, 185, 138, 0.45);
-  background: rgba(16, 19, 25, 0.82);
-}
-
-.sig-badge-index {
-  color: var(--ink-accent);
-}
-
-.sig-badge-en {
-  color: var(--ink-primary);
-}
-
-.sig-badge-sep {
-  color: var(--ink-muted);
-}
-
-.sig-badge-zh {
-  font-family: var(--font-zh);
-  font-size: 10px;
-  letter-spacing: 0.04em;
-  color: var(--ink-secondary);
 }
 
 .instrument-actions {
@@ -1088,72 +1135,38 @@ onBeforeUnmount(() => {
   pointer-events: auto;
 }
 
-.lab-toggle-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  padding: 0 12px;
-  background: var(--surface-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+.lab-tool-btn {
+  height: 34px;
+  padding: 0 13px;
+  background: rgba(13, 16, 23, 0.8);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   font-family: var(--font-mono);
   font-size: 9.5px;
-  letter-spacing: 0.13em;
+  letter-spacing: 0.14em;
   color: var(--ink-secondary);
   cursor: pointer;
-  transition:
-    color 150ms var(--ease-instrument),
-    border-color 150ms var(--ease-instrument),
-    background-color 150ms var(--ease-instrument);
+  transition: all var(--dur-hover) var(--ease-editorial);
 }
 
-.lab-toggle-btn:hover {
+.lab-tool-btn:hover {
   color: var(--ink-primary);
   border-color: var(--hairline-strong);
-  background: rgba(16, 19, 25, 0.84);
 }
 
-.lab-toggle-btn.active {
+.lab-tool-btn.active,
+.lab-tool-btn.accent {
   color: var(--ink-accent);
-  border-color: rgba(229, 185, 138, 0.48);
-  background: rgba(229, 185, 138, 0.1);
-}
-
-.lab-toggle-btn.accent-pill {
-  color: var(--ink-accent);
-  border-color: rgba(229, 185, 138, 0.36);
-}
-
-.lab-toggle-btn.accent-pill:hover {
-  background: rgba(229, 185, 138, 0.14);
-  border-color: rgba(229, 185, 138, 0.6);
-}
-
-.lab-dot {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--ink-muted);
-  transition: background-color 150ms var(--ease-instrument);
-}
-
-.lab-toggle-btn.active .lab-dot {
-  background: var(--ink-accent);
-  box-shadow: 0 0 7px rgba(229, 185, 138, 0.7);
+  border-color: var(--hairline-accent);
 }
 
 .zoom-cluster {
   display: inline-flex;
   align-items: center;
-  height: 32px;
-  background: var(--surface-glass);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  height: 34px;
+  background: rgba(13, 16, 23, 0.8);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   padding: 0 4px;
 }
 
@@ -1165,17 +1178,14 @@ onBeforeUnmount(() => {
   justify-content: center;
   background: transparent;
   border: none;
-  border-radius: 50%;
   font-family: var(--font-mono);
   font-size: 13px;
   color: var(--ink-secondary);
   cursor: pointer;
-  transition: color 140ms var(--ease-instrument), background-color 140ms var(--ease-instrument);
 }
 
 .zoom-btn:hover {
   color: var(--ink-primary);
-  background: var(--surface-hover);
 }
 
 .zoom-readout {
@@ -1190,85 +1200,62 @@ onBeforeUnmount(() => {
   color: var(--ink-secondary);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  transition: color 140ms var(--ease-instrument);
 }
 
-.zoom-readout:hover {
-  color: var(--ink-primary);
+.fullscreen-return-chip {
+  position: fixed;
+  top: calc(var(--nav-height) + 16px + env(safe-area-inset-top));
+  left: var(--gutter-x);
+  z-index: 24;
+  pointer-events: auto;
+}
+
+.return-portrait-btn {
+  min-height: 36px;
+  padding: 0 14px;
+  background: rgba(8, 10, 15, 0.76);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .interaction-footnote {
   position: fixed;
-  left: 24px;
+  left: var(--gutter-x);
   bottom: 28px;
   font-family: var(--font-mono);
   font-size: 8.5px;
-  letter-spacing: 0.12em;
-  color: rgba(234, 231, 224, 0.24);
+  letter-spacing: 0.14em;
+  color: rgba(217, 220, 226, 0.28);
   z-index: 15;
   pointer-events: none;
 }
 
-@media (max-width: 1320px) {
+@media (max-width: 1200px) {
   .interaction-footnote {
     display: none;
   }
 }
 
-@media (max-width: 720px) {
-  .playground-header {
-    padding: max(14px, env(safe-area-inset-top)) 12px 0;
-    gap: 8px;
-  }
-
-  .wordmark {
-    font-size: 11.5px;
-    letter-spacing: 0.16em;
-  }
-
-  .subtitle,
+@media (max-width: 767px) {
   .desktop-only {
-    display: none;
+    display: none !important;
   }
 
-  .signature-badge {
-    padding: 3px 8px;
-    font-size: 8px;
-  }
-
-  .instrument-actions {
-    gap: 5px;
-  }
-
-  .lab-toggle-btn {
-    height: 28px;
-    padding: 0 8px;
-    font-size: 8.5px;
-    letter-spacing: 0.08em;
+  .lab-header-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
   }
 
   .zoom-cluster {
-    height: 28px;
+    display: none;
   }
 
-  .zoom-readout {
-    min-width: 34px;
-    font-size: 8.5px;
-  }
-}
-
-@media (max-width: 460px) {
   .reveal-hud {
     bottom: calc(22px + env(safe-area-inset-bottom));
-    width: max-content;
     max-width: calc(100% - 24px);
     flex-wrap: wrap;
     justify-content: center;
-  }
-
-  .desktop-lab-btn,
-  .zoom-cluster {
-    display: none;
   }
 }
 </style>

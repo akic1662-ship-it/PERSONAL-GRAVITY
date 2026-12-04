@@ -31,24 +31,48 @@
   font-display: swap;
 }
 
+/* ============================================================================
+   PERSONAL GRAVITY · DARK COSMIC EDITORIAL DESIGN SYSTEM V2
+   GENERATIVE ART × SCIENTIFIC EDITORIAL × INTERACTIVE COSMOS
+   ============================================================================ */
 :root {
-  --bg-void: #06070a;
-  --surface-glass: rgba(10, 12, 16, 0.72);
-  --surface-glass-strong: rgba(11, 13, 18, 0.86);
-  --surface-hover: rgba(234, 231, 224, 0.07);
-  --surface-active: rgba(234, 231, 224, 0.13);
+  /* Core Cosmic Palette */
+  --bg-void: #080a0f;
+  --bg-secondary: #0d1017;
+  --bg-surface: #121720;
+  --bg-elevated: #191e28;
 
-  --hairline: rgba(234, 231, 224, 0.11);
-  --hairline-strong: rgba(234, 231, 224, 0.24);
-  --hairline-subtle: rgba(234, 231, 224, 0.06);
+  /* Translucent Editorial Veils (Restrained — Never Heavy Glass Cards) */
+  --surface-glass: rgba(10, 13, 19, 0.78);
+  --surface-glass-strong: rgba(10, 13, 19, 0.92);
+  --surface-hover: rgba(217, 220, 226, 0.06);
+  --surface-active: rgba(197, 169, 135, 0.11);
 
-  --ink-primary: #eae7e0;
-  --ink-secondary: rgba(234, 231, 224, 0.64);
-  --ink-muted: rgba(234, 231, 224, 0.38);
-  --ink-accent: #e5b98a;
+  /* Precision Hairlines */
+  --hairline: rgba(217, 220, 226, 0.12);
+  --hairline-strong: rgba(217, 220, 226, 0.26);
+  --hairline-subtle: rgba(217, 220, 226, 0.065);
+  --hairline-accent: rgba(197, 169, 135, 0.36);
 
+  /* Editorial Ink Hierarchy */
+  --ink-primary: #e4e5e8;
+  --ink-secondary: #969da9;
+  --ink-muted: #626b79;
+  --ink-accent: #c5a987;
+  --ink-cold: #d9dce2;
+
+  /* 7 Fundamental Gravity Identity Colors (Preserved Across All Views) */
+  --gravity-au: #e4e5e8; /* 自主选择 · Warm White */
+  --gravity-co: #e5b98a; /* 亲密联结 · Amber Orange */
+  --gravity-ma: #d7c07d; /* 能力掌控 · Gold */
+  --gravity-se: #9ab2ac; /* 安全稳定 · Grey-Teal / Celadon */
+  --gravity-ex: #a5c1d0; /* 未知探索 · Ice Blue */
+  --gravity-re: #df8a58; /* 价值认可 · Red-Orange */
+  --gravity-ct: #c8b0ba; /* 意义贡献 · Pale Rose */
+
+  /* Telemetry Status */
   --status-live: #9ab2ac;
-  --status-paused: #d7c07d;
+  --status-paused: #c5a987;
 
   /* Unified Three-Font Observatory Typography System */
   --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -56,11 +80,31 @@
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   --font-zh: var(--font-body);
 
-  --radius-sm: 4px;
-  --radius-md: 8px;
+  /* Editorial Grid & Layout Tokens */
+  --grid-max: 1440px;
+  --gutter-x: clamp(20px, 4vw, 56px);
+  --nav-height: 68px;
+
+  /* Restrained Radii (Architectural & Crisp — No Commercial Bubbles) */
+  --radius-xs: 2px;
+  --radius-sm: 3px;
+  --radius-md: 4px;
   --radius-pill: 999px;
+
+  /* Unified Motion Timing & Curves */
   --ease-instrument: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-editorial: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-hover: 220ms;
+  --dur-select: 320ms;
+  --dur-transition: 460ms;
+  --dur-chapter: 620ms;
+}
+
+@media (max-width: 767px) {
+  :root {
+    --gutter-x: 20px;
+    --nav-height: 56px;
+  }
 }
 
 *,
@@ -79,18 +123,130 @@ body,
   overflow: hidden;
   background-color: var(--bg-void);
   color: var(--ink-primary);
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  user-select: none;
-  -webkit-user-select: none;
-  touch-action: none;
+  text-rendering: optimizeLegibility;
 }
 
 button,
-input {
+input,
+select,
+textarea {
   font-family: inherit;
   color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+a:focus-visible {
+  outline: 1px solid var(--ink-accent);
+  outline-offset: 2px;
+}
+
+/* Subtle Isometric Carbon Micro-Grid Utility (Inspired by Precision Astrometry) */
+.cosmic-microgrid {
+  background-image:
+    linear-gradient(30deg, rgba(217, 220, 226, 0.018) 1px, transparent 1px),
+    linear-gradient(150deg, rgba(217, 220, 226, 0.018) 1px, transparent 1px);
+  background-size: 64px 37px;
+}
+
+/* Editorial Hairline Button Primitives */
+.ed-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 24px;
+  background: var(--ink-cold);
+  border: 1px solid var(--ink-cold);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--bg-void);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-hover) var(--ease-editorial),
+    border-color var(--dur-hover) var(--ease-editorial),
+    transform var(--dur-hover) var(--ease-editorial);
+}
+
+.ed-btn-primary:hover:not(:disabled) {
+  background: var(--ink-accent);
+  border-color: var(--ink-accent);
+  transform: translateY(-1px);
+}
+
+.ed-btn-primary:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.ed-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 20px;
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 400;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    color var(--dur-hover) var(--ease-editorial),
+    border-color var(--dur-hover) var(--ease-editorial),
+    background-color var(--dur-hover) var(--ease-editorial);
+}
+
+.ed-btn-ghost:hover:not(:disabled) {
+  color: var(--ink-primary);
+  border-color: var(--hairline-strong);
+  background: var(--surface-hover);
+}
+
+.ed-btn-ghost:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.ed-link-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid transparent;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition:
+    color var(--dur-hover) var(--ease-editorial),
+    border-color var(--dur-hover) var(--ease-editorial);
+}
+
+.ed-link-action:hover:not(:disabled) {
+  color: var(--ink-primary);
+  border-bottom-color: var(--ink-accent);
 }
 
 /* Precision Observatory Range Slider */
@@ -117,20 +273,20 @@ input {
 .obs-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 10px;
-  height: 10px;
-  margin-top: -4.5px;
+  width: 9px;
+  height: 9px;
+  margin-top: -4px;
   border-radius: 50%;
   background: var(--ink-primary);
-  border: 1.5px solid #06070a;
-  box-shadow: 0 0 0 1px rgba(234, 231, 224, 0.35);
+  border: 1.5px solid var(--bg-void);
+  box-shadow: 0 0 0 1px rgba(217, 220, 226, 0.38);
   transition: transform 140ms var(--ease-instrument), background-color 140ms var(--ease-instrument);
 }
 
 .obs-slider:hover::-webkit-slider-thumb,
 .obs-slider:active::-webkit-slider-thumb {
   transform: scale(1.25);
-  background: #f7f4ec;
+  background: var(--ink-accent);
 }
 
 .obs-slider::-moz-range-track {
@@ -140,12 +296,12 @@ input {
 }
 
 .obs-slider::-moz-range-thumb {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: var(--ink-primary);
-  border: 1.5px solid #06070a;
-  box-shadow: 0 0 0 1px rgba(234, 231, 224, 0.35);
+  border: 1.5px solid var(--bg-void);
+  box-shadow: 0 0 0 1px rgba(217, 220, 226, 0.38);
   transition: transform 140ms var(--ease-instrument);
 }
 
@@ -154,22 +310,33 @@ input {
   cursor: not-allowed;
 }
 
-/* Subtle custom scrollbar for drawer on compact viewports */
-.obs-scroll::-webkit-scrollbar {
-  width: 3px;
+/* Quiet Editorial Scrollbar */
+.obs-scroll::-webkit-scrollbar,
+.ed-scroll::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
 }
-.obs-scroll::-webkit-scrollbar-track {
+
+.obs-scroll::-webkit-scrollbar-track,
+.ed-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
-.obs-scroll::-webkit-scrollbar-thumb {
-  background: rgba(234, 231, 224, 0.16);
+
+.obs-scroll::-webkit-scrollbar-thumb,
+.ed-scroll::-webkit-scrollbar-thumb {
+  background: rgba(217, 220, 226, 0.14);
   border-radius: 2px;
+}
+
+.obs-scroll::-webkit-scrollbar-thumb:hover,
+.ed-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(197, 169, 135, 0.32);
 }
 
 /* Vue Transitions */
 .obs-fade-enter-active,
 .obs-fade-leave-active {
-  transition: opacity 220ms var(--ease-instrument), transform 220ms var(--ease-instrument);
+  transition: opacity 260ms var(--ease-editorial), transform 260ms var(--ease-editorial);
 }
 
 .obs-fade-enter-from,
@@ -180,11 +347,11 @@ input {
 
 .obs-drawer-enter-active,
 .obs-drawer-leave-active {
-  transition: opacity 240ms var(--ease-instrument), transform 260ms var(--ease-instrument);
+  transition: opacity 280ms var(--ease-editorial), transform 320ms var(--ease-editorial);
 }
 
 .obs-drawer-enter-from,
 .obs-drawer-leave-to {
   opacity: 0;
-  transform: translateX(14px);
+  transform: translateX(16px);
 }

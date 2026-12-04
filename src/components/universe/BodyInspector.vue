@@ -119,16 +119,16 @@ const influencePercent = computed(() => {
 <style scoped>
 .inspector-card {
   position: fixed;
-  top: 104px;
-  left: 24px;
-  width: 282px;
-  padding: 16px 16px 15px;
-  background: var(--surface-glass);
+  top: calc(var(--nav-height) + 64px);
+  left: var(--gutter-x);
+  width: 292px;
+  padding: 18px 18px 16px;
+  background: rgba(13, 16, 23, 0.9);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  z-index: 20;
+  border-radius: var(--radius-xs);
+  z-index: 22;
   pointer-events: auto;
 }
 

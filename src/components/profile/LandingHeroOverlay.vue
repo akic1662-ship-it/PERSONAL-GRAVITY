@@ -5,7 +5,10 @@ import {
   detectReducedMotion,
   getTestMotionCssVars,
 } from '../../engine/motion/motionConfig'
-import { questionBankV3 } from '../../data/questionBankV3'
+import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
+import { fundamentalPulls, questionBankV3 } from '../../data/questionBankV3'
+import { GRAVITY_ORDER_V3 } from '../../data/gravityScoringMatrixV3'
+import { V3_BODY_FOR_PULL } from '../../engine/profile/universeBindingV3'
 import type { LocalPersonalArchive } from '../../types/share'
 
 const INTRO_SEEN_KEY = 'pg_intro_seen_v1'
@@ -28,10 +31,24 @@ const emit = defineEmits<{
 const reducedMotion = ref(detectReducedMotion())
 const introPlaying = ref(false)
 const introSettled = ref(true)
+const howItWorksOpen = ref(false)
+const isLaunching = ref(false)
 let introTimer: number | null = null
+let introRaf: number | null = null
+let launchTimer: number | null = null
 
 const motionCssVars = computed(() =>
   getTestMotionCssVars(DEFAULT_MOTION_CONFIG, reducedMotion.value),
+)
+
+const sevenGravities = computed(() =>
+  GRAVITY_ORDER_V3.map((id) => ({
+    id,
+    nameZh: fundamentalPulls[id].nameZh,
+    nameEn: fundamentalPulls[id].nameEn,
+    meaning: fundamentalPulls[id].meaning,
+    color: CELESTIAL_BODY_MAP[V3_BODY_FOR_PULL[id]].color,
+  })),
 )
 
 function readIntroSeen(): boolean {
@@ -48,13 +65,11 @@ function markIntroSeen(): void {
   try {
     window.sessionStorage.setItem(INTRO_SEEN_KEY, '1')
   } catch {
-    // Ignore storage restriction in private/sandboxed contexts
+    // Ignore storage restriction
   }
 }
 
-let introRaf: number | null = null
-
-function clearIntroTimer(): void {
+function clearTimers(): void {
   if (introRaf !== null) {
     window.cancelAnimationFrame(introRaf)
     introRaf = null
@@ -63,16 +78,31 @@ function clearIntroTimer(): void {
     window.clearTimeout(introTimer)
     introTimer = null
   }
+  if (launchTimer !== null) {
+    window.clearTimeout(launchTimer)
+    launchTimer = null
+  }
 }
 
 function skipIntro(): void {
-  clearIntroTimer()
+  if (introRaf !== null) {
+    window.cancelAnimationFrame(introRaf)
+    introRaf = null
+  }
+  if (introTimer !== null) {
+    window.clearTimeout(introTimer)
+    introTimer = null
+  }
   introPlaying.value = false
   introSettled.value = true
   markIntroSeen()
 }
 
 function handleKeyDown(e: KeyboardEvent): void {
+  if (howItWorksOpen.value && e.code === 'Escape') {
+    howItWorksOpen.value = false
+    return
+  }
   if (!introPlaying.value) return
   if (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter') {
     e.preventDefault()
@@ -81,8 +111,19 @@ function handleKeyDown(e: KeyboardEvent): void {
 }
 
 function handleStart(): void {
+  if (isLaunching.value) return
   skipIntro()
-  emit('start')
+  howItWorksOpen.value = false
+  if (reducedMotion.value) {
+    emit('start')
+    return
+  }
+  isLaunching.value = true
+  launchTimer = window.setTimeout(() => {
+    launchTimer = null
+    isLaunching.value = false
+    emit('start')
+  }, 340)
 }
 
 onMounted(() => {
@@ -112,7 +153,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
-  clearIntroTimer()
+  clearTimers()
   window.removeEventListener('keydown', handleKeyDown)
 })
 </script>
@@ -124,13 +165,14 @@ onBeforeUnmount(() => {
     :class="{
       'intro-active': introPlaying,
       'intro-settled': introSettled,
+      'is-launching': isLaunching,
       'reduced-motion': reducedMotion,
     }"
     :style="motionCssVars"
-    aria-label="Personal Gravity observatory entrance"
+    aria-label="Personal Gravity cosmic editorial entrance"
   >
-    <!-- Deep cosmic veil that gently parts over the shared starfield -->
-    <div class="landing-vignette" />
+    <!-- Asymmetric directional scrim: keeps center/right cosmos vivid while anchoring left editorial typography -->
+    <div class="landing-scrim" aria-hidden="true" />
     <div v-if="introPlaying" class="intro-veil" aria-hidden="true" />
 
     <!-- Skip Intro control during first-visit ceremony -->
@@ -144,96 +186,230 @@ onBeforeUnmount(() => {
       SKIP INTRO · 跳过
     </button>
 
-    <!-- Celestial Reticle & Orbital Rings (forms during intro, remains quietly behind card) -->
+    <!-- Delicate Astrometric Orbital Arcs (Subtle Background Instrument) -->
     <div class="observatory-reticle" aria-hidden="true">
-      <svg class="reticle-svg" viewBox="0 0 420 420" fill="none">
-        <circle class="reticle-ring ring-outer" cx="210" cy="210" r="196" />
-        <circle class="reticle-ring ring-mid" cx="210" cy="210" r="144" />
-        <circle class="reticle-ring ring-inner" cx="210" cy="210" r="92" />
-        <!-- Subtle celestial crosshair ticks -->
-        <line class="reticle-tick" x1="210" y1="6" x2="210" y2="20" />
-        <line class="reticle-tick" x1="210" y1="400" x2="210" y2="414" />
-        <line class="reticle-tick" x1="6" y1="210" x2="20" y2="210" />
-        <line class="reticle-tick" x1="400" y1="210" x2="414" y2="210" />
+      <svg class="reticle-svg" viewBox="0 0 640 640" fill="none">
+        <circle class="reticle-ring ring-outer" cx="320" cy="320" r="304" />
+        <circle class="reticle-ring ring-mid" cx="320" cy="320" r="222" />
+        <circle class="reticle-ring ring-inner" cx="320" cy="320" r="142" />
+        <path class="reticle-arc" d="M 320 16 A 304 304 0 0 1 624 320" />
+        <path class="reticle-arc" d="M 320 624 A 304 304 0 0 1 16 320" />
+        <rect class="reticle-diamond" x="316" y="12" width="8" height="8" transform="rotate(45 320 16)" />
+        <rect class="reticle-diamond" x="620" y="316" width="8" height="8" transform="rotate(45 624 320)" />
       </svg>
-      <span class="reticle-core-point" />
     </div>
 
-    <div class="landing-card">
-      <span class="landing-kicker">{{ questionBankV3.title }}</span>
-      <h1 class="landing-title">PERSONAL GRAVITY</h1>
-
-      <!-- Shared Link Status Banner (Loading / 410 Revoked / 404 Not Found) -->
-      <div
-        v-if="shareNotice"
-        id="share-status-notice"
-        class="share-notice"
-        :class="shareNotice.kind"
-        role="status"
-      >
-        {{ shareNotice.message }}
-      </div>
-
-      <p class="landing-sub">REAL LIFE. HIDDEN FORCES.</p>
-
-      <p class="landing-copy">
-        {{ questionBankV3.description }}
-      </p>
-
-      <p v-if="inviterNickname" id="invitation-intro" class="landing-copy">
-        {{ inviterNickname }} 邀请你进行双人引力配对。完成同一套九题后，先查看个人画像，再由你决定是否配对。
-        <span v-if="inviteClosed">这份邀请已停止接受新参与者，你仍可查看个人画像。</span>
-      </p>
-
-      <!-- M6-06: Saved Local Universe Recovery Card -->
-      <div v-if="savedArchive && !inviterNickname" id="local-archive-card" class="archive-card">
-        <div class="archive-meta">
-          <span class="archive-kicker">SAVED ON THIS DEVICE</span>
-          <span class="archive-id">{{ savedArchive.cosmicId }}</span>
+    <!-- Asymmetric Editorial Canvas Grid -->
+    <div class="editorial-frame">
+      <!-- Left Column: Monumental Typographic Statement + Actions -->
+      <div class="hero-editorial">
+        <div class="hero-kicker-row">
+          <span class="kicker-index">00</span>
+          <span class="kicker-rule" aria-hidden="true" />
+          <span class="kicker-label">GENERATIVE CELESTIAL STUDY · V3.0</span>
         </div>
-        <p class="archive-sig">
-          {{ savedArchive.signatureName }} · {{ savedArchive.signatureSubtitle }}
+
+        <h1 class="hero-title">PERSONAL<br />GRAVITY</h1>
+        <p class="hero-manifesto">A STUDY OF THE FORCES WITHIN YOU.</p>
+
+        <!-- Shared Link / Invitation Status Notice -->
+        <div
+          v-if="shareNotice"
+          id="share-status-notice"
+          class="editorial-notice"
+          :class="shareNotice.kind"
+          role="status"
+        >
+          {{ shareNotice.message }}
+        </div>
+
+        <div v-if="inviterNickname" id="invitation-intro" class="invite-dispatch">
+          <span class="dispatch-kicker">INCOMING SYNASTRY INVITATION</span>
+          <p class="dispatch-copy">
+            <strong>{{ inviterNickname }}</strong> 邀请你进行双人引力配对。完成九道情境观测后，先查看你的个人引力画像，再由你决定是否开启双人宇宙。
+            <span v-if="inviteClosed" class="dispatch-closed">（该邀请已停止接受新参与者，你仍可完成个人探索。）</span>
+          </p>
+        </div>
+
+        <p v-else class="hero-copy">
+          {{ questionBankV3.description }}
+          九道现实情境，七股基础引力，生成属于你的动态引力宇宙与内在画像。
         </p>
-        <div class="archive-actions">
+
+        <!-- Saved Local Archive Recovery Strip (M6-06) -->
+        <div v-if="savedArchive && !inviterNickname" id="local-archive-card" class="archive-strip">
+          <div class="archive-meta">
+            <span class="archive-kicker">SAVED ARCHIVE · {{ savedArchive.cosmicId }}</span>
+            <button
+              id="btn-clear-archive"
+              type="button"
+              class="archive-clear"
+              @click="emit('clear-archive')"
+            >
+              CLEAR
+            </button>
+          </div>
+          <p class="archive-sig">
+            {{ savedArchive.signatureName }} · {{ savedArchive.signatureSubtitle }}
+          </p>
           <button
             id="btn-resume-archive"
             type="button"
-            class="btn-begin"
+            class="ed-link-action archive-resume"
             @click="emit('resume-archive')"
           >
-            RESUME MY UNIVERSE · 恢复我的宇宙
-          </button>
-          <button
-            id="btn-clear-archive"
-            type="button"
-            class="btn-link"
-            @click="emit('clear-archive')"
-          >
-            CLEAR LOCAL RECORD
+            RESUME SAVED UNIVERSE · 恢复档案 →
           </button>
         </div>
+
+        <div class="hero-actions">
+          <button
+            id="btn-begin-exploration"
+            type="button"
+            class="ed-btn-primary hero-cta"
+            :disabled="shareNotice?.kind === 'loading'"
+            @click="handleStart"
+          >
+            <span>{{ inviterNickname ? '开始个人探索' : 'BEGIN EXPLORATION' }}</span>
+            <span class="cta-arrow" aria-hidden="true">→</span>
+          </button>
+
+          <button
+            id="btn-how-it-works"
+            type="button"
+            class="ed-btn-ghost hero-secondary"
+            @click="howItWorksOpen = true"
+          >
+            HOW IT WORKS
+          </button>
+        </div>
+
+        <p class="hero-footnote">
+          九道情境题 · 约 2 分钟 · 确定性引力算法生成 · 非临床心理诊断
+        </p>
       </div>
 
-      <div class="landing-actions">
-        <button
-          id="btn-begin-exploration"
-          type="button"
-          :class="savedArchive ? 'btn-secondary' : 'btn-begin'"
-          :disabled="shareNotice?.kind === 'loading'"
-          @click="handleStart"
-        >
-          {{ inviterNickname ? '开启个人探索' : savedArchive ? 'NEW EXPLORATION · 重新探索' : 'BEGIN EXPLORATION · 开启观测' }}
-        </button>
-        <button v-if="!inviterNickname" id="btn-cognitive-test" type="button" class="btn-secondary" @click="emit('start-cognitive')">认知测试模式</button>
-        <button v-if="!inviterNickname" id="btn-enter-lab" type="button" class="btn-secondary" @click="emit('open-lab')">
-          SIGNATURE PREVIEW LAB
-        </button>
-      </div>
-
-      <p class="landing-disclaimer">
-        候选自我探索问卷 · 尚未经过心理测量学验证
-      </p>
+      <!-- Right Edge Precision Telemetry Column (Desktop Only — inspired by precision astrometry) -->
+      <aside class="hero-telemetry desktop-only" aria-hidden="true">
+        <div class="telemetry-node">
+          <span class="node-num">07</span>
+          <span class="node-label">FUNDAMENTAL<br />GRAVITIES</span>
+        </div>
+        <span class="telemetry-rail" />
+        <div class="telemetry-node">
+          <span class="node-num">09</span>
+          <span class="node-label">ORBITAL<br />SCENARIOS</span>
+        </div>
+        <span class="telemetry-rail" />
+        <div class="telemetry-dots">
+          <span
+            v-for="item in sevenGravities"
+            :key="item.id"
+            class="t-dot"
+            :style="{ backgroundColor: item.color }"
+          />
+        </div>
+      </aside>
     </div>
+
+    <!-- Discreet Bottom Meta Strip (Developer Lab & Cognitive Mode tucked quietly out of primary hero) -->
+    <footer class="landing-footer">
+      <span class="footer-coords desktop-only">N-BODY GRAVITATIONAL ENGINE · REAL-TIME SIMULATION</span>
+      <div v-if="!inviterNickname" class="footer-dev-links">
+        <button
+          id="btn-cognitive-test"
+          type="button"
+          class="footer-micro-btn"
+          @click="emit('start-cognitive')"
+        >
+          COGNITIVE MODE
+        </button>
+        <span class="footer-sep" aria-hidden="true">/</span>
+        <button
+          id="btn-enter-lab"
+          type="button"
+          class="footer-micro-btn"
+          @click="emit('open-lab')"
+        >
+          OBSERVATORY LAB
+        </button>
+      </div>
+    </footer>
+
+    <!-- Minimal Editorial "HOW IT WORKS" Overlay -->
+    <Transition name="obs-fade">
+      <div
+        v-if="howItWorksOpen"
+        id="how-it-works-modal"
+        class="how-backdrop"
+        role="dialog"
+        aria-modal="true"
+        aria-label="How Personal Gravity works"
+        @click.self="howItWorksOpen = false"
+      >
+        <div class="how-panel ed-scroll">
+          <header class="how-head">
+            <div>
+              <span class="how-kicker">METHODOLOGY · 观测原理</span>
+              <h2 class="how-title">HOW PERSONAL GRAVITY WORKS</h2>
+            </div>
+            <button
+              id="btn-close-how"
+              type="button"
+              class="how-close"
+              aria-label="Close"
+              @click="howItWorksOpen = false"
+            >
+              ESC ✕
+            </button>
+          </header>
+
+          <div class="how-steps">
+            <div class="how-step">
+              <span class="step-idx">01</span>
+              <div>
+                <h3>九道现实情境</h3>
+                <p>不问抽象标签，而是把你放进九个真实的取舍现场，记录你在压力、渴望与时间分配中的自然倾斜。</p>
+              </div>
+            </div>
+            <div class="how-step">
+              <span class="step-idx">02</span>
+              <div>
+                <h3>七股基础引力</h3>
+                <p>每次选择都会映射到七颗天体的质量与轨道位置，勾勒出你的理想方向、近期投入与难以放下的保护区。</p>
+              </div>
+            </div>
+            <div class="how-step">
+              <span class="step-idx">03</span>
+              <div>
+                <h3>个人宇宙与双人共振</h3>
+                <p>生成独一无二的实时 N-body 引力宇宙与五章内在画像，也可发起双人邀请，观测两条轨道的交会与互补。</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="how-gravities">
+            <span class="how-kicker">THE SEVEN FORCES · 七种基础引力</span>
+            <div class="gravity-grid">
+              <div v-for="g in sevenGravities" :key="g.id" class="gravity-item">
+                <span class="g-head">
+                  <span class="g-dot" :style="{ backgroundColor: g.color }" />
+                  <span class="g-zh">{{ g.nameZh }}</span>
+                  <span class="g-code">{{ g.id }}</span>
+                </span>
+                <p class="g-desc">{{ g.meaning }}</p>
+              </div>
+            </div>
+          </div>
+
+          <footer class="how-foot">
+            <button type="button" class="ed-btn-primary" @click="handleStart">
+              BEGIN EXPLORATION →
+            </button>
+          </footer>
+        </div>
+      </div>
+    </Transition>
   </section>
 </template>
 
@@ -241,50 +417,63 @@ onBeforeUnmount(() => {
 .landing-overlay {
   position: fixed;
   inset: 0;
-  z-index: 35;
+  z-index: 30;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 20px;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-top: calc(var(--nav-height) + env(safe-area-inset-top));
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
   overflow: hidden;
-  pointer-events: auto;
+  pointer-events: none;
+  transition: opacity 340ms var(--ease-editorial), transform 340ms var(--ease-editorial);
 }
 
-.landing-vignette {
+.landing-overlay.is-launching {
+  opacity: 0;
+  transform: scale(1.018);
+}
+
+.landing-scrim {
   position: absolute;
   inset: 0;
-  background: radial-gradient(circle at 50% 48%, rgba(6, 7, 10, 0.34) 0%, rgba(4, 5, 8, 0.86) 76%);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background:
+    linear-gradient(
+      95deg,
+      rgba(8, 10, 15, 0.88) 0%,
+      rgba(8, 10, 15, 0.56) 38%,
+      rgba(8, 10, 15, 0.14) 72%,
+      rgba(8, 10, 15, 0.34) 100%
+    ),
+    radial-gradient(circle at 68% 48%, rgba(8, 10, 15, 0.04) 0%, rgba(8, 10, 15, 0.52) 86%);
+  pointer-events: none;
 }
 
 .intro-veil {
   position: absolute;
   inset: 0;
-  z-index: 1;
-  background: #040508;
+  z-index: 5;
+  background: var(--bg-void);
   pointer-events: none;
   animation: introVeilLift 1100ms var(--ease-editorial) forwards;
 }
 
 .skip-intro-btn {
   position: fixed;
-  top: 22px;
-  right: 24px;
-  z-index: 10;
-  min-height: 36px;
+  top: calc(var(--nav-height) + 12px + env(safe-area-inset-top));
+  right: var(--gutter-x);
+  z-index: 42;
+  min-height: 34px;
   padding: 0 14px;
-  background: rgba(8, 10, 14, 0.72);
+  background: rgba(8, 10, 15, 0.78);
   border: 1px solid var(--hairline);
-  border-radius: var(--radius-pill);
+  border-radius: var(--radius-xs);
   font-family: var(--font-mono);
   font-size: 10px;
   letter-spacing: 0.14em;
   color: var(--ink-secondary);
   cursor: pointer;
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  transition: border-color 160ms var(--ease-instrument), color 160ms var(--ease-instrument);
+  pointer-events: auto;
+  transition: border-color var(--dur-hover) var(--ease-editorial), color var(--dur-hover) var(--ease-editorial);
 }
 
 .skip-intro-btn:hover {
@@ -292,19 +481,17 @@ onBeforeUnmount(() => {
   border-color: var(--hairline-strong);
 }
 
-/* Central Observatory Orbital Reticle */
+/* Precision Astrometric Reticle floating subtly in the right cosmic space */
 .observatory-reticle {
   position: absolute;
   top: 50%;
-  left: 50%;
-  width: min(520px, 92vw);
-  height: min(520px, 92vw);
+  left: 64%;
+  width: min(620px, 56vw);
+  height: min(620px, 56vw);
   transform: translate(-50%, -50%);
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  z-index: 1;
   pointer-events: none;
+  opacity: 0.55;
 }
 
 .reticle-svg {
@@ -314,183 +501,154 @@ onBeforeUnmount(() => {
 }
 
 .reticle-ring {
-  stroke: rgba(234, 231, 224, 0.12);
-  stroke-width: 0.85;
-  transform-origin: 210px 210px;
-}
-
-.ring-outer {
-  stroke-dasharray: 1232;
-  stroke-dashoffset: 0;
-  opacity: 0.55;
+  stroke: rgba(217, 220, 226, 0.08);
+  stroke-width: 0.75;
 }
 
 .ring-mid {
-  stroke: rgba(229, 185, 138, 0.18);
-  stroke-dasharray: 905;
-  stroke-dashoffset: 0;
+  stroke: rgba(197, 169, 135, 0.13);
+  stroke-dasharray: 4 10;
 }
 
-.ring-inner {
-  stroke-dasharray: 579;
-  stroke-dashoffset: 0;
-  opacity: 0.5;
+.reticle-arc {
+  stroke: rgba(217, 220, 226, 0.24);
+  stroke-width: 1;
 }
 
-.reticle-tick {
-  stroke: rgba(229, 185, 138, 0.34);
-  stroke-width: 0.9;
+.reticle-diamond {
+  fill: none;
+  stroke: var(--ink-accent);
+  stroke-width: 1;
+  opacity: 0.65;
 }
 
-.reticle-core-point {
-  position: absolute;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #f5e6cf;
-  box-shadow:
-    0 0 14px rgba(229, 185, 138, 0.65),
-    0 0 34px rgba(229, 185, 138, 0.25);
-  opacity: 0.28;
-}
-
-/* Intro Ceremony Choreography (3.4s calm cosmic emergence) */
-.intro-active .reticle-core-point {
-  opacity: 0;
-  animation: introCoreAwaken 2200ms var(--ease-editorial) 350ms forwards;
-}
-
-.intro-active .ring-inner {
-  stroke-dashoffset: 579;
-  animation: introRingDraw 1150ms var(--ease-editorial) 720ms forwards;
-}
-
-.intro-active .ring-mid {
-  stroke-dashoffset: 905;
-  animation: introRingDraw 1350ms var(--ease-editorial) 920ms forwards;
-}
-
-.intro-active .ring-outer {
-  stroke-dashoffset: 1232;
-  animation: introRingDraw 1500ms var(--ease-editorial) 1100ms forwards;
-}
-
-.intro-active .reticle-tick {
-  opacity: 0;
-  animation: introFadeIn 600ms var(--ease-editorial) 1400ms forwards;
-}
-
-.intro-active .landing-card {
-  animation: introCardFrame 900ms var(--ease-editorial) 1380ms both;
-}
-
-.intro-active .landing-kicker {
-  animation: introTextRise 600ms var(--ease-editorial) 1520ms both;
-}
-
-.intro-active .landing-title {
-  animation: introTextRise 720ms var(--ease-editorial) 1680ms both;
-}
-
-.intro-active .landing-sub {
-  animation: introTextRise 640ms var(--ease-editorial) 1960ms both;
-}
-
-.intro-active .landing-copy {
-  animation: introTextRise 640ms var(--ease-editorial) 2120ms both;
-}
-
-.intro-active .landing-actions {
-  animation: introTextRise 680ms var(--ease-editorial) 2320ms both;
-}
-
-.intro-active .landing-disclaimer {
-  animation: introFadeIn 600ms var(--ease-editorial) 2620ms both;
-}
-
-.landing-card {
+.editorial-frame {
   position: relative;
   z-index: 3;
+  flex: 1;
   width: 100%;
-  max-width: 536px;
-  padding: 36px 34px 30px;
-  text-align: center;
-  background: rgba(8, 10, 15, 0.78);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-md);
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.65);
+  max-width: var(--grid-max);
+  margin: 0 auto;
+  padding: clamp(24px, 5vh, 64px) var(--gutter-x) 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  min-height: 0;
+}
+
+.hero-editorial {
+  max-width: 520px;
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
+  gap: 18px;
+  pointer-events: auto;
+}
+
+.hero-kicker-row {
+  display: inline-flex;
   align-items: center;
   gap: 12px;
 }
 
-.landing-kicker {
+.kicker-index {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-accent);
+  letter-spacing: 0.14em;
+}
+
+.kicker-rule {
+  width: 28px;
+  height: 1px;
+  background: var(--hairline-strong);
+}
+
+.kicker-label {
   font-family: var(--font-mono);
   font-size: 10px;
+  letter-spacing: 0.2em;
+  color: var(--ink-muted);
+}
+
+.hero-title {
+  font-family: var(--font-display);
+  font-size: clamp(38px, 4.8vw, 66px);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: 0.12em;
+  color: var(--ink-primary);
+}
+
+.hero-manifesto {
+  font-family: var(--font-display);
+  font-size: clamp(13px, 1.15vw, 15.5px);
+  font-weight: 400;
   letter-spacing: 0.22em;
+  color: var(--ink-accent);
+  padding-top: 2px;
+}
+
+.hero-copy {
+  max-width: 440px;
+  font-family: var(--font-body);
+  font-size: 14.5px;
+  line-height: 1.82;
+  color: var(--ink-secondary);
+}
+
+.editorial-notice {
+  width: 100%;
+  padding: 12px 14px;
+  border-left: 2px solid var(--ink-accent);
+  background: rgba(13, 16, 23, 0.76);
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--ink-primary);
+}
+
+.editorial-notice.revoked,
+.editorial-notice.not_found,
+.editorial-notice.error {
+  border-left-color: var(--gravity-re);
+  color: #f2c3a4;
+}
+
+.invite-dispatch {
+  width: 100%;
+  padding: 14px 0 14px 16px;
+  border-left: 1px solid var(--ink-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dispatch-kicker {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
   color: var(--ink-accent);
 }
 
-.landing-title {
-  font-family: var(--font-display);
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: 0.26em;
-  color: var(--ink-primary);
-  line-height: 1.2;
-  padding-left: 0.26em;
-}
-
-.share-notice {
-  width: 100%;
-  padding: 10px 14px;
-  border-radius: var(--radius-sm);
+.dispatch-copy {
   font-family: var(--font-body);
-  font-size: 12px;
-  line-height: 1.55;
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--ink-primary);
 }
 
-.share-notice.loading {
-  background: rgba(234, 231, 224, 0.05);
-  border: 1px solid var(--hairline);
+.dispatch-closed {
   color: var(--ink-secondary);
 }
 
-.share-notice.revoked,
-.share-notice.not_found,
-.share-notice.error {
-  background: rgba(223, 138, 88, 0.12);
-  border: 1px solid rgba(223, 138, 88, 0.42);
-  color: #f4c6a8;
-}
-
-.landing-sub {
-  font-family: var(--font-body);
-  font-size: 14.5px;
-  font-weight: 400;
-  color: var(--ink-primary);
-  letter-spacing: 0.04em;
-}
-
-.landing-copy {
-  font-family: var(--font-body);
-  font-size: 12.5px;
-  line-height: 1.8;
-  color: var(--ink-secondary);
-  max-width: 416px;
-}
-
-.archive-card {
+.archive-strip {
   width: 100%;
-  max-width: 350px;
-  margin-top: 6px;
-  padding: 13px 14px;
-  background: rgba(229, 185, 138, 0.07);
-  border: 1px solid rgba(229, 185, 138, 0.34);
-  border-radius: var(--radius-sm);
+  max-width: 420px;
+  padding: 14px 0;
+  border-top: 1px solid var(--hairline);
+  border-bottom: 1px solid var(--hairline);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -500,104 +658,204 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.12em;
+  gap: 12px;
 }
 
 .archive-kicker {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.15em;
   color: var(--ink-accent);
 }
 
-.archive-id {
-  color: var(--ink-secondary);
+.archive-clear {
+  background: transparent;
+  border: none;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.archive-clear:hover {
+  color: var(--ink-primary);
 }
 
 .archive-sig {
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 13.5px;
   letter-spacing: 0.08em;
   color: var(--ink-primary);
-  text-align: left;
 }
 
-.archive-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-top: 4px;
-}
-
-.landing-actions {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  max-width: 350px;
-  gap: 9px;
-  margin-top: 8px;
-}
-
-.btn-begin {
-  min-height: 44px;
-  padding: 0 20px;
-  background: var(--ink-accent);
-  border: 1px solid var(--ink-accent);
-  border-radius: var(--radius-pill);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 500;
-  letter-spacing: 0.13em;
-  color: #06070a;
-  cursor: pointer;
-  transition: background-color 180ms var(--ease-instrument), border-color 180ms var(--ease-instrument), transform 180ms var(--ease-instrument);
-}
-
-.btn-begin:hover {
-  background: #f0ca9e;
-  border-color: #f0ca9e;
-  transform: translateY(-1px);
-}
-
-.btn-secondary {
-  min-height: 40px;
-  padding: 0 18px;
-  background: rgba(234, 231, 224, 0.03);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-pill);
-  font-family: var(--font-mono);
-  font-size: 9.5px;
-  letter-spacing: 0.14em;
-  color: var(--ink-secondary);
-  cursor: pointer;
-  transition: border-color 180ms var(--ease-instrument), color 180ms var(--ease-instrument), background-color 180ms var(--ease-instrument);
-}
-
-.btn-secondary:hover {
+.archive-resume {
+  align-self: flex-start;
   color: var(--ink-primary);
-  border-color: var(--hairline-strong);
-  background: var(--surface-hover);
 }
 
-.btn-link {
+.hero-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.hero-cta {
+  min-height: 46px;
+  padding: 0 26px;
+}
+
+.cta-arrow {
+  transition: transform 200ms var(--ease-editorial);
+}
+
+.hero-cta:hover .cta-arrow {
+  transform: translateX(3px);
+}
+
+.hero-secondary {
+  min-height: 46px;
+}
+
+.hero-footnote {
+  margin-top: 4px;
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  color: var(--ink-muted);
+}
+
+/* Right Precision Telemetry Column */
+.hero-telemetry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 16px;
+  padding-right: 4px;
+  pointer-events: none;
+}
+
+.telemetry-node {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  text-align: right;
+}
+
+.node-num {
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 400;
+  letter-spacing: 0.1em;
+  color: var(--ink-primary);
+  opacity: 0.85;
+}
+
+.node-label {
+  font-family: var(--font-mono);
+  font-size: 8.5px;
+  line-height: 1.45;
+  letter-spacing: 0.16em;
+  color: var(--ink-muted);
+}
+
+.telemetry-rail {
+  width: 1px;
+  height: 36px;
+  background: var(--hairline);
+}
+
+.telemetry-dots {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 4px;
+}
+
+.t-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  opacity: 0.72;
+}
+
+/* Discreet Bottom Meta Footer */
+.landing-footer {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  max-width: var(--grid-max);
+  margin: 0 auto;
+  padding: 12px var(--gutter-x) 0;
+  border-top: 1px solid var(--hairline-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: auto;
+}
+
+.footer-coords {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--ink-muted);
+}
+
+.footer-dev-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.footer-micro-btn {
   background: transparent;
   border: none;
   font-family: var(--font-mono);
-  font-size: 8.5px;
-  letter-spacing: 0.12em;
+  font-size: 9.5px;
+  letter-spacing: 0.14em;
   color: var(--ink-muted);
   cursor: pointer;
-  padding: 4px;
+  padding: 6px 2px;
+  transition: color var(--dur-hover) var(--ease-editorial);
 }
 
-.btn-link:hover {
-  color: var(--ink-secondary);
+.footer-micro-btn:hover {
+  color: var(--ink-accent);
 }
 
-.landing-disclaimer {
-  margin-top: 6px;
-  font-family: var(--font-body);
-  font-size: 10.5px;
-  color: var(--ink-muted);
+.footer-sep {
+  color: var(--hairline-strong);
+  font-size: 9px;
+}
+
+/* Intro Ceremony Stagger */
+.intro-active .hero-kicker-row {
+  animation: introTextRise 600ms var(--ease-editorial) 1320ms both;
+}
+.intro-active .hero-title {
+  animation: introTextRise 760ms var(--ease-editorial) 1480ms both;
+}
+.intro-active .hero-manifesto {
+  animation: introTextRise 640ms var(--ease-editorial) 1740ms both;
+}
+.intro-active .hero-copy,
+.intro-active .invite-dispatch {
+  animation: introTextRise 640ms var(--ease-editorial) 1940ms both;
+}
+.intro-active .hero-actions,
+.intro-active .archive-strip {
+  animation: introTextRise 680ms var(--ease-editorial) 2160ms both;
+}
+.intro-active .hero-footnote,
+.intro-active .hero-telemetry,
+.intro-active .landing-footer {
+  animation: introFadeIn 640ms var(--ease-editorial) 2440ms both;
 }
 
 @keyframes introVeilLift {
@@ -609,42 +867,10 @@ onBeforeUnmount(() => {
   }
 }
 
-@keyframes introCoreAwaken {
-  0% {
-    opacity: 0;
-    transform: scale(0.5);
-  }
-  38% {
-    opacity: 0.92;
-    transform: scale(1.15);
-  }
-  100% {
-    opacity: 0.28;
-    transform: scale(1);
-  }
-}
-
-@keyframes introRingDraw {
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-@keyframes introCardFrame {
-  from {
-    opacity: 0;
-    border-color: rgba(234, 231, 224, 0.02);
-  }
-  to {
-    opacity: 1;
-    border-color: var(--hairline);
-  }
-}
-
 @keyframes introTextRise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(12px);
   }
   to {
     opacity: 1;
@@ -661,46 +887,269 @@ onBeforeUnmount(() => {
   }
 }
 
+/* HOW IT WORKS Editorial Modal */
+.how-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(5, 7, 11, 0.84);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  pointer-events: auto;
+}
+
+.how-panel {
+  width: 100%;
+  max-width: 720px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  background: var(--bg-secondary);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  padding: clamp(22px, 4vw, 38px);
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.how-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.how-kicker {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.18em;
+  color: var(--ink-accent);
+  margin-bottom: 6px;
+}
+
+.how-title {
+  font-family: var(--font-display);
+  font-size: clamp(18px, 2.4vw, 24px);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  color: var(--ink-primary);
+}
+
+.how-close {
+  background: transparent;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  padding: 6px 12px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  color: var(--ink-secondary);
+  cursor: pointer;
+}
+
+.how-close:hover {
+  color: var(--ink-primary);
+  border-color: var(--hairline-strong);
+}
+
+.how-steps {
+  display: grid;
+  gap: 18px;
+}
+
+.how-step {
+  display: grid;
+  grid-template-columns: 36px 1fr;
+  gap: 14px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--hairline-subtle);
+}
+
+.how-step:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.step-idx {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--ink-accent);
+  padding-top: 2px;
+}
+
+.how-step h3 {
+  font-family: var(--font-body);
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink-primary);
+  margin-bottom: 6px;
+}
+
+.how-step p {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  line-height: 1.72;
+  color: var(--ink-secondary);
+}
+
+.how-gravities {
+  padding-top: 20px;
+  border-top: 1px solid var(--hairline);
+}
+
+.gravity-grid {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 14px 20px;
+}
+
+.gravity-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline-subtle);
+}
+
+.g-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.g-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.g-zh {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-primary);
+}
+
+.g-code {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
+}
+
+.g-desc {
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.how-foot {
+  padding-top: 16px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  justify-content: flex-end;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .intro-veil,
-  .intro-active .reticle-core-point,
-  .intro-active .reticle-ring,
-  .intro-active .reticle-tick,
-  .intro-active .landing-card,
-  .intro-active .landing-kicker,
-  .intro-active .landing-title,
-  .intro-active .landing-sub,
-  .intro-active .landing-copy,
-  .intro-active .landing-actions,
-  .intro-active .landing-disclaimer {
+  .intro-active .hero-kicker-row,
+  .intro-active .hero-title,
+  .intro-active .hero-manifesto,
+  .intro-active .hero-copy,
+  .intro-active .invite-dispatch,
+  .intro-active .hero-actions,
+  .intro-active .archive-strip,
+  .intro-active .hero-footnote,
+  .intro-active .hero-telemetry,
+  .intro-active .landing-footer {
     animation: none !important;
-    stroke-dashoffset: 0 !important;
     opacity: 1 !important;
     transform: none !important;
   }
 }
 
-@media (max-width: 720px) {
-  .landing-overlay {
-    padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
+/* Mobile Dedicated Vertical Editorial Home (375×812 / 390×844 / 430×932) */
+@media (max-width: 900px) {
+  .desktop-only {
+    display: none !important;
   }
 
-  .landing-card {
-    max-height: 100%;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    padding: 26px 18px 22px;
+  .landing-scrim {
+    background: linear-gradient(
+      180deg,
+      rgba(8, 10, 15, 0.56) 0%,
+      rgba(8, 10, 15, 0.06) 26%,
+      rgba(8, 10, 15, 0.72) 50%,
+      rgba(8, 10, 15, 0.95) 66%,
+      rgba(8, 10, 15, 0.99) 100%
+    );
   }
 
-  .landing-title {
-    font-size: clamp(18px, 5.6vw, 22px);
-    letter-spacing: 0.18em;
-    padding-left: 0.18em;
+  .observatory-reticle {
+    top: 30%;
+    left: 50%;
+    width: min(300px, 78vw);
+    height: min(300px, 78vw);
+    opacity: 0.42;
   }
 
-  .skip-intro-btn {
-    top: max(14px, env(safe-area-inset-top));
-    right: 14px;
+  .editorial-frame {
+    padding: 0 var(--gutter-x) 16px;
+    align-items: flex-end;
+  }
+
+  .hero-editorial {
+    width: 100%;
+    max-width: none;
+    gap: 12px;
+  }
+
+  .hero-title {
+    font-size: clamp(30px, 8.8vw, 42px);
+    line-height: 1.02;
+    letter-spacing: 0.1em;
+  }
+
+  .hero-manifesto {
+    font-size: 11.5px;
+    letter-spacing: 0.16em;
+  }
+
+  .hero-copy {
+    font-size: 13.5px;
+    line-height: 1.68;
+  }
+
+  .hero-actions {
+    width: 100%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-top: 4px;
+  }
+
+  .hero-cta,
+  .hero-secondary {
+    width: 100%;
+    min-height: 46px;
+  }
+
+  .hero-footnote {
+    font-size: 11px;
+  }
+
+  .landing-footer {
+    padding: 10px var(--gutter-x) 0;
   }
 }
 </style>
