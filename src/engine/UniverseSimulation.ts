@@ -4,6 +4,7 @@ import {
   PHYSICS_LIMITS,
 } from '../data/celestialBodies'
 import { COSMIC_SIGNATURE_MAP } from '../data/cosmicSignatures'
+import type { PortraitResult } from '../types/portraitV3'
 import type { PersonalGravityResult } from '../types/profile'
 import type { PublicShareSnapshot } from '../types/share'
 import type {
@@ -37,7 +38,9 @@ import { stepVelocityVerlet } from './physics/integrator'
 import {
   bindPublicShareSnapshotToUniverseConfig,
   bindResultToUniverseConfig,
+  type BoundUniverseConfig,
 } from './profile/universeBinding'
+import { bindPortraitV3ToUniverse, presentV3UniverseBodies } from './profile/universeBindingV3'
 import { ParticleSystem } from './rendering/particleSystem'
 import { PixiCosmicLayer, type CosmicPerfStats } from './rendering/pixiCosmicLayer'
 import { UniverseRenderer } from './rendering/renderer'
@@ -74,6 +77,7 @@ export class UniverseSimulation {
   private params: SimulationParams
   private layers: VisualLayersConfig
   private profile?: GravityProfileInput
+  private portraitV3?: PortraitResult
   private activeSignatureConfig: SignatureConfig
   private motionConfig: MotionConfig = { ...DEFAULT_MOTION_CONFIG }
   private technogenicClocks: TechnogenicClocks = createTechnogenicClocks()
@@ -117,6 +121,7 @@ export class UniverseSimulation {
       },
     }
     this.layers = { ...DEFAULT_VISUAL_LAYERS, ...initialLayers }
+    this.portraitV3 = undefined
     this.profile = profile
     this.activeSignatureConfig = COSMIC_SIGNATURE_MAP[this.params.signature]
 
@@ -164,9 +169,18 @@ export class UniverseSimulation {
       if (!entry) return
       const { width, height } = entry.contentRect
       if (width > 0 && height > 0) {
+        const previous = this.camera.getViewport()
         this.renderer.resize(width, height)
         this.camera.setViewport(width, height)
         this.cosmicLayer?.resize(width, height)
+        // Reframe when the stage moves between the result panel and full screen
+        // or rotates. Small browser chrome changes preserve the current view.
+        const widthChange = Math.abs(width / previous.width - 1)
+        const heightChange = Math.abs(height / previous.height - 1)
+        if ((width > height) !== (previous.width > previous.height) ||
+          Math.max(widthChange, heightChange) > 0.2) {
+          this.resetView()
+        }
       }
     })
     this.resizeObserver.observe(canvas)
@@ -253,6 +267,10 @@ export class UniverseSimulation {
    * 7D gravity scores, or seed using the exact same shared engine and GPU pools.
    */
   public applySignaturePreview(req: SignaturePreviewRequest): void {
+    if (this.portraitV3) {
+      this.portraitV3 = undefined
+      this.profile = undefined
+    }
     if (req.signature) {
       this.params.signature = req.signature
     }
@@ -281,34 +299,24 @@ export class UniverseSimulation {
     result: PersonalGravityResult,
     reveal: RevealMode = 'full',
   ): void {
-    const bound = bindResultToUniverseConfig(result)
-    this.profile = bound.gravityProfileInput
-    this.params = {
-      ...this.params,
-      ...bound.simulationParams,
-      dimensionScores: { ...bound.normalizedVisualScores },
-    }
-    this.selectedBodyId = null
-    this.buildSystem(true)
-    this.triggerReveal(reveal)
-    this.emitTelemetry(true)
+    this.portraitV3 = undefined
+    this.applyBoundUniverse(bindResultToUniverseConfig(result), reveal)
   }
 
-  /**
-   * M6-01 Shared Public Snapshot Binding:
-   * Renders a shared cosmic archive strictly from sanitized PublicShareSnapshot data.
-   */
-  public applyPublicShareSnapshot(
-    snapshot: PublicShareSnapshot,
-    reveal: RevealMode = 'quick',
-  ): void {
-    const bound = bindPublicShareSnapshotToUniverseConfig(snapshot)
+  public applyPortraitV3(result: PortraitResult, reveal: RevealMode = 'full'): void {
+    this.portraitV3 = result
+    this.applyBoundUniverse(bindPortraitV3ToUniverse(result), reveal)
+  }
+
+  /** Renders public archives from sanitized snapshot data. */
+  public applyPublicShareSnapshot(snapshot: PublicShareSnapshot, reveal: RevealMode = 'quick'): void {
+    this.portraitV3 = undefined
+    this.applyBoundUniverse(bindPublicShareSnapshotToUniverseConfig(snapshot), reveal)
+  }
+
+  private applyBoundUniverse(bound: BoundUniverseConfig, reveal: RevealMode): void {
     this.profile = bound.gravityProfileInput
-    this.params = {
-      ...this.params,
-      ...bound.simulationParams,
-      dimensionScores: { ...bound.normalizedVisualScores },
-    }
+    this.params = { ...this.params, ...bound.simulationParams, dimensionScores: { ...bound.normalizedVisualScores } }
     this.selectedBodyId = null
     this.buildSystem(true)
     this.triggerReveal(reveal)
@@ -371,6 +379,7 @@ export class UniverseSimulation {
     this.params.bodyCount = generated.bodies.length
 
     this.bodies = generated.bodies
+    if (this.portraitV3) presentV3UniverseBodies(this.bodies, this.portraitV3)
     this.labelLayoutEpoch += 1
     this.elapsedTime = 0
     this.accumulator = 0

@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "server": "node scripts/runTs.mjs server/shareServer.ts",
     "test": "node scripts/runTs.mjs scripts/runAllTests.ts",
-    "audit:distribution": "node scripts/runTs.mjs scripts/simulateDistribution.ts"
+    "audit:distribution": "node scripts/runTs.mjs scripts/simulateDistribution.ts",
+    "build:api": "vite build --ssr server/shareServer.ts --outDir dist-server",
+    "start:api": "node dist-server/shareServer.js",
+    "test:pairing": "npm run build:api && node scripts/runTs.mjs scripts/testPairingProduction.ts"
   },
   "dependencies": {
     "pixi.js": "^8.23.0",

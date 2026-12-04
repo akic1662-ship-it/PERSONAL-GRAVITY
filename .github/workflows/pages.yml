@@ -22,7 +22,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - run: npm run test:pairing
       - run: npm run build -- --base ./
+        env:
+          VITE_PAIRING_API_ORIGIN: ${{ vars.PAIRING_API_ORIGIN }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

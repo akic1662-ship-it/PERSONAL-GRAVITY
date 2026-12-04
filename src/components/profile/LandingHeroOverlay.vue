@@ -5,17 +5,21 @@ import {
   detectReducedMotion,
   getTestMotionCssVars,
 } from '../../engine/motion/motionConfig'
+import { questionBankV3 } from '../../data/questionBankV3'
 import type { LocalPersonalArchive } from '../../types/share'
 
 const INTRO_SEEN_KEY = 'pg_intro_seen_v1'
 
 const props = defineProps<{
   savedArchive: LocalPersonalArchive | null
+  inviterNickname?: string
+  inviteClosed?: boolean
   shareNotice: { kind: 'loading' | 'revoked' | 'not_found' | 'error'; message: string } | null
 }>()
 
 const emit = defineEmits<{
   (e: 'start'): void
+  (e: 'start-cognitive'): void
   (e: 'resume-archive'): void
   (e: 'clear-archive'): void
   (e: 'open-lab'): void
@@ -156,7 +160,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="landing-card">
-      <span class="landing-kicker">OBSERVATORY · SELF-EXPLORATION · V2.0</span>
+      <span class="landing-kicker">{{ questionBankV3.title }}</span>
       <h1 class="landing-title">PERSONAL GRAVITY</h1>
 
       <!-- Shared Link Status Banner (Loading / 410 Revoked / 404 Not Found) -->
@@ -170,14 +174,19 @@ onBeforeUnmount(() => {
         {{ shareNotice.message }}
       </div>
 
-      <p class="landing-sub">探索你的内在引力结构，观测独一无二的动态个人宇宙</p>
+      <p class="landing-sub">REAL LIFE. HIDDEN FORCES.</p>
 
       <p class="landing-copy">
-        通过 9 道单屏情境观测，以确定性引力规则映射你的七维驱动力、八种宇宙拓扑与专属星图画像。
+        {{ questionBankV3.description }}
+      </p>
+
+      <p v-if="inviterNickname" id="invitation-intro" class="landing-copy">
+        {{ inviterNickname }} 邀请你进行双人引力配对。完成同一套九题后，先查看个人画像，再由你决定是否配对。
+        <span v-if="inviteClosed">这份邀请已停止接受新参与者，你仍可查看个人画像。</span>
       </p>
 
       <!-- M6-06: Saved Local Universe Recovery Card -->
-      <div v-if="savedArchive" id="local-archive-card" class="archive-card">
+      <div v-if="savedArchive && !inviterNickname" id="local-archive-card" class="archive-card">
         <div class="archive-meta">
           <span class="archive-kicker">SAVED ON THIS DEVICE</span>
           <span class="archive-id">{{ savedArchive.cosmicId }}</span>
@@ -210,17 +219,19 @@ onBeforeUnmount(() => {
           id="btn-begin-exploration"
           type="button"
           :class="savedArchive ? 'btn-secondary' : 'btn-begin'"
+          :disabled="shareNotice?.kind === 'loading'"
           @click="handleStart"
         >
-          {{ savedArchive ? 'NEW EXPLORATION · 重新探索' : 'BEGIN EXPLORATION · 开启观测' }}
+          {{ inviterNickname ? '开启个人探索' : savedArchive ? 'NEW EXPLORATION · 重新探索' : 'BEGIN EXPLORATION · 开启观测' }}
         </button>
-        <button id="btn-enter-lab" type="button" class="btn-secondary" @click="emit('open-lab')">
+        <button v-if="!inviterNickname" id="btn-cognitive-test" type="button" class="btn-secondary" @click="emit('start-cognitive')">认知测试模式</button>
+        <button v-if="!inviterNickname" id="btn-enter-lab" type="button" class="btn-secondary" @click="emit('open-lab')">
           SIGNATURE PREVIEW LAB
         </button>
       </div>
 
       <p class="landing-disclaimer">
-        确定性物理与生成式艺术观测系统 · 零 AI 猜测 · 非临床诊断量表
+        候选自我探索问卷 · 尚未经过心理测量学验证
       </p>
     </div>
   </section>
@@ -671,21 +682,24 @@ onBeforeUnmount(() => {
 
 @media (max-width: 720px) {
   .landing-overlay {
-    padding: 14px;
+    padding: max(14px, env(safe-area-inset-top)) 14px max(14px, env(safe-area-inset-bottom));
   }
 
   .landing-card {
+    max-height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 26px 18px 22px;
   }
 
   .landing-title {
-    font-size: 22px;
+    font-size: clamp(18px, 5.6vw, 22px);
     letter-spacing: 0.18em;
     padding-left: 0.18em;
   }
 
   .skip-intro-btn {
-    top: 14px;
+    top: max(14px, env(safe-area-inset-top));
     right: 14px;
   }
 }

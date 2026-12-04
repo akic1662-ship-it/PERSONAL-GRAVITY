@@ -72,8 +72,6 @@ export class UniverseRenderer {
 
     this.canvas.width = Math.floor(this.cssWidth * this.dpr)
     this.canvas.height = Math.floor(this.cssHeight * this.dpr)
-    this.canvas.style.width = `${this.cssWidth}px`
-    this.canvas.style.height = `${this.cssHeight}px`
   }
 
   public render(

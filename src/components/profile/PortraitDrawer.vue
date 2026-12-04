@@ -4,12 +4,19 @@ import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
 import { GRAVITY_LABEL_COPY } from '../../data/profileCopyLibrary'
 import { DIMENSION_ID_TO_KEY, DIMENSION_KEY_TO_ID, DIMENSION_ORDER, QUESTION_MAP, OPTION_MAP } from '../../data/questionBank'
 import { buildPublicShareUrl } from '../../engine/profile/shareClient'
+import { fundamentalPulls, V3_QUESTION_MAP } from '../../data/questionBankV3'
+import { GRAVITY_ORDER_V3 } from '../../data/gravityScoringMatrixV3'
+import { GRAVITY_RESULT_COPY_V3 } from '../../data/gravityResultCopyV3'
+import { displayGravityV3 } from '../../engine/profile/scoringEngineV3'
+import { portraitCosmicIdV3, V3_BODY_FOR_PULL } from '../../engine/profile/universeBindingV3'
+import type { PortraitResult } from '../../types/portraitV3'
 import type { PersonalGravityResult } from '../../types/profile'
 import type { LocalShareRecord, PublicShareSnapshot } from '../../types/share'
 
 const props = defineProps<{
   open: boolean
   result: PersonalGravityResult | null
+  portraitV3?: PortraitResult | null
   sharedSnapshot: PublicShareSnapshot | null
   shareRecord: LocalShareRecord | null
   isPublishingShare: boolean
@@ -37,7 +44,7 @@ const copyState = ref<'idle' | 'copied' | 'manual'>('idle')
 const isSharedVisitorMode = computed(() => !props.result && Boolean(props.sharedSnapshot))
 
 const activeCosmicId = computed(
-  () => props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? '',
+  () => props.portraitV3 ? portraitCosmicIdV3(props.portraitV3) : props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? '',
 )
 const activeSignature = computed(
   () => props.result?.signature ?? props.sharedSnapshot?.signature ?? null,
@@ -49,13 +56,27 @@ const activeGravityProfile = computed(
   () => props.result?.gravityProfile ?? props.sharedSnapshot?.gravityProfile ?? null,
 )
 const gravityPortrait = computed(() => props.result?.gravityPortrait)
-const statement = computed(() => gravityPortrait.value?.statement ?? props.sharedSnapshot?.portrait.statement)
+const statement = computed(() => props.portraitV3?.personalStatement ?? gravityPortrait.value?.statement ?? props.sharedSnapshot?.portrait.statement)
 const evidence = (qid: keyof typeof QUESTION_MAP) => {
   const option = props.result?.answers[qid]
   return option ? OPTION_MAP[option].option : null
 }
 const confidenceLabels = { high: '多题共振', medium: '有交叉线索', low: '线索有限' }
 const activeIdealProfile = computed(() => props.result?.idealProfile ?? null)
+
+const v3Rows = computed(() => {
+  const result = props.portraitV3
+  if (!result) return []
+  const display = displayGravityV3(result.gravityProfile)
+  const ranking = [result.primaryPull, result.secondaryPull, result.thirdPull]
+  return GRAVITY_ORDER_V3.map((id) => ({
+    id,
+    name: fundamentalPulls[id].nameZh,
+    color: CELESTIAL_BODY_MAP[V3_BODY_FOR_PULL[id]].color,
+    score: display[id],
+    rank: ranking.indexOf(id),
+  }))
+})
 
 const portraitIntro = computed(
   () => props.result?.portrait.intro ?? props.sharedSnapshot?.portrait.intro ?? '',
@@ -190,7 +211,7 @@ async function copyPublicLink(): Promise<void> {
 <template>
   <Transition name="portrait-slide">
     <aside
-      v-if="open && activeSignature"
+      v-if="open && (activeSignature || portraitV3)"
       id="portrait-drawer"
       class="portrait-drawer"
       :class="{ 'portrait-drawer--m7': statement }"
@@ -199,10 +220,10 @@ async function copyPublicLink(): Promise<void> {
       <header class="drawer-head">
         <div class="head-meta">
           <span class="kicker">
-            COSMIC SIGNATURE · {{ activeCosmicId }}
+            {{ portraitV3 ? 'PERSONAL GRAVITY V3.0' : 'COSMIC SIGNATURE' }} · {{ activeCosmicId }}
           </span>
-          <h2 class="sig-name">{{ activeSignature.name }}</h2>
-          <p class="sig-sub">{{ activeSignature.subtitle }}</p>
+          <h2 class="sig-name">{{ portraitV3 ? 'INNER PORTRAIT' : activeSignature?.name }}</h2>
+          <p class="sig-sub">{{ portraitV3 ? '你的个人引力画像' : activeSignature?.subtitle }}</p>
         </div>
 
         <button
@@ -232,7 +253,58 @@ async function copyPublicLink(): Promise<void> {
               <button type="button" class="action-btn" @click="emit('close')">全屏观测 ↗</button>
             </div>
             <div ref="universeHost" class="portrait-universe" />
+            <ul v-if="portraitV3" class="v3-orbit-legend">
+              <li>◇ 理想方向 · {{ fundamentalPulls[portraitV3.idealProfile.pull].nameZh }}</li>
+              <li v-if="portraitV3.actualOrbitProfile">↗ 近期投入 · {{ fundamentalPulls[portraitV3.actualOrbitProfile.pull].nameZh }}</li>
+              <li>⊙ 难以放下 · {{ fundamentalPulls[portraitV3.protectionProfile.pull].nameZh }}</li>
+            </ul>
           </section>
+
+          <template v-if="portraitV3">
+            <slot name="connections" />
+            <section v-for="(module, key) in portraitV3.portrait" :id="`portrait-v3-${key}`" :key="key" class="block portrait-module">
+              <h3 class="block-label accent">{{ module.title }}</h3>
+              <p class="module-subtitle" lang="en">{{ module.subtitle }}</p>
+              <p class="portrait-copy">{{ module.description }}</p>
+              <details v-if="module.evidence.length" class="module-evidence">
+                <summary>查看选择依据</summary>
+                <ul>
+                  <li v-for="item in module.evidence" :key="item.questionId">
+                    <strong>{{ item.questionId }} {{ V3_QUESTION_MAP[item.questionId].title }}</strong>
+                    <span>{{ V3_QUESTION_MAP[item.questionId].options.find(option => option.id === item.optionId)?.text }}</span>
+                  </li>
+                </ul>
+              </details>
+            </section>
+
+            <section id="gravity-profile-v3" class="block portrait-module">
+              <h3 class="block-label accent">GRAVITY PROFILE · 七维引力分布</h3>
+              <p v-if="portraitV3.dualCore" class="portrait-copy">前两股引力分差低于 5 个百分点。</p>
+              <div class="bars-list">
+                <div v-for="row in v3Rows" :key="row.id" class="bar-row">
+                  <div class="bar-meta">
+                    <span class="bar-name"><span class="pull-dot" :style="{ backgroundColor: row.color }" />{{ row.id }} · {{ row.name }}</span>
+                    <span class="bar-nums">
+                      <span v-if="row.rank >= 0" class="v3-pull-rank">
+                        {{ row.rank < 2 && portraitV3.dualCore
+                          ? (portraitV3.portrait.centerOfGravity.available ? '双核心' : '并列区间')
+                          : ['PRIMARY PULL', 'SECONDARY PULL', 'THIRD PULL'][row.rank] }}
+                      </span>
+                      {{ row.score.toFixed(2) }}%
+                    </span>
+                  </div>
+                  <div class="bar-track">
+                    <div class="bar-fill" :style="{ width: `${row.score}%`, backgroundColor: row.color }" />
+                  </div>
+                  <details v-if="row.score > 0 && portraitV3.supportingQuestionIds[row.id].length >= 2" class="module-evidence">
+                    <summary>{{ GRAVITY_RESULT_COPY_V3[row.id].title }}</summary>
+                    <p class="portrait-copy">{{ GRAVITY_RESULT_COPY_V3[row.id].description }}</p>
+                    <p class="declaration">{{ GRAVITY_RESULT_COPY_V3[row.id].quote }}</p>
+                  </details>
+                </div>
+              </div>
+            </section>
+          </template>
 
           <section v-if="sharedSnapshot" class="block">
             <h3 class="block-label">INNER PORTRAIT</h3>
@@ -266,7 +338,7 @@ async function copyPublicLink(): Promise<void> {
           <p class="privacy-note">题库 V1 · 一座陌生的城市</p>
         <!-- M6-05 Top: Short Identity Declaration ONLY (no duplicate body copy) -->
         <section class="block top-declaration-block">
-          <p class="declaration">“{{ activeSignature.declaration }}”</p>
+          <p class="declaration">“{{ activeSignature?.declaration }}”</p>
         </section>
 
         <!-- M6-05 Middle 1: Primary / Secondary / Hidden Gravity Pulls -->
@@ -478,14 +550,14 @@ async function copyPublicLink(): Promise<void> {
           </div>
         </section>
 
-        <h3 v-if="!result" class="block-label accent">SHARE PROFILE</h3>
+        <h3 v-if="!result && !portraitV3" class="block-label accent">SHARE PROFILE</h3>
         <!-- Primary Actions -->
         <div class="actions-stack">
           <button id="btn-open-poster" type="button" class="action-btn primary" @click="emit('open-poster')">
             SAVE HD POSTER PNG
           </button>
           <button id="btn-retake-test" type="button" class="action-btn" @click="emit('retake')">
-            {{ isSharedVisitorMode ? 'EXPLORE MY OWN GRAVITY · 生成我的宇宙' : 'RETAKE TEST · 重新探索' }}
+            {{ portraitV3 ? '答题记录 / 重新探索' : isSharedVisitorMode ? 'EXPLORE MY OWN GRAVITY · 生成我的宇宙' : 'RETAKE TEST · 重新探索' }}
           </button>
         </div>
 
@@ -627,6 +699,20 @@ async function copyPublicLink(): Promise<void> {
 .portrait-module {
   padding: 17px 0 8px;
   border-top: 1px solid var(--hairline-subtle);
+}
+
+.v3-orbit-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  list-style: none;
+  padding: 0;
+  font-size: 11px;
+  color: var(--ink-secondary);
+}
+
+.v3-pull-rank {
+  color: var(--ink-accent);
 }
 
 .portrait-module h4 {
@@ -1097,19 +1183,49 @@ async function copyPublicLink(): Promise<void> {
     top: auto;
     right: 10px;
     left: 10px;
-    bottom: 72px;
+    bottom: calc(72px + env(safe-area-inset-bottom));
     width: auto;
     max-width: none;
     max-height: 58dvh;
   }
 
   .portrait-drawer--m7 {
-    max-height: 74dvh;
+    top: calc(62px + env(safe-area-inset-top));
+    max-height: none;
+  }
+
+  .portrait-drawer--m7 .drawer-scroll {
+    padding-inline: 14px;
+  }
+
+  .close-btn,
+  .portrait-module summary {
+    min-height: 44px;
+  }
+
+  .portrait-module summary {
+    align-content: center;
+  }
+
+  .actions-row {
+    grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+  }
+
+  .action-btn {
+    min-height: 44px;
+    height: auto;
   }
 
   .portrait-slide-enter-from,
   .portrait-slide-leave-to {
     transform: translateY(16px);
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .portrait-universe {
+    height: auto;
+    aspect-ratio: 4 / 5;
+    max-height: 54dvh;
   }
 }
 </style>

@@ -1,9 +1,13 @@
 import { PHYSICS_LIMITS } from '../../data/celestialBodies'
 import { GRAVITY_LABEL_COPY } from '../../data/profileCopyLibrary'
 import { DIMENSION_KEY_TO_ID } from '../../data/questionBank'
+import { fundamentalPulls } from '../../data/questionBankV3'
+import type { PortraitResult } from '../../types/portraitV3'
+import { generateUniverse } from '../generator/universeGenerator'
+import { bindPortraitV3ToUniverse, presentV3UniverseBodies, V3_BODY_FOR_PULL } from '../profile/universeBindingV3'
 import type { PersonalGravityResult } from '../../types/profile'
 import type { PublicShareSnapshot } from '../../types/share'
-import type { CelestialBody } from '../../types/universe'
+import type { CelestialBody, CelestialBodyId } from '../../types/universe'
 import { createSeededRandom } from '../generator/seedRandom'
 import { CameraController } from '../interaction/cameraController'
 import { computeAccelerations } from '../physics/gravity'
@@ -379,43 +383,70 @@ function renderPosterCosmicAtmosphere(
 export type PosterSource =
   | { kind: 'result'; result: PersonalGravityResult }
   | { kind: 'snapshot'; snapshot: PublicShareSnapshot }
+  | { kind: 'v3'; result: PortraitResult }
 
-/**
- * PART 8 + M6-03 / M6-04 / M6-07 · Unified 1080 × 1920 High-Resolution PNG Poster Renderer.
- * Accepts either a creator's PersonalGravityResult or a visitor's PublicShareSnapshot.
- * Always renders strictly from immutable original parameters (isolated from camera pan/zoom).
- */
+interface PosterPull {
+  role: string
+  dimId: CelestialBodyId
+  label: { nameZh: string; displayCode: string; nameEn: string }
+  scorePct: number | null
+}
+
+function posterContent(source: PosterSource) {
+  if (source.kind === 'v3') {
+    const result = source.result
+    const bound = bindPortraitV3ToUniverse(result)
+    const generated = generateUniverse(bound.simulationParams, bound.gravityProfileInput)
+    presentV3UniverseBodies(generated.bodies, result)
+    const pullCards: PosterPull[] = [result.primaryPull, result.secondaryPull, result.thirdPull].map((pull, index) => ({
+      role: result.dualCore && index < 2 ? 'CLOSEST PULLS' : ['PRIMARY PULL', 'SECONDARY PULL', 'THIRD PULL'][index]!,
+      dimId: V3_BODY_FOR_PULL[pull],
+      label: { nameZh: fundamentalPulls[pull].nameZh, displayCode: pull, nameEn: fundamentalPulls[pull].nameEn },
+      scorePct: result.gravityProfile[pull],
+    }))
+    return {
+      version: result.version, cosmicId: bound.cosmicId,
+      signature: { id: 'many_body_theory', name: 'INNER PORTRAIT', subtitle: '你的个人引力画像', declaration: '' } as const,
+      statement: result.personalStatement,
+      relationshipTitle: '',
+      shareDescription: result.portrait.centerOfGravity.description,
+      closingQuote: result.portrait.nextTrajectory.description.split('。')[0] + '。',
+      bound, generated, pullCards, identityLabel: 'PERSONAL GRAVITY V3',
+    }
+  }
+
+  const isSnapshot = source.kind === 'snapshot'
+  const gravityLabels = isSnapshot ? source.snapshot.gravityLabels : source.result.gravityLabels
+  const gravityProfile = isSnapshot ? source.snapshot.gravityProfile : source.result.gravityProfile
+  const pullCards: PosterPull[] = (['primary', 'secondary', 'hidden'] as const).map((key) => {
+    const dimKey = gravityLabels[key]
+    const dimId = DIMENSION_KEY_TO_ID[dimKey]
+    return { role: { primary: '核心主引力', secondary: '次级引力', hidden: '潜流引力' }[key], dimId, label: GRAVITY_LABEL_COPY[dimId], scorePct: gravityProfile?.[dimKey] ?? null }
+  })
+  return {
+    version: isSnapshot ? source.snapshot.version : source.result.version,
+    cosmicId: isSnapshot ? source.snapshot.cosmicId : source.result.share.cosmicId,
+    signature: isSnapshot ? source.snapshot.signature : source.result.signature,
+    statement: isSnapshot ? source.snapshot.portrait.statement : source.result.gravityPortrait?.statement,
+    relationshipTitle: isSnapshot ? source.snapshot.portrait.relationshipTitle : source.result.insights.relationshipTitle,
+    shareDescription: isSnapshot ? source.snapshot.portrait.shareDescription : source.result.share.description,
+    closingQuote: isSnapshot ? source.snapshot.portrait.closing : source.result.gravityPortrait?.futureDeclaration ?? source.result.portrait.closing,
+    bound: isSnapshot ? bindPublicShareSnapshotToUniverseConfig(source.snapshot) : bindResultToUniverseConfig(source.result),
+    generated: isSnapshot ? generateUniverseFromShareSnapshot(source.snapshot) : generateUniverseFromResult(source.result),
+    pullCards, identityLabel: 'COSMIC SIGNATURE',
+  }
+}
+
+/** Render an immutable 1080 × 1920 archive with the existing universe and poster renderers. */
 export async function renderPersonalGravityPoster(
   input: PersonalGravityResult | PosterSource,
 ): Promise<HTMLCanvasElement> {
   await waitForFontsWithTimeout(FONT_READY_TIMEOUT_MS)
-
-  const source: PosterSource =
-    'kind' in input ? input : { kind: 'result', result: input }
-
-  const isSnapshot = source.kind === 'snapshot'
-  const version = isSnapshot ? source.snapshot.version : source.result.version
-  const cosmicId = isSnapshot ? source.snapshot.cosmicId : source.result.share.cosmicId
-  const signature = isSnapshot ? source.snapshot.signature : source.result.signature
-  const statement = isSnapshot ? source.snapshot.portrait.statement : source.result.gravityPortrait?.statement
-  const gravityLabels = isSnapshot ? source.snapshot.gravityLabels : source.result.gravityLabels
-  const gravityProfile = isSnapshot ? source.snapshot.gravityProfile : source.result.gravityProfile
-  const relationshipTitle = isSnapshot
-    ? source.snapshot.portrait.relationshipTitle
-    : source.result.insights.relationshipTitle
-  const shareDescription = isSnapshot
-    ? source.snapshot.portrait.shareDescription
-    : source.result.share.description
-  const closingQuote = isSnapshot
-    ? source.snapshot.portrait.closing
-    : source.result.gravityPortrait?.futureDeclaration ?? source.result.portrait.closing
-
-  const bound = isSnapshot
-    ? bindPublicShareSnapshotToUniverseConfig(source.snapshot)
-    : bindResultToUniverseConfig(source.result)
-  const generated = isSnapshot
-    ? generateUniverseFromShareSnapshot(source.snapshot)
-    : generateUniverseFromResult(source.result)
+  const source: PosterSource = 'kind' in input ? input : { kind: 'result', result: input }
+  const {
+    version, cosmicId, signature, statement, relationshipTitle, shareDescription,
+    closingQuote, bound, generated, pullCards, identityLabel,
+  } = posterContent(source)
 
   const canvas = document.createElement('canvas')
   canvas.width = POSTER_WIDTH
@@ -475,7 +506,7 @@ export async function renderPersonalGravityPoster(
   // 3. Cosmic Signature Title (dynamically fit so English titles never truncate), Subtitle & Declaration
   ctx.fillStyle = '#E5B98A'
   ctx.font = `500 18px ${monoFont}`
-  ctx.fillText('COSMIC SIGNATURE', padX, 206)
+  ctx.fillText(identityLabel, padX, 206)
 
   let titleSize = 58
   ctx.font = `500 ${titleSize}px ${displayFont}`
@@ -612,22 +643,13 @@ export async function renderPersonalGravityPoster(
     ctx.fillText(statement, padX, statementY + 42, boxW)
   }
   const pullsY = boxY + boxH + (statement ? 108 : 54)
-  const pullRoles: { role: string; key: keyof typeof gravityLabels }[] = [
-    { role: '核心主引力', key: 'primary' },
-    { role: '次级引力', key: 'secondary' },
-    { role: '潜流引力', key: 'hidden' },
-  ]
   const colGap = 20
   const colW = (boxW - colGap * 2) / 3
 
-  for (let i = 0; i < pullRoles.length; i++) {
-    const item = pullRoles[i]!
-    const dimKey = gravityLabels[item.key]
-    const dimId = DIMENSION_KEY_TO_ID[dimKey]
-    const label = GRAVITY_LABEL_COPY[dimId]
+  for (const [i, item] of pullCards.entries()) {
+    const { dimId, label, scorePct } = item
     const bodyCfg = bodies.find((b) => b.id === dimId)
     const dotColor = bodyCfg?.color ?? '#EAE7E0'
-    const scorePct = gravityProfile ? gravityProfile[dimKey] : null
 
     const cardX = padX + i * (colW + colGap)
     const cardH = 122

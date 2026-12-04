@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
-import { QUESTION_BANK, QUESTION_MAP, QUESTION_ORDER } from '../../data/questionBank'
+import { QUESTION_ORDER } from '../../data/questionBank'
+import { categoryLabels, questionBankV3, V3_QUESTION_MAP, type QuestionnaireMode, type V3OptionId, type V3Answers } from '../../data/questionBankV3'
+import {
+  completedV3Answers, createV3Session, exportV3Session, loadV3Session, recordV3Confirmation,
+  restoreV3Machine, saveV3Session,
+} from '../../engine/profile/questionnaireSessionV3'
 import {
   DEFAULT_MOTION_CONFIG,
   detectReducedMotion,
@@ -9,19 +14,82 @@ import {
 import {
   commitScheduledAdvance,
   confirmCurrentQuestion,
-  createQuestionnaireState,
   getQuestionIndex,
   selectOptionInState,
   stepPreviousQuestion,
 } from '../../engine/profile/questionnaireState'
-import type { AnswerMap, OptionId, QuestionId } from '../../types/profile'
+import type { QuestionId } from '../../types/profile'
 
-const emit = defineEmits<{
-  (e: 'complete', answers: AnswerMap): void
-  (e: 'cancel'): void
-}>()
+const props = defineProps<{ questionnaireMode: QuestionnaireMode }>()
+const emit = defineEmits<{ (e: 'cancel'): void; (e: 'portrait', answers: V3Answers): void }>()
 
-const state = reactive(createQuestionnaireState())
+const restored = loadV3Session(props.questionnaireMode)
+const session = ref(restored ?? createV3Session(props.questionnaireMode))
+const state = reactive(restoreV3Machine(session.value))
+const showIntro = ref(!restored)
+const showRecord = ref(restored?.status === 'completed' || restored?.status === 'exited')
+const savedLocally = ref(true)
+let timingStartedAt: number | null = null
+
+const currentObservation = computed(() => session.value.questions[state.currentQuestionId].observation)
+
+function saveProgress(): void {
+  savedLocally.value = saveV3Session(session.value)
+}
+
+function stopTiming(): void {
+  if (timingStartedAt === null) return
+  const observation = currentObservation.value
+  if (observation) observation.durationMs += Math.max(0, Math.round(performance.now() - timingStartedAt))
+  timingStartedAt = null
+}
+
+function startTiming(): void {
+  if (currentObservation.value && !document.hidden && !showIntro.value && !showRecord.value && !state.isLocked) {
+    timingStartedAt = performance.now()
+  }
+}
+
+function checkpoint(): void {
+  stopTiming()
+  if (!showIntro.value) saveProgress()
+  startTiming()
+}
+
+function beginSession(): void {
+  showRecord.value = false
+  showIntro.value = false
+  session.value.status = 'in_progress'
+  saveProgress()
+  startTiming()
+}
+
+function returnToRecord(): void {
+  if (state.isLocked) return
+  stopTiming()
+  session.value.status = 'exited'
+  session.value.explicitlyExited = true
+  showRecord.value = true
+  saveProgress()
+}
+
+function restartSession(): void {
+  session.value = createV3Session(props.questionnaireMode)
+  Object.assign(state, restoreV3Machine(session.value))
+  showRecord.value = false
+  showIntro.value = true
+}
+
+function downloadRecord(): void {
+  const json = JSON.stringify(exportV3Session(session.value), null, 2)
+  const url = URL.createObjectURL(new Blob([json], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `personal-gravity-${session.value.version}-${session.value.mode}.json`
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 const reducedMotion = ref(detectReducedMotion())
 
 const bodyScrollRef = ref<HTMLElement | null>(null)
@@ -30,7 +98,7 @@ const synthesisCanvasRef = ref<HTMLCanvasElement | null>(null)
 
 const isExiting = ref(false)
 const revealSeed = ref(0)
-const pulseWaveOptionId = ref<OptionId | null>(null)
+const pulseWaveOptionId = ref<V3OptionId | null>(null)
 const pulseWaveOrigin = ref<{ x: number; y: number }>({ x: 26, y: 24 })
 
 // Orbital progress traveling light state
@@ -44,7 +112,6 @@ const orbitalPulse = ref<{ active: boolean; fromIdx: number; toIdx: number; key:
 // Final Signal Synthesis state (after Q09 confirmed)
 const synthesisActive = ref(false)
 const synthesisProgress = ref(0)
-let pendingFinalAnswers: AnswerMap | null = null
 
 let transitionTimer: number | null = null
 let orbitalPulseTimer: number | null = null
@@ -69,12 +136,12 @@ interface ConvergeMote {
 let activeMotes: ConvergeMote[] = []
 
 const currentIdx = computed(() => getQuestionIndex(state.currentQuestionId))
-const currentQuestion = computed(() => QUESTION_MAP[state.currentQuestionId])
-const totalQuestions = QUESTION_BANK.length
+const currentQuestion = computed(() => V3_QUESTION_MAP[state.currentQuestionId])
+const totalQuestions = questionBankV3.questions.length
 const selectedOptionId = computed(() => state.answersById[state.currentQuestionId] ?? null)
 const isLastQuestion = computed(() => currentIdx.value === totalQuestions - 1)
 const answeredCount = computed(
-  () => QUESTION_ORDER.filter((qid) => Boolean(state.answersById[qid])).length,
+  () => QUESTION_ORDER.filter((qid) => Boolean(state.confirmedIds[qid])).length,
 )
 
 const motionCssVars = computed(() =>
@@ -97,7 +164,7 @@ const orbitalPulseStyle = computed(() => {
 
 function isNodeCompleted(qid: QuestionId): boolean {
   if (synthesisActive.value) return true
-  return Boolean(state.answersById[qid]) && qid !== state.currentQuestionId
+  return Boolean(state.confirmedIds[qid]) && qid !== state.currentQuestionId
 }
 
 function isNodeCurrent(qid: QuestionId): boolean {
@@ -221,10 +288,12 @@ function renderFxCanvas(now: number): void {
   }
 }
 
-function chooseOption(optionId: OptionId, event?: MouseEvent): void {
+function chooseOption(optionId: V3OptionId, event?: MouseEvent): void {
   const qid: QuestionId = state.currentQuestionId
   const outcome = selectOptionInState(state, qid, optionId)
   if (!outcome.accepted) return
+  session.value.questions[qid].selectedOptionId = optionId
+  saveProgress()
 
   // Compute radial wave origin and particle convergence reticle coordinates
   const btn = event?.currentTarget as HTMLElement | null
@@ -279,10 +348,20 @@ function resetQuestionScroll(): void {
   }
 }
 
-function startFinalSignalSynthesis(answers: AnswerMap): void {
-  pendingFinalAnswers = answers
+function openPortrait(): void {
+  const answers = completedV3Answers(session.value)
+  if (props.questionnaireMode === 'normal' && answers) emit('portrait', answers)
+}
+
+function showCompletion(): void {
+  synthesisActive.value = false
+  showRecord.value = true
+  openPortrait()
+}
+
+function startFinalSignalSynthesis(): void {
   if (reducedMotion.value) {
-    emit('complete', answers)
+    showCompletion()
     return
   }
 
@@ -402,53 +481,55 @@ function startFinalSignalSynthesis(answers: AnswerMap): void {
       window.cancelAnimationFrame(synthesisRafId)
       synthesisRafId = null
     }
-    if (pendingFinalAnswers) {
-      const finalAnswers = pendingFinalAnswers
-      pendingFinalAnswers = null
-      emit('complete', finalAnswers)
-    }
+    showCompletion()
   }, totalMs)
 }
 
-function confirmSelection(): void {
+function finishAdvance(fromId: QuestionId): void {
+  if (!commitScheduledAdvance(state, fromId)) return
+  resetQuestionScroll()
+  isExiting.value = false
+  revealSeed.value += 1
+  startTiming()
+}
+
+function confirmSelection(event?: MouseEvent): void {
+  if (event && event.detail > 1) return
   const fromId = state.currentQuestionId
   const fromIdx = currentIdx.value
+  const optionId = selectedOptionId.value
+  if (!optionId || state.isLocked || state.submitted) return
+  stopTiming()
   const outcome = confirmCurrentQuestion(state, fromId)
   if (!outcome.accepted) {
     if (outcome.reason === 'missing_answers') {
+      session.value.currentQuestionId = state.currentQuestionId
+      saveProgress()
       resetQuestionScroll()
       revealSeed.value += 1
     }
+    startTiming()
     return
   }
 
-  if (outcome.action === 'synthesize' && outcome.answers) {
-    startFinalSignalSynthesis(outcome.answers)
+  recordV3Confirmation(session.value, fromId, optionId)
+  if (outcome.action === 'synthesize') {
+    session.value.status = 'completed'
+    saveProgress()
+    startFinalSignalSynthesis()
     return
   }
 
-  if (outcome.action === 'advance') {
-    const toIdx = fromIdx + 1
-    triggerOrbitalPulse(fromIdx, toIdx)
+  if (outcome.toQuestionId) session.value.currentQuestionId = outcome.toQuestionId
+  saveProgress()
+  triggerOrbitalPulse(fromIdx, fromIdx + 1)
 
-    if (reducedMotion.value) {
-      commitScheduledAdvance(state, fromId)
-      resetQuestionScroll()
-      revealSeed.value += 1
-      return
-    }
-
-    // Uniform exit phase (~48% of transitionDuration = ~210ms) then commit next question
-    isExiting.value = true
-    const exitMs = Math.round(DEFAULT_MOTION_CONFIG.transitionDuration * 0.48)
-    transitionTimer = window.setTimeout(() => {
-      transitionTimer = null
-      commitScheduledAdvance(state, fromId)
-      resetQuestionScroll()
-      isExiting.value = false
-      revealSeed.value += 1
-    }, exitMs)
-  }
+  isExiting.value = !reducedMotion.value
+  const exitMs = reducedMotion.value ? 160 : Math.round(DEFAULT_MOTION_CONFIG.transitionDuration * 0.48)
+  transitionTimer = window.setTimeout(() => {
+    transitionTimer = null
+    finishAdvance(fromId)
+  }, exitMs)
 }
 
 function goPrev(): void {
@@ -458,32 +539,56 @@ function goPrev(): void {
     transitionTimer = null
   }
   const fromIdx = currentIdx.value
+  stopTiming()
   if (stepPreviousQuestion(state)) {
+    session.value.currentQuestionId = state.currentQuestionId
+    if (currentObservation.value) currentObservation.value.returnCount += 1
+    saveProgress()
     isExiting.value = false
     triggerOrbitalPulse(fromIdx, fromIdx - 1)
     resetQuestionScroll()
     revealSeed.value += 1
   }
+  startTiming()
 }
 
-function handleKeyDown(e: KeyboardEvent): void {
+function handleKeyDown(event: KeyboardEvent): void {
   if (synthesisActive.value) return
-  if (e.code === 'Enter' && selectedOptionId.value && !state.isLocked && !state.submitted) {
-    const activeEl = document.activeElement as HTMLElement | null
-    if (activeEl && activeEl.id === 'btn-exit-questionnaire') return
-    if (activeEl && activeEl.id === 'btn-q-prev') return
-    e.preventDefault()
+  if (showIntro.value || showRecord.value) {
+    if (event.code === 'Escape' && !event.repeat) emit('cancel')
+    return
+  }
+  if (event.repeat && (event.code === 'Enter' || event.code === 'Space')) {
+    event.preventDefault()
+    return
+  }
+  if (event.code === 'Escape') {
+    event.preventDefault()
+    returnToRecord()
+    return
+  }
+  if (event.code === 'Enter' && selectedOptionId.value) {
+    const active = document.activeElement
+    if (active?.closest('button:not([role="radio"]), input')) return
+    event.preventDefault()
     confirmSelection()
   }
 }
 
 onMounted(() => {
+  if (!showIntro.value && !showRecord.value) beginSession()
   window.addEventListener('keydown', handleKeyDown)
+  window.addEventListener('pagehide', checkpoint)
+  document.addEventListener('visibilitychange', checkpoint)
 })
 
 onBeforeUnmount(() => {
+  stopTiming()
+  if (!showIntro.value) saveProgress()
   clearTimers()
   window.removeEventListener('keydown', handleKeyDown)
+  window.removeEventListener('pagehide', checkpoint)
+  document.removeEventListener('visibilitychange', checkpoint)
 })
 </script>
 
@@ -500,7 +605,7 @@ onBeforeUnmount(() => {
     <!-- Micro-particle convergence canvas (selection feedback) -->
     <canvas ref="fxCanvasRef" class="fx-canvas" aria-hidden="true" />
 
-    <!-- Final Signal Synthesis Ceremony (Stage X: Q09 completed -> Cosmic Reveal handoff) -->
+    <!-- Q09 confirmation ceremony -->
     <div
       v-if="synthesisActive"
       id="signal-synthesis-stage"
@@ -521,13 +626,33 @@ onBeforeUnmount(() => {
         </div>
 
         <span class="synthesis-kicker">
-          SIGNAL SYNTHESIS · 09 / 09 ORBITS LOCKED · {{ Math.round(synthesisProgress * 100) }}%
+          RECORD COMPLETE · 09 / 09 ORBITS LOCKED · {{ Math.round(synthesisProgress * 100) }}%
         </span>
-        <p class="synthesis-title">正在汇聚引力信号，构建你的个人宇宙</p>
+        <p class="synthesis-title">正在确认九道题的答题记录</p>
       </div>
     </div>
 
-    <!-- Single-Question Single-Screen Observatory Stage -->
+    <section v-else-if="showIntro || showRecord" class="quest-shell candidate-panel">
+      <p class="q-meta">{{ questionBankV3.title }} · {{ props.questionnaireMode === 'cognitive_test' ? '认知测试' : '探索模式' }}</p>
+      <h2 class="q-title-zh">{{ showIntro ? 'REAL LIFE. HIDDEN FORCES.' : session.status === 'completed' ? '答题完成' : '已退出答题' }}</h2>
+      <p v-if="showIntro">{{ questionBankV3.instructions }}</p>
+      <p v-else>{{ answeredCount }} / {{ totalQuestions }} 题已确认。可下载本机记录。</p>
+      <p v-if="showIntro">这是尚未经过心理测量学验证的自我探索问卷。{{ props.questionnaireMode === 'normal' ? '完成后可查看引力画像。' : '完成后可下载答题记录。' }}</p>
+      <p v-if="showIntro && props.questionnaireMode === 'cognitive_test'">
+        此模式在本机记录答题用时、修改次数和你主动勾选的反馈，供题目优化使用。
+      </p>
+      <p v-if="!savedLocally" role="alert">浏览器存储不可用。刷新或关闭前请下载记录。</p>
+      <div class="candidate-actions">
+        <button v-if="showIntro || session.status === 'exited'" id="btn-start-v3" class="nav-btn" type="button" @click="beginSession">
+          {{ showIntro ? '开始答题' : '继续答题' }}
+        </button>
+        <button v-if="showRecord && session.status === 'completed' && props.questionnaireMode === 'normal'" id="btn-view-v3-portrait" class="nav-btn" type="button" @click="openPortrait">查看引力画像</button>
+        <button v-if="showRecord" id="btn-export-v3" class="nav-btn" type="button" @click="downloadRecord">下载答题记录 JSON</button>
+        <button v-if="showRecord && session.status === 'completed'" class="nav-btn" type="button" @click="restartSession">开始新一轮</button>
+        <button class="nav-btn" type="button" @click="emit('cancel')">返回</button>
+      </div>
+    </section>
+
     <div v-else class="quest-shell" :aria-busy="state.isLocked">
       <header class="quest-top">
         <div class="quest-brand">
@@ -541,8 +666,8 @@ onBeforeUnmount(() => {
           id="btn-exit-questionnaire"
           type="button"
           class="quest-exit-btn"
-          :disabled="state.submitted"
-          @click="emit('cancel')"
+          :disabled="state.isLocked || state.submitted"
+          @click="returnToRecord"
         >
           ESC · EXIT
         </button>
@@ -579,7 +704,7 @@ onBeforeUnmount(() => {
                 current: isNodeCurrent(qid),
                 pending: !isNodeCompleted(qid) && !isNodeCurrent(qid),
               }"
-              :title="`${String(idx + 1).padStart(2, '0')} · ${QUESTION_MAP[qid].titleZh}`"
+              :title="`${String(idx + 1).padStart(2, '0')} · ${V3_QUESTION_MAP[qid].title}`"
             >
               <span class="orbital-node-halo" aria-hidden="true" />
               <span class="orbital-node-core" aria-hidden="true" />
@@ -603,10 +728,10 @@ onBeforeUnmount(() => {
         <div class="q-meta q-reveal-meta">
           <span class="q-code">{{ currentQuestion.id }}</span>
           <span class="q-sep">·</span>
-          <span class="q-title-en">{{ currentQuestion.titleEn }}</span>
+          <span class="q-title-en">{{ categoryLabels[currentQuestion.category] }}</span>
         </div>
 
-        <h2 class="q-title-zh q-reveal-title">{{ currentQuestion.titleZh }}</h2>
+        <h2 class="q-title-zh q-reveal-title">{{ currentQuestion.title }}</h2>
         <p class="q-prompt q-reveal-desc">{{ currentQuestion.prompt }}</p>
 
         <div
@@ -616,7 +741,7 @@ onBeforeUnmount(() => {
             'has-selection': Boolean(selectedOptionId),
           }"
           role="radiogroup"
-          :aria-label="currentQuestion.titleZh"
+          :aria-label="currentQuestion.title"
         >
           <button
             v-for="(opt, optIndex) in currentQuestion.options"
@@ -659,23 +784,30 @@ onBeforeUnmount(() => {
                   stroke-linejoin="round"
                 />
               </svg>
-              <span v-else class="opt-letter">{{ opt.letter }}</span>
+              <span v-else class="opt-letter">{{ opt.id.slice(-1) }}</span>
             </span>
 
             <span class="opt-text">{{ opt.text }}</span>
 
             <!-- Accessible non-color selected marker -->
             <span
-              v-if="selectedOptionId === opt.id"
               class="opt-selected-tag"
+              :class="{ 'tag-hidden': selectedOptionId !== opt.id }"
               aria-hidden="true"
             >
-              LOCKED
+              {{ state.isLocked ? 'CONFIRMING' : state.confirmedIds[currentQuestion.id] ? 'CONFIRMED' : 'SELECTED' }}
             </span>
           </button>
         </div>
+
+        <details v-if="currentObservation" class="candidate-feedback">
+          <summary>题目反馈（选填）</summary>
+          <label><input v-model="currentObservation.difficultyUnderstanding" type="checkbox" @change="saveProgress" /> 这题不容易理解</label>
+          <label><input v-model="currentObservation.multipleOptionsFit" type="checkbox" @change="saveProgress" /> 有多个选项同时符合</label>
+        </details>
       </div>
 
+      <p v-if="!savedLocally" class="validation-banner" role="alert">浏览器存储不可用。退出前可下载记录。</p>
       <!-- Observatory Footer: Previous + Explicit Confirm Selection -->
       <footer class="quest-footer">
         <button
@@ -704,7 +836,7 @@ onBeforeUnmount(() => {
           @click="confirmSelection"
         >
           <span class="confirm-dot" aria-hidden="true" />
-          <span>{{ isLastQuestion ? 'CONFIRM & SYNTHESIZE →' : 'CONFIRM SELECTION →' }}</span>
+          <span>{{ isLastQuestion ? 'CONFIRM & FINISH →' : 'CONFIRM SELECTION →' }}</span>
         </button>
       </footer>
     </div>
@@ -772,7 +904,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 14px;
   text-align: center;
-  animation: qMetaReveal 420ms var(--ease-editorial) both;
+  animation: qContentReveal 420ms var(--ease-editorial) both;
 }
 
 .synthesis-nodes {
@@ -809,6 +941,33 @@ onBeforeUnmount(() => {
   border-radius: var(--radius-md);
   box-shadow: 0 32px 84px rgba(0, 0, 0, 0.72);
   overflow: hidden;
+}
+
+.candidate-panel {
+  overflow-y: auto;
+  padding: clamp(18px, 5vw, 32px);
+  gap: 12px;
+  color: var(--ink-secondary);
+  font-family: var(--font-zh);
+}
+
+.candidate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.candidate-feedback {
+  margin-top: 16px;
+  color: var(--ink-secondary);
+  font-size: 13px;
+}
+
+.candidate-feedback label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
 }
 
 .quest-top {
@@ -985,18 +1144,18 @@ onBeforeUnmount(() => {
 /* Single Question Body & Reveal Choreography (Section V) */
 .quest-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
   touch-action: pan-y;
   padding: 26px 28px 22px;
   display: flex;
   flex-direction: column;
-  transition: opacity 200ms var(--ease-editorial), transform 200ms var(--ease-editorial);
+  transition: opacity 200ms var(--ease-editorial);
 }
 
 .quest-body-exit {
   opacity: 0;
-  transform: translateY(-9px);
   pointer-events: none;
 }
 
@@ -1038,21 +1197,21 @@ onBeforeUnmount(() => {
   margin-bottom: 22px;
 }
 
-/* Strictly ordered, restrained vertical reveal (8-10px, zero bounce/spin/drift) */
+/* Stagger opacity so each line stays in its reading position. */
 .q-reveal-meta {
-  animation: qMetaReveal 240ms var(--ease-editorial) 0ms both;
+  animation: qContentReveal 240ms var(--ease-editorial) 0ms both;
 }
 
 .q-reveal-title {
-  animation: qSlideReveal var(--motion-question-enter, 350ms) var(--ease-editorial) 50ms both;
+  animation: qContentReveal var(--motion-question-enter, 350ms) var(--ease-editorial) 50ms both;
 }
 
 .q-reveal-desc {
-  animation: qSlideReveal var(--motion-desc-enter, 450ms) var(--ease-editorial) 120ms both;
+  animation: qContentReveal var(--motion-desc-enter, 450ms) var(--ease-editorial) 120ms both;
 }
 
 .q-reveal-option {
-  animation: qOptionReveal 320ms var(--ease-editorial)
+  animation: qContentReveal 320ms var(--ease-editorial)
     calc(180ms + var(--opt-index, 0) * var(--motion-option-stagger, 80ms)) both;
 }
 
@@ -1191,7 +1350,13 @@ onBeforeUnmount(() => {
   color: var(--ink-primary);
 }
 
+.opt-selected-tag.tag-hidden {
+  visibility: hidden;
+}
+
 .opt-selected-tag {
+  min-width: 12ch;
+  text-align: center;
   flex-shrink: 0;
   align-self: center;
   font-family: var(--font-mono);
@@ -1284,34 +1449,12 @@ onBeforeUnmount(() => {
   opacity: 0.72;
 }
 
-@keyframes qMetaReveal {
+@keyframes qContentReveal {
   from {
     opacity: 0;
   }
   to {
     opacity: 1;
-  }
-}
-
-@keyframes qSlideReveal {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes qOptionReveal {
-  from {
-    opacity: 0;
-    transform: translateY(9px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
   }
 }
 
@@ -1361,11 +1504,11 @@ onBeforeUnmount(() => {
 
 @media (max-width: 720px) {
   .quest-overlay {
-    padding: 10px;
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
   }
 
   .quest-shell {
-    max-height: calc(100dvh - 20px);
+    max-height: 100%;
   }
 
   .quest-top {
@@ -1419,8 +1562,15 @@ onBeforeUnmount(() => {
 
   .nav-btn {
     min-height: 44px;
+    min-width: 0;
+    white-space: normal;
     padding: 0 13px;
     font-size: 9px;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .quest-shell:not(.candidate-panel) {
+    height: 100%;
   }
 }
 </style>

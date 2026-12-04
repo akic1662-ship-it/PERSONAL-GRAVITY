@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import ConnectionsPanel from '../components/profile/ConnectionsPanel.vue'
+import { fetchInvitation, validInvitationId } from '../engine/profile/pairingClient'
+import type { Invitation } from '../engine/profile/pairing'
 import LandingHeroOverlay from '../components/profile/LandingHeroOverlay.vue'
 import PortraitDrawer from '../components/profile/PortraitDrawer.vue'
 import QuestionnaireOverlay from '../components/profile/QuestionnaireOverlay.vue'
@@ -11,13 +14,17 @@ import TechnogenicPrototypeLab from '../components/universe/TechnogenicPrototype
 import UniverseCanvas from '../components/universe/UniverseCanvas.vue'
 import { DEFAULT_SIMULATION_PARAMS, DEFAULT_VISUAL_LAYERS } from '../data/celestialBodies'
 import { COSMIC_SIGNATURE_MAP, DEFAULT_DIMENSION_SCORES } from '../data/cosmicSignatures'
+import type { QuestionnaireMode, V3Answers } from '../data/questionBankV3'
+import { completedV3Answers, getActiveV3Mode, loadV3Session, setActiveV3Mode } from '../engine/profile/questionnaireSessionV3'
+import { generatePortraitV3 } from '../engine/profile/innerPortraitEngineV3'
+import { portraitCosmicIdV3 } from '../engine/profile/universeBindingV3'
+import type { PortraitResult } from '../types/portraitV3'
 import { generateCatalogSeed } from '../engine/generator/seedRandom'
 import {
   clearLocalPersonalArchive,
   getLocalShareRecordByCosmicId,
   loadLocalPersonalArchive,
   markLocalShareRevoked,
-  saveLocalPersonalArchive,
   saveLocalShareRecord,
 } from '../engine/profile/localArchive'
 import { generatePersonalGravityResult } from '../engine/profile/profileGenerator'
@@ -29,7 +36,7 @@ import {
 import { buildPublicShareSnapshot } from '../engine/profile/shareSnapshot'
 import type { RevealMode } from '../engine/motion/motionConfig'
 import type { UniverseSimulation } from '../engine/UniverseSimulation'
-import type { AnswerMap, PersonalGravityResult } from '../types/profile'
+import type { PersonalGravityResult } from '../types/profile'
 import type { LocalPersonalArchive, LocalShareRecord, PublicShareSnapshot } from '../types/share'
 import type {
   CelestialBodyId,
@@ -42,8 +49,12 @@ import type {
 type ProductMode = 'landing' | 'questionnaire' | 'result' | 'lab'
 
 const mode = ref<ProductMode>('landing')
+const incomingInvite = ref<Invitation | null>(null)
+const inviteId = ref<string | null>(null)
+const questionnaireMode = ref<QuestionnaireMode>('normal')
 const savedArchive = ref<LocalPersonalArchive | null>(loadLocalPersonalArchive())
 const personalResult = ref<PersonalGravityResult | null>(null)
+const portraitV3 = ref<PortraitResult | null>(null)
 const sharedSnapshot = ref<PublicShareSnapshot | null>(null)
 const activeShareRecord = ref<LocalShareRecord | null>(null)
 const shareNotice = ref<{ kind: 'loading' | 'revoked' | 'not_found' | 'error'; message: string } | null>(null)
@@ -105,10 +116,11 @@ const statusText = computed(() => {
 })
 
 const activeCosmicId = computed(
-  () => personalResult.value?.share.cosmicId ?? sharedSnapshot.value?.cosmicId ?? null,
+  () => portraitV3.value ? portraitCosmicIdV3(portraitV3.value) : personalResult.value?.share.cosmicId ?? sharedSnapshot.value?.cosmicId ?? null,
 )
 const activeResultSubtitle = computed(
   () =>
+    (portraitV3.value ? '你的个人引力画像' : null) ??
     personalResult.value?.signature.subtitle ??
     sharedSnapshot.value?.signature.subtitle ??
     activeSignatureConfig.value.nameZh,
@@ -136,6 +148,7 @@ function applyPersonalResultToStage(
   result: PersonalGravityResult,
   revealMode: RevealMode,
 ): void {
+  portraitV3.value = null
   personalResult.value = result
   sharedSnapshot.value = null
   activeShareRecord.value = getLocalShareRecordByCosmicId(result.share.cosmicId)
@@ -152,10 +165,44 @@ function applyPersonalResultToStage(
   }
 }
 
+function setExplorationRoute(view?: 'portrait' | 'questionnaire'): void {
+  const search = new URLSearchParams()
+  if (inviteId.value) search.set('invite', inviteId.value)
+  if (view) search.set('view', view)
+  replaceBrowserSearch(search.toString())
+}
+
+function beginExploration(): void {
+  const saved = inviteId.value && completedV3Answers(loadV3Session('normal'))
+  if (saved) applyV3Portrait(saved, 'quick')
+  else startQuestionnaire()
+}
+
+function applyV3Portrait(answers: V3Answers, reveal: RevealMode = 'full'): void {
+  const result = generatePortraitV3(answers)
+  setActiveV3Mode(null)
+  setExplorationRoute('portrait')
+  portraitV3.value = result
+  personalResult.value = null
+  sharedSnapshot.value = null
+  activeShareRecord.value = null
+  shareNotice.value = null
+  shareError.value = null
+  pendingRevealMode.value = reveal
+  mode.value = 'result'
+  labOpen.value = false
+  portraitOpen.value = true
+  if (simulationRef.value) {
+    simulationRef.value.applyPortraitV3(result, reveal)
+    dimensionScores.value = { ...simulationRef.value.getParams().dimensionScores }
+  }
+}
+
 function applySharedSnapshotToStage(
   snapshot: PublicShareSnapshot,
   revealMode: RevealMode = 'quick',
 ): void {
+  portraitV3.value = null
   personalResult.value = null
   sharedSnapshot.value = snapshot
   activeShareRecord.value = null
@@ -179,6 +226,29 @@ function skipRevealCeremony(): void {
 async function hydrateInitialRoute(): Promise<void> {
   if (typeof window === 'undefined') return
   const sp = new URLSearchParams(window.location.search)
+
+  const invite = sp.get('invite')
+  if (invite) {
+    if (!validInvitationId(invite)) {
+      shareNotice.value = { kind: 'error', message: '邀请链接格式不正确。' }
+      return
+    }
+    inviteId.value = invite
+    shareNotice.value = { kind: 'loading', message: '正在读取双人引力邀请…' }
+    try {
+      incomingInvite.value = await fetchInvitation(invite)
+      shareNotice.value = null
+    } catch (error) {
+      shareNotice.value = { kind: 'error', message: error instanceof Error ? error.message : '无法读取邀请。' }
+    }
+    if (sp.get('view') === 'questionnaire') {
+      startQuestionnaire()
+    } else if (sp.get('view') === 'portrait') {
+      const saved = completedV3Answers(loadV3Session('normal'))
+      if (saved) applyV3Portrait(saved, 'quick')
+    }
+    return
+  }
 
   // M6-01: Opaque server-backed Share ID (?s=<shareId>)
   const shareId = sp.get('s')?.trim()
@@ -233,13 +303,24 @@ async function hydrateInitialRoute(): Promise<void> {
   if (sp.get('mode') === 'lab') {
     mode.value = 'lab'
     labOpen.value = true
+    return
+  }
+
+  const activeMode = getActiveV3Mode()
+  if (activeMode) {
+    startQuestionnaire(activeMode)
+  } else if (sp.get('view') === 'portrait') {
+    const answers = completedV3Answers(loadV3Session('normal'))
+    if (answers) applyV3Portrait(answers, 'quick')
   }
 }
 
 function onSimulationReady(sim: UniverseSimulation): void {
   simulationRef.value = sim
   layers.value = sim.getLayers()
-  if (personalResult.value) {
+  if (portraitV3.value) {
+    sim.applyPortraitV3(portraitV3.value, pendingRevealMode.value)
+  } else if (personalResult.value) {
     sim.applyPersonalResult(personalResult.value, pendingRevealMode.value)
   } else if (sharedSnapshot.value) {
     sim.applyPublicShareSnapshot(sharedSnapshot.value, pendingRevealMode.value)
@@ -253,7 +334,10 @@ function onTelemetry(next: SimulationTelemetry): void {
 
 // --- V1 Product Flow Handlers ---
 
-function startQuestionnaire(): void {
+function startQuestionnaire(nextMode: QuestionnaireMode = 'normal'): void {
+  questionnaireMode.value = nextMode
+  setActiveV3Mode(nextMode)
+  if (inviteId.value) setExplorationRoute('questionnaire')
   labOpen.value = false
   portraitOpen.value = false
   posterModalOpen.value = false
@@ -262,24 +346,22 @@ function startQuestionnaire(): void {
 }
 
 function cancelQuestionnaire(): void {
-  if (personalResult.value || sharedSnapshot.value) {
+  setActiveV3Mode(null)
+  if (!activeCosmicId.value && new URLSearchParams(window.location.search).get('view') === 'portrait') {
+    const answers = completedV3Answers(loadV3Session('normal'))
+    if (answers) {
+      applyV3Portrait(answers, 'quick')
+      return
+    }
+  }
+  if (activeCosmicId.value) {
+    if (portraitV3.value) setExplorationRoute('portrait')
     mode.value = 'result'
     portraitOpen.value = true
   } else {
+    if (inviteId.value) setExplorationRoute()
     mode.value = 'landing'
   }
-}
-
-function completeQuestionnaire(answers: AnswerMap): void {
-  const result = generatePersonalGravityResult(answers)
-
-  // M6-06: Save original universe strictly on this device (never uploaded automatically)
-  savedArchive.value = saveLocalPersonalArchive(result)
-
-  // M6-01: Keep URL clean (never expose raw answers in URL!)
-  replaceBrowserSearch('')
-  // M6.5: Trigger full 5-stage ~6s Cosmic Reveal ceremony on fresh generation!
-  applyPersonalResultToStage(result, 'full')
 }
 
 function resumeLocalArchive(): void {
@@ -355,18 +437,19 @@ function enterLabMode(): void {
 }
 
 function togglePortrait(): void {
-  if (!personalResult.value && !sharedSnapshot.value) {
+  if (!activeCosmicId.value) {
     startQuestionnaire()
     return
   }
   portraitOpen.value = !portraitOpen.value
   if (portraitOpen.value) {
+    if (portraitV3.value && labOpen.value) simulationRef.value?.applyPortraitV3(portraitV3.value, 'none')
     labOpen.value = false
   }
 }
 
 function openPosterModal(): void {
-  if (!personalResult.value && !sharedSnapshot.value) return
+  if (!activeCosmicId.value) return
   posterModalOpen.value = true
 }
 
@@ -437,12 +520,7 @@ function handleKeyDown(e: KeyboardEvent): void {
     return
   }
 
-  if (mode.value === 'questionnaire') {
-    if (e.code === 'Escape') {
-      cancelQuestionnaire()
-    }
-    return
-  }
+  if (mode.value === 'questionnaire') return
 
   if (posterModalOpen.value) {
     if (e.code === 'Escape') {
@@ -474,7 +552,7 @@ function handleKeyDown(e: KeyboardEvent): void {
       toggleLayer('showLabels')
       break
     case 'KeyP':
-      if (personalResult.value || sharedSnapshot.value) togglePortrait()
+      if (activeCosmicId.value) togglePortrait()
       break
     case 'KeyG':
       toggleLab()
@@ -528,16 +606,20 @@ onBeforeUnmount(() => {
       v-if="mode === 'landing'"
       :saved-archive="savedArchive"
       :share-notice="shareNotice"
-      @start="startQuestionnaire"
+      :inviter-nickname="incomingInvite?.nickname"
+      :invite-closed="incomingInvite?.accepting === false"
+      @start="beginExploration"
+      @start-cognitive="startQuestionnaire('cognitive_test')"
       @resume-archive="resumeLocalArchive"
       @clear-archive="clearSavedArchive"
       @open-lab="enterLabMode"
     />
 
-    <!-- V1 9-Question Self-Exploration Questionnaire (M6-02 Locked State Machine) -->
+    <!-- V3 candidate questionnaire -->
     <QuestionnaireOverlay
       v-if="mode === 'questionnaire'"
-      @complete="completeQuestionnaire"
+      :questionnaire-mode="questionnaireMode"
+      @portrait="applyV3Portrait"
       @cancel="cancelQuestionnaire"
     />
 
@@ -602,8 +684,8 @@ onBeforeUnmount(() => {
           :title="activeCosmicId && mode === 'result' ? 'Toggle Inner Portrait (P)' : 'Open Signature Preview Lab (G)'"
           @click="activeCosmicId && mode === 'result' ? togglePortrait() : toggleLab()"
         >
-          <span class="sig-badge-index">{{ activeSignatureConfig.index }}</span>
-          <span class="sig-badge-en">{{ activeSignatureConfig.nameEn }}</span>
+          <span class="sig-badge-index">{{ portraitV3 && mode === 'result' ? 'V3' : activeSignatureConfig.index }}</span>
+          <span class="sig-badge-en">{{ portraitV3 && mode === 'result' ? 'INNER PORTRAIT' : activeSignatureConfig.nameEn }}</span>
           <span class="sig-badge-sep desktop-only">·</span>
           <span class="sig-badge-zh desktop-only">{{ activeResultSubtitle }}</span>
         </button>
@@ -611,7 +693,7 @@ onBeforeUnmount(() => {
 
       <div class="instrument-actions">
         <button
-          v-if="mode === 'result' && (personalResult || sharedSnapshot)"
+          v-if="mode === 'result' && activeCosmicId"
           id="btn-toggle-portrait"
           type="button"
           class="lab-toggle-btn"
@@ -624,7 +706,7 @@ onBeforeUnmount(() => {
         </button>
 
         <button
-          v-if="mode === 'result' && (personalResult || sharedSnapshot)"
+          v-if="mode === 'result' && activeCosmicId"
           id="btn-header-poster"
           type="button"
           class="lab-toggle-btn accent-pill"
@@ -651,7 +733,7 @@ onBeforeUnmount(() => {
           type="button"
           class="lab-toggle-btn accent-pill"
           title="Take 9-Question Self-Exploration"
-          @click="startQuestionnaire"
+          @click="startQuestionnaire()"
         >
           <span class="lab-toggle-text">TAKE TEST</span>
         </button>
@@ -713,6 +795,7 @@ onBeforeUnmount(() => {
     <!-- V1 Personalized Inner Portrait / Shared Archive Drawer (M6-01 & M6-05) -->
     <PortraitDrawer
       :open="showInteractivePanels && portraitOpen && uiRevealOpacity > 0.35"
+      :portrait-v3="portraitV3"
       :result="personalResult"
       :shared-snapshot="sharedSnapshot"
       :share-record="activeShareRecord"
@@ -722,10 +805,14 @@ onBeforeUnmount(() => {
       @close="portraitOpen = false"
       @universe-host="portraitUniverseHost = $event"
       @open-poster="openPosterModal"
-      @retake="startQuestionnaire"
+      @retake="startQuestionnaire()"
       @publish-share="onPublishShare"
       @revoke-share="onRevokeShare"
-    />
+    >
+      <template #connections>
+        <ConnectionsPanel v-if="portraitV3" :key="activeCosmicId ?? undefined" :result="portraitV3" :incoming="incomingInvite" />
+      </template>
+    </PortraitDrawer>
 
     <!-- M2 Developer Signature Preview Lab Drawer -->
     <SignatureLabDrawer
@@ -745,6 +832,7 @@ onBeforeUnmount(() => {
     <!-- V1 High-Resolution PNG Poster Modal (M6-03/04/07) -->
     <ShareCardModal
       :open="posterModalOpen"
+      :portrait-v3="portraitV3"
       :result="personalResult"
       :shared-snapshot="sharedSnapshot"
       @close="posterModalOpen = false"
@@ -1129,7 +1217,7 @@ onBeforeUnmount(() => {
 
 @media (max-width: 720px) {
   .playground-header {
-    padding: 14px 12px 0;
+    padding: max(14px, env(safe-area-inset-top)) 12px 0;
     gap: 8px;
   }
 
@@ -1169,7 +1257,15 @@ onBeforeUnmount(() => {
   }
 }
 
-@media (max-width: 430px) {
+@media (max-width: 460px) {
+  .reveal-hud {
+    bottom: calc(22px + env(safe-area-inset-bottom));
+    width: max-content;
+    max-width: calc(100% - 24px);
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
   .desktop-lab-btn,
   .zoom-cluster {
     display: none;

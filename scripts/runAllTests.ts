@@ -985,6 +985,318 @@ test('NAMING_ZH.1 Seven gravities expose formal Chinese names, display codes, pr
   assert.equal(explanations.size, 7, 'All 7 plain-language explanations must be unique')
 })
 
+import { fundamentalPulls, questionBankV3, validateQuestionBankV3 } from '../src/data/questionBankV3'
+import {
+  createV3Session, exportV3Session, loadV3Session, recordV3Confirmation, restoreV3Machine, saveV3Session,
+} from '../src/engine/profile/questionnaireSessionV3'
+
+console.log('\n=== QUESTION BANK V3 · CANDIDATE ===')
+
+test('V3.1 Validates metadata, categories, 9 questions, 54 unique options and unconfigured scoring', () => {
+  validateQuestionBankV3()
+  assert.equal(questionBankV3.version, '3.0-candidate')
+  assert.deepEqual(Object.keys(fundamentalPulls), ['AU', 'CO', 'MA', 'SE', 'EX', 'RE', 'CT'])
+  assert.deepEqual(questionBankV3.questions.map((q) => q.optionCount), [5, 5, 5, 5, 5, 7, 7, 7, 8])
+  assert.equal(questionBankV3.questions.flatMap((q) => q.options).filter((o) => o.specialType).length, 1)
+  const duplicate = structuredClone(questionBankV3)
+  Object.assign(duplicate.questions[0]!.options[1]!, { id: 'Q01_A' })
+  assert.throws(() => validateQuestionBankV3(duplicate), /Invalid option/)
+  const scored = structuredClone(questionBankV3)
+  Object.assign(scored.questions[8]!.options[7]!, { signals: [{ gravityId: 'AU', weight: 0 }] })
+  assert.throws(() => validateQuestionBankV3(scored), /Invalid option/)
+  const blank = structuredClone(questionBankV3)
+  Object.assign(blank.questions[0]!.options[0]!, { text: ' ' })
+  assert.throws(() => validateQuestionBankV3(blank), /Invalid option/)
+})
+
+test('V3.2 Single choice, explicit confirmation, rapid-click lock and NONE_APPLICABLE submission', () => {
+  const state = restoreV3Machine(createV3Session('normal'))
+  assert.equal(selectOptionInState(state, 'Q01', 'Q02_A').accepted, false)
+  for (const question of questionBankV3.questions) {
+    const chosen = question.id === 'Q09' ? 'Q09_H' : question.options.at(-1)!.id
+    assert.equal(selectOptionInState(state, question.id, chosen).accepted, true)
+    assert.equal(state.currentQuestionId, question.id)
+    assert.equal(confirmCurrentQuestion(state, question.id).accepted, true)
+    assert.equal(confirmCurrentQuestion(state, question.id).accepted, false)
+    assert.equal(selectOptionInState(state, question.id, chosen).accepted, false)
+    if (question.id !== 'Q09') {
+      assert.equal(commitScheduledAdvance(state, question.id), true)
+      assert.equal(commitScheduledAdvance(state, question.id), false)
+    }
+  }
+  assert.equal(state.submitted, true)
+  assert.equal(state.answersById.Q09, 'Q09_H')
+  assert.equal(decodeAnswersFromToken('AAAAAAAAH', '2.0'), null)
+})
+
+test('V3.3 Q09 refuses earlier selected but unconfirmed answers', () => {
+  const state = restoreV3Machine(createV3Session('normal'))
+  state.currentQuestionId = 'Q09'
+  state.answersById.Q01 = 'Q01_A'
+  assert.equal(selectOptionInState(state, 'Q09', 'Q09_H').accepted, true)
+  const result = confirmCurrentQuestion(state, 'Q09')
+  assert.equal(result.firstMissingQuestionId, 'Q01')
+  assert.equal(state.currentQuestionId, 'Q01')
+  assert.equal(state.answersById.Q09, 'Q09_H')
+  assert.equal(state.submitted, false)
+})
+
+test('V3.4 Returning and confirming a changed choice replaces the answer and counts one revision', () => {
+  const session = createV3Session('cognitive_test')
+  const state = restoreV3Machine(session)
+  selectOptionInState(state, 'Q01', 'Q01_A')
+  assert.equal(confirmCurrentQuestion(state, 'Q01').accepted, true)
+  recordV3Confirmation(session, 'Q01', 'Q01_A')
+  assert.equal(commitScheduledAdvance(state, 'Q01'), true)
+  assert.equal(stepPreviousQuestion(state), true)
+  selectOptionInState(state, 'Q01', 'Q01_E')
+  assert.equal(state.confirmedIds.Q01, undefined)
+  assert.equal(confirmCurrentQuestion(state, 'Q01').accepted, true)
+  recordV3Confirmation(session, 'Q01', 'Q01_E')
+  recordV3Confirmation(session, 'Q01', 'Q01_E')
+  const exported = exportV3Session(session)
+  assert.equal(exported.questions.length, 9)
+  assert.equal(exported.questions[0]!.confirmedOptionId, 'Q01_E')
+  assert.equal(exported.questions[0]!.revisionCount, 1)
+  assert.equal(exported.firstUnfinishedQuestionId, 'Q02')
+})
+
+test('V3.5 Restores draft, exit, feedback and confirmed NONE_APPLICABLE across storage round trips', () => {
+  const entries = new Map<string, string>()
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+  Object.defineProperty(globalThis, 'localStorage', {
+    configurable: true,
+    value: { getItem: (key: string) => entries.get(key) ?? null, setItem: (key: string, val: string) => entries.set(key, val) },
+  })
+  try {
+    const session = createV3Session('cognitive_test')
+    recordV3Confirmation(session, 'Q01', 'Q01_A')
+    session.currentQuestionId = 'Q02'
+    session.status = 'exited'
+    session.explicitlyExited = true
+    session.questions.Q02.selectedOptionId = 'Q02_E'
+    Object.assign(session.questions.Q02.observation!, { durationMs: 810, returnCount: 1, difficultyUnderstanding: true, multipleOptionsFit: true })
+    assert.equal(saveV3Session(session), true)
+    assert.equal(loadV3Session('normal'), null)
+    const restored = loadV3Session('cognitive_test')!
+    assert.deepEqual(restored, session)
+    const state = restoreV3Machine(restored)
+    assert.equal(state.currentQuestionId, 'Q02')
+    assert.equal(state.answersById.Q02, 'Q02_E')
+    assert.equal(state.confirmedIds.Q02, undefined)
+    assert.equal(state.isLocked, false)
+    for (const q of questionBankV3.questions) recordV3Confirmation(session, q.id, q.id === 'Q09' ? 'Q09_H' : q.options[0]!.id)
+    session.status = 'completed'
+    session.currentQuestionId = 'Q09'
+    assert.equal(saveV3Session(session), true)
+    const record = exportV3Session(loadV3Session('cognitive_test')!)
+    assert.equal(record.status, 'completed')
+    assert.equal(record.firstUnfinishedQuestionId, null)
+    assert.equal(record.questions[8]!.specialType, 'NONE_APPLICABLE')
+    assert.equal(record.questions[8]!.completed, true)
+    assert.equal(record.explicitlyExited, true)
+    assert.equal(exportV3Session(createV3Session('normal')).questions[0]!.durationMs, undefined)
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else Reflect.deleteProperty(globalThis, 'localStorage')
+  }
+})
+
+import { GRAVITY_MATRIX_V3, GRAVITY_ORDER_V3, IDEAL_PULL_V3 } from '../src/data/gravityScoringMatrixV3'
+import type { V3Answers } from '../src/data/questionBankV3'
+import { generatePortraitV3 } from '../src/engine/profile/innerPortraitEngineV3'
+import { displayGravityV3, scoreGravityV3 } from '../src/engine/profile/scoringEngineV3'
+import { bindPortraitV3ToUniverse, presentV3UniverseBodies } from '../src/engine/profile/universeBindingV3'
+import { generateUniverse } from '../src/engine/generator/universeGenerator'
+
+console.log('\n=== V3 · SEVEN GRAVITY SCORING & INNER PORTRAIT ===')
+
+function v3Fixture(letters: string): V3Answers {
+  return Object.fromEntries(questionBankV3.questions.map((question, index) =>
+    [question.id, `${question.id}_${letters[index]}`],
+  )) as V3Answers
+}
+
+test('V3 SCORE.1 Every fixed option uses the approved vector or a distinct ideal/NONE entry', () => {
+  const expected = [
+    '1001000 0200000 1001000 0200000 0000200',
+    '0000020 0020000 0000002 2000000 0100010',
+    '0200000 2000000 0101000 0020000 0000020',
+    '0002000 0020000 0000200 2000000 0110000',
+    '0010100 0000020 2000000 0002000 0200000',
+    '2000000 0200000 0020000 0002000 0000200 0000020 0000002',
+    '2000000 0200000 0020000 0002000 0000200 0000020 0000002',
+    'AU CO MA SE EX RE CT',
+    '2000000 0200000 0020000 0002000 0000200 0000020 0000002 NONE',
+  ]
+  for (const [i, question] of questionBankV3.questions.entries()) {
+    const values = question.options.map(({ id }) => {
+      if (question.id === 'Q08') {
+        assert.equal(GRAVITY_MATRIX_V3[id], undefined)
+        return IDEAL_PULL_V3[id]
+      }
+      const vector = GRAVITY_MATRIX_V3[id]
+      if (id === 'Q09_H') {
+        assert.equal(vector, null)
+        return 'NONE'
+      }
+      assert.equal(vector!.reduce((sum, n) => sum + n, 0), 2)
+      return vector!.join('')
+    })
+    assert.equal(values.join(' '), expected[i])
+  }
+})
+
+test('V3 SCORE.2 Independently verifies weights, ideal isolation, supporting questions and sums', () => {
+  const input = v3Fixture('ABDBACCEC')
+  const score = scoreGravityV3(input)
+  assert.equal(score.activeWeight, 92)
+  assert.deepEqual(Object.values(score.weightedRaw), [6, 0, 74, 6, 6, 0, 0])
+  assert.equal(score.questionContributions.Q05!.MA, 6)
+  assert.equal(score.questionContributions.Q05!.EX, 6)
+  assert.deepEqual(score.supportingQuestionIds.EX, ['Q05'])
+  assert.deepEqual([score.protectionProfile.pull, score.priorityProfile.pull, score.idealProfile.pull, score.actualOrbitProfile?.pull], ['MA', 'MA', 'EX', 'MA'])
+  assert.equal(score.idealProfile.distribution.EX, 100)
+  const idealChanged = scoreGravityV3({ ...input, Q08: 'Q08_G' })
+  assert.deepEqual(score.gravityProfile, idealChanged.gravityProfile)
+  assert.deepEqual(score.questionContributions, idealChanged.questionContributions)
+  assert.ok(Math.abs(Object.values(score.gravityProfile).reduce((sum, n) => sum + n, 0) - 100) < 1e-10)
+  assert.equal(Object.values(displayGravityV3(score.gravityProfile)).reduce((sum, n) => sum + Math.round(n * 100), 0), 10000)
+  assert.throws(() => scoreGravityV3({ ...input, Q01: 'Q09_A' }), /Invalid V3 answer/)
+})
+
+test('V3 SCORE.3 NONE_APPLICABLE removes weight, maintains stable tie order and skips reality claims', () => {
+  const result = generatePortraitV3(v3Fixture('DBECAGGBH'))
+  assert.equal(result.activeWeight, 78)
+  assert.equal(result.actualOrbitProfile, null)
+  assert.equal(result.questionContributions.Q09, null)
+  assert.ok(Object.values(result.supportingQuestionIds).every((ids) => !ids.includes('Q09')))
+  assert.deepEqual([result.primaryPull, result.secondaryPull, result.thirdPull], ['MA', 'EX', 'CT'])
+  assert.equal(result.dualCore, true)
+  assert.equal(result.portrait.centerOfGravity.available, true)
+  assert.equal(result.portrait.outerOrbit.available, false)
+  assert.doesNotMatch(result.personalStatement, /现实轨迹/)
+  assert.match(result.portrait.orbitalPattern.description, /暂时呈现出分散状态/)
+})
+
+test('V3 SCORE.4 Deterministic portrait handles a genuine outer clue, alignment, and insufficient center evidence', () => {
+  const divergent = generatePortraitV3(v3Fixture('ABDBACCEC'))
+  assert.deepEqual(divergent, generatePortraitV3(v3Fixture('ABDBACCEC')))
+  assert.equal(divergent.portrait.outerOrbit.available, true)
+  assert.deepEqual(divergent.portrait.outerOrbit.evidence.map((e) => e.questionId), ['Q05', 'Q08', 'Q09'])
+  assert.equal(divergent.portrait.gravitationalTension.available, true)
+  assert.match(divergent.personalStatement, /学习、练习与解决问题/)
+  const aligned = generatePortraitV3(v3Fixture('ABCDEDDDD'))
+  assert.equal(aligned.portrait.gravitationalTension.available, false)
+  assert.match(aligned.portrait.nextTrajectory.description, /相互呼应/)
+  const weak = generatePortraitV3(v3Fixture('DDDCCFGDE'))
+  assert.equal(weak.portrait.centerOfGravity.available, false)
+  assert.match(weak.personalStatement, /仍在成形/)
+})
+
+test('V3 SCORE.5 Existing topology receives visual weights, all seven asset slots, and separate role labels', () => {
+  const result = generatePortraitV3(v3Fixture('ABDBACCEC'))
+  const bound = bindPortraitV3ToUniverse(result)
+  assert.equal(bound.signatureId, 'MANY_BODY_THEORY')
+  assert.equal(bound.normalizedVisualScores.AC, result.visual.gravityWeights.MA)
+  assert.equal(bound.normalizedVisualScores.CR, result.visual.gravityWeights.RE)
+  assert.equal(bound.normalizedVisualScores.ME, result.visual.gravityWeights.CT)
+  assert.equal(bound.idealDistribution.EX, 100)
+  assert.ok(GRAVITY_ORDER_V3.every((id) => result.visual.gravityWeights[id] >= 14))
+  const generated = generateUniverse(bound.simulationParams, bound.gravityProfileInput)
+  const physical = generated.bodies.map(({ id, mass, radius, color }) => ({ id, mass, radius, color }))
+  presentV3UniverseBodies(generated.bodies, result)
+  assert.equal(generated.bodies.length, 7)
+  assert.match(generated.bodies.find((body) => body.id === 'AC')!.displayCode!, /MA.*↗.*⊙/)
+  assert.match(generated.bodies.find((body) => body.id === 'EX')!.displayCode!, /EX.*◇/)
+  assert.deepEqual(generated.bodies.map(({ id, mass, radius, color }) => ({ id, mass, radius, color })), physical)
+})
+
+import { PairingError, PairingStore, newManageToken, readPairSnapshot } from '../server/pairingStore'
+import { calculateRelationship, compatiblePair, relationshipQuote, toPairSnapshot } from '../src/engine/profile/pairing'
+
+console.log('\n=== PERSONAL INVITATIONS · DUO GRAVITY ===')
+const ownerSnapshot = toPairSnapshot(generatePortraitV3(v3Fixture('ABDBACCEC')))
+const participantSnapshot = toPairSnapshot(generatePortraitV3(v3Fixture('DBECAGGBH')))
+
+test('PAIR.1 Relationship calculation is repeatable, version gated, and independent of names', () => {
+  const expected = calculateRelationship(ownerSnapshot, participantSnapshot)
+  assert.deepEqual(expected, calculateRelationship(ownerSnapshot, participantSnapshot))
+  assert.deepEqual(expected.metrics, calculateRelationship(participantSnapshot, ownerSnapshot).metrics)
+  assert.ok([expected.index, ...Object.values(expected.metrics)].every(n => Number.isInteger(n) && n >= 0 && n <= 100))
+  assert.equal(compatiblePair(ownerSnapshot, { ...participantSnapshot, scoringVersion: '2.0' }), false)
+  assert.throws(() => calculateRelationship(ownerSnapshot, { ...participantSnapshot, portraitVersion: '2.0' }), /不兼容/)
+  assert.equal(new Set((['ROMANTIC', 'FRIENDSHIP', 'CREATIVE'] as const).map(s => relationshipQuote(expected, s))).size, 3)
+})
+
+test('PAIR.1b Large distribution gaps alone do not count as complement; directional support does', () => {
+  const a = { ...ownerSnapshot, distribution: { AU: 100, CO: 0, MA: 0, SE: 0, EX: 0, RE: 0, CT: 0 },
+    actual: 'AU', priority: 'AU', ideal: 'MA' } as const
+  const b = { ...participantSnapshot, distribution: { AU: 0, CO: 100, MA: 0, SE: 0, EX: 0, RE: 0, CT: 0 },
+    actual: 'CO', priority: 'CO', ideal: 'SE' } as const
+  assert.equal(calculateRelationship(a, b).metrics.complement, 0)
+  const oneWay = calculateRelationship(a, { ...b, ideal: 'AU' })
+  assert.deepEqual(oneWay.complements, ['AU', null])
+  assert.ok(oneWay.metrics.complement > 0)
+  const reciprocal = calculateRelationship({ ...a, ideal: 'CO' }, { ...b, ideal: 'AU' })
+  assert.ok(reciprocal.metrics.complement > oneWay.metrics.complement)
+  assert.deepEqual(reciprocal.complements, ['AU', 'CO'])
+  assert.equal(calculateRelationship(a, a).metrics.complement, 0)
+})
+
+test('PAIR.2 Snapshot strictly rejects raw answers, hidden signals, invalid scores and versions', () => {
+  assert.deepEqual(readPairSnapshot(ownerSnapshot), ownerSnapshot)
+  for (const privateKey of ['answers', 'signals', 'manageToken']) {
+    assert.throws(() => readPairSnapshot({ ...ownerSnapshot, [privateKey]: {} }), PairingError)
+  }
+  assert.throws(() => readPairSnapshot({ ...ownerSnapshot, distribution: { ...ownerSnapshot.distribution, AU: -1 } }), PairingError)
+  assert.throws(() => readPairSnapshot({ ...ownerSnapshot, portraitVersion: '2.0' }), (e) => e instanceof PairingError && e.status === 409)
+})
+
+test('PAIR.3 Same invite accepts multiple participants with explicit consent and idempotent retry', () => {
+  const path = join(tmpdir(), `pg-pair-test-${newManageToken()}.json`)
+  const store = new PairingStore(path)
+  try {
+    const { invitation, manageToken } = store.create({ nickname: '邀请者', snapshot: ownerSnapshot })
+    const id = invitation.invitationId
+    const member = newManageToken()
+    const other = newManageToken()
+    const payload = { nickname: '参与者', snapshot: participantSnapshot, consent: true,
+      relationship: calculateRelationship(ownerSnapshot, participantSnapshot) }
+    assert.notEqual(id, manageToken)
+    assert.deepEqual(Object.keys(store.get(id)).sort(), ['accepting', 'invitationId', 'nickname', 'snapshot'])
+    assert.throws(() => store.list(id, member), (e) => e instanceof PairingError && e.status === 403)
+    assert.throws(() => store.list(id, ''), (e) => e instanceof PairingError && e.status === 401)
+    assert.throws(() => store.register(id, member, { ...payload, consent: false }), PairingError)
+    assert.throws(() => store.register(id, member, { ...payload, relationship: { ...payload.relationship, index: -1 } }), PairingError)
+    assert.deepEqual(store.list(id, manageToken), [])
+    const first = store.register(id, member, payload)
+    const second = store.register(id, other, { ...payload, nickname: '第二位参与者' })
+    assert.notEqual(first.relationshipId, second.relationshipId)
+    const reloaded = new PairingStore(path)
+    assert.deepEqual(reloaded.register(id, member, payload), first)
+    assert.deepEqual(reloaded.participant(id, member), { connection: first, removal: null })
+    assert.deepEqual(reloaded.participant(id, newManageToken()), { connection: null, removal: null })
+    assert.equal(reloaded.list(id, manageToken).length, 2)
+    assert.throws(() => reloaded.close(id, member), PairingError)
+    assert.throws(() => reloaded.remove(id, member, first.relationshipId), PairingError)
+    reloaded.remove(id, manageToken, first.relationshipId)
+    assert.deepEqual(reloaded.participant(id, member), { connection: null, removal: 'removed' })
+    assert.throws(() => reloaded.register(id, member, payload), (e) => e instanceof PairingError && e.status === 410)
+    assert.equal(reloaded.close(id, manageToken).accepting, false)
+    assert.deepEqual(reloaded.list(id, manageToken), [second])
+    assert.deepEqual(reloaded.register(id, other, payload), second)
+    assert.throws(() => reloaded.register(id, newManageToken(), payload), (e) => e instanceof PairingError && e.status === 410)
+    assert.throws(() => reloaded.withdraw(id, manageToken), (e) => e instanceof PairingError && e.status === 403)
+    reloaded.withdraw(id, other)
+    assert.deepEqual(reloaded.participant(id, other), { connection: null, removal: 'withdrawn' })
+    assert.deepEqual(reloaded.list(id, manageToken), [])
+  } finally {
+    rmSync(path, { force: true })
+    rmSync(path + '.removals', { force: true })
+  }
+})
+
 console.log(`\n=== TEST SUMMARY: ${passed} passed, ${failed} failed ===`)
 if (failed > 0) {
   process.exit(1)

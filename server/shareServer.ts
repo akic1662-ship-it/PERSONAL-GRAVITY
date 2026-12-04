@@ -1,5 +1,8 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
-import { resolve } from 'node:path'
+import { createServer as createHttpsServer } from 'node:https'
+import { readFileSync } from 'node:fs'
+import { isAbsolute, resolve } from 'node:path'
+import { PairingError, PairingStore } from './pairingStore'
 import { FileShareStore } from './shareStore'
 
 const PORT = Number(process.env.SHARE_PORT || 8787)
@@ -8,6 +11,46 @@ const DATA_PATH = resolve(process.cwd(), process.env.SHARE_STORE_PATH || 'server
 const MAX_BODY_BYTES = 32 * 1024 // 32 KB ceiling
 
 const store = new FileShareStore(DATA_PATH)
+const PAIRING_PATH = resolve(process.cwd(), process.env.PAIRING_STORE_PATH || 'server/data/pairing.json')
+const pairing = new PairingStore(PAIRING_PATH, process.env.PAIRING_REMOVALS_PATH)
+const tlsCert = process.env.SHARE_TLS_CERT_FILE
+const tlsKey = process.env.SHARE_TLS_KEY_FILE
+
+function checkProductionConfiguration(): void {
+  if (!tlsCert || !tlsKey) throw new Error('Production requires TLS certificate and private key files.')
+  const origin = process.env.PAIRING_WEB_ORIGIN
+  if (!origin || new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
+    throw new Error('Production requires a single exact HTTPS PAIRING_WEB_ORIGIN.')
+  }
+  const paths = ['SHARE_STORE_PATH', 'PAIRING_STORE_PATH', 'PAIRING_REMOVALS_PATH'].map((name) => process.env[name])
+  if (paths.some((path) => !path || !isAbsolute(path)) || new Set(paths.map((path) => resolve(path ?? ''))).size !== paths.length) {
+    throw new Error('Production requires separate absolute paths for the share store, pairing store and removal ledger.')
+  }
+}
+
+function requestLimiter() {
+  const limit = Number(process.env.SHARE_RATE_LIMIT || 180)
+  const globalLimit = Number(process.env.SHARE_GLOBAL_RATE_LIMIT || 2400)
+  if (!Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(globalLimit) || globalLimit < limit) {
+    throw new Error('Invalid API rate limits.')
+  }
+  let resetAt = 0
+  let total = 0
+  const addresses = new Map<string, number>()
+  return (address: string): number => {
+    const now = Date.now()
+    if (now >= resetAt) {
+      resetAt = now + 60_000
+      total = 0
+      addresses.clear()
+    }
+    const count = addresses.get(address) ?? 0
+    if (total >= globalLimit || count >= limit) return Math.ceil((resetAt - now) / 1000)
+    total += 1
+    addresses.set(address, count + 1)
+    return 0
+  }
+}
 
 function sendJson(res: ServerResponse, status: number, body: unknown): void {
   const payload = JSON.stringify(body)
@@ -27,7 +70,6 @@ function readJsonBody(req: IncomingMessage): Promise<unknown> {
       size += chunk.length
       if (size > MAX_BODY_BYTES) {
         rejectBody(new Error('PAYLOAD_TOO_LARGE'))
-        req.destroy()
         return
       }
       chunks.push(chunk)
@@ -52,13 +94,91 @@ function extractBearerToken(req: IncomingMessage): string {
   return ''
 }
 
-export function createShareHttpServer(shareStore: FileShareStore = store) {
-  return createServer(async (req, res) => {
-    const method = req.method || 'GET'
-    const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
-    const path = url.pathname
-
+export function createShareHttpServer(shareStore: FileShareStore = store, pairStore: PairingStore = pairing) {
+  const limit = requestLimiter()
+  async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
+      const method = req.method || 'GET'
+      const path = new URL(req.url || '/', 'http://request.invalid').pathname
+      if (path.startsWith('/api/')) {
+        const retry = limit(req.socket.remoteAddress ?? '')
+        if (retry) {
+          res.setHeader('Retry-After', retry)
+          sendJson(res, 429, { error: '请求过于频繁，请稍后再试。' })
+          return
+        }
+      }
+      if (path === '/api/invitations' || path.startsWith('/api/invitations/')) {
+        const origin = req.headers.origin
+        const allowed = process.env.PAIRING_WEB_ORIGIN
+        res.setHeader('Vary', 'Origin')
+        if (origin && allowed && origin !== allowed) {
+          sendJson(res, 403, { error: '此来源无权调用配对服务。' })
+          return
+        }
+        if (origin && origin === allowed) {
+          res.setHeader('Access-Control-Allow-Origin', origin)
+          res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+          res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')
+        }
+        if (method === 'OPTIONS') {
+          res.writeHead(204).end()
+          return
+        }
+        if (method === 'POST' && (path === '/api/invitations' || path.endsWith('/participant')) &&
+            req.headers['content-type']?.split(';', 1)[0]?.trim().toLowerCase() !== 'application/json') {
+          sendJson(res, 415, { error: '请求须使用 application/json。' })
+          return
+        }
+        if (method === 'POST' && path === '/api/invitations') {
+          sendJson(res, 201, pairStore.create(await readJsonBody(req)))
+          return
+        }
+        const match = path.match(/^\/api\/invitations\/([\w-]{24})(?:\/(participant|participants|close)(?:\/(PG-R-[\w-]{24}))?)?$/)
+        if (match) {
+          const invitationId = match[1]!
+          const route = match[2]
+          const relationshipId = match[3]
+          const token = extractBearerToken(req)
+          if (method === 'GET' && !route) {
+            sendJson(res, 200, pairStore.get(invitationId))
+            return
+          }
+          if (route === 'participant' && !relationshipId) {
+            if (method === 'GET') {
+              sendJson(res, 200, pairStore.participant(invitationId, token))
+              return
+            }
+            if (method === 'DELETE') {
+              pairStore.withdraw(invitationId, token)
+              sendJson(res, 200, { ok: true })
+              return
+            }
+            if (method === 'POST') {
+              sendJson(res, 200, pairStore.register(invitationId, token, await readJsonBody(req)))
+              return
+            }
+          }
+          if (route === 'participants') {
+            if (method === 'GET' && !relationshipId) {
+              sendJson(res, 200, pairStore.list(invitationId, token))
+              return
+            }
+            if (method === 'DELETE' && relationshipId) {
+              pairStore.remove(invitationId, token, relationshipId)
+              sendJson(res, 200, { ok: true })
+              return
+            }
+          }
+          if (method === 'POST' && route === 'close' && !relationshipId) {
+            sendJson(res, 200, pairStore.close(invitationId, token))
+            return
+          }
+        }
+        sendJson(res, 404, { error: 'ROUTE_NOT_FOUND' })
+        return
+      }
+
       // Health check
       if (method === 'GET' && path === '/api/health') {
         sendJson(res, 200, { ok: true, service: 'personal-gravity-share-api', version: '1.0' })
@@ -119,6 +239,10 @@ export function createShareHttpServer(shareStore: FileShareStore = store) {
 
       sendJson(res, 404, { error: 'ROUTE_NOT_FOUND' })
     } catch (err) {
+      if (err instanceof PairingError) {
+        sendJson(res, err.status, { error: err.message })
+        return
+      }
       const msg = err instanceof Error ? err.message : 'INTERNAL_ERROR'
       if (msg === 'PAYLOAD_TOO_LARGE') {
         sendJson(res, 413, { error: 'PAYLOAD_TOO_LARGE' })
@@ -130,16 +254,23 @@ export function createShareHttpServer(shareStore: FileShareStore = store) {
       }
       sendJson(res, 500, { error: 'INTERNAL_ERROR' })
     }
-  })
+  }
+  const options = { requestTimeout: 15_000, headersTimeout: 10_000, keepAliveTimeout: 5_000 }
+  return tlsCert && tlsKey
+    ? createHttpsServer({ ...options, cert: readFileSync(tlsCert), key: readFileSync(tlsKey), minVersion: 'TLSv1.2' }, handler)
+    : createServer(options, handler)
 }
 
 const isDirectRun =
   process.argv[1] &&
-  (process.argv[1].endsWith('shareServer.ts') || process.argv[2]?.endsWith('shareServer.ts'))
+  (/shareServer\.(ts|js|mjs)$/.test(process.argv[1]) || process.argv[2]?.endsWith('shareServer.ts'))
 
 if (isDirectRun) {
+  if (process.env.NODE_ENV === 'production') checkProductionConfiguration()
   const server = createShareHttpServer(store)
   server.listen(PORT, HOST, () => {
-    console.log(`[personal-gravity-share-api] listening on http://${HOST}:${PORT} (store: ${DATA_PATH})`)
+    const address = server.address()
+    const port = typeof address === 'object' && address ? address.port : PORT
+    console.log(`[personal-gravity-share-api] listening on ${tlsCert && tlsKey ? 'https' : 'http'}://${HOST}:${port}`)
   })
 }

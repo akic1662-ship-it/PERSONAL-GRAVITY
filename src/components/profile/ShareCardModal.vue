@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { renderPersonalGravityPoster } from '../../engine/rendering/shareCardRenderer'
+import type { PortraitResult } from '../../types/portraitV3'
+import { portraitCosmicIdV3 } from '../../engine/profile/universeBindingV3'
 import type { PersonalGravityResult } from '../../types/profile'
 import type { PublicShareSnapshot } from '../../types/share'
 
 const props = defineProps<{
   open: boolean
   result: PersonalGravityResult | null
+  portraitV3?: PortraitResult | null
   sharedSnapshot?: PublicShareSnapshot | null
 }>()
 
@@ -30,6 +33,7 @@ const isMobileDevice =
   isIOS || /Android|Mobile/i.test(ua) || (typeof window !== 'undefined' && window.innerWidth < 720)
 
 const activeTitle = computed(() => {
+  if (props.portraitV3) return `INNER PORTRAIT · ${portraitCosmicIdV3(props.portraitV3)}`
   if (props.result) return `${props.result.signature.name} · ${props.result.share.cosmicId}`
   if (props.sharedSnapshot) {
     return `${props.sharedSnapshot.signature.name} · ${props.sharedSnapshot.cosmicId}`
@@ -38,11 +42,11 @@ const activeTitle = computed(() => {
 })
 
 const activeCosmicId = computed(
-  () => props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? 'archive',
+  () => props.portraitV3 ? portraitCosmicIdV3(props.portraitV3) : props.result?.share.cosmicId ?? props.sharedSnapshot?.cosmicId ?? 'archive',
 )
 
 const activeKey = computed(() =>
-  props.result ? `res:${props.result.share.cosmicId}` : props.sharedSnapshot ? `snap:${props.sharedSnapshot.cosmicId}` : '',
+  props.portraitV3 ? `v3:${activeCosmicId.value}` : props.result ? `res:${props.result.share.cosmicId}` : props.sharedSnapshot ? `snap:${props.sharedSnapshot.cosmicId}` : '',
 )
 
 function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
@@ -56,7 +60,7 @@ function canvasToPngBlob(canvas: HTMLCanvasElement): Promise<Blob> {
 
 async function generatePreview(): Promise<void> {
   if (!props.open) return
-  if (!props.result && !props.sharedSnapshot) return
+  if (!props.portraitV3 && !props.result && !props.sharedSnapshot) return
 
   isRendering.value = true
   errorMsg.value = null
@@ -64,9 +68,11 @@ async function generatePreview(): Promise<void> {
   canNativeFileShare.value = false
 
   try {
-    const canvas = props.result
-      ? await renderPersonalGravityPoster({ kind: 'result', result: props.result })
-      : await renderPersonalGravityPoster({ kind: 'snapshot', snapshot: props.sharedSnapshot! })
+    const canvas = await renderPersonalGravityPoster(props.portraitV3
+      ? { kind: 'v3', result: props.portraitV3 }
+      : props.result
+        ? { kind: 'result', result: props.result }
+        : { kind: 'snapshot', snapshot: props.sharedSnapshot! })
 
     renderedCanvas = canvas
     previewUrl.value = canvas.toDataURL('image/png')
@@ -170,7 +176,7 @@ const showLongPressHint = computed(
 <template>
   <Transition name="modal-fade">
     <div
-      v-if="open && (result || sharedSnapshot)"
+      v-if="open && (portraitV3 || result || sharedSnapshot)"
       id="share-card-modal"
       class="modal-backdrop"
       role="dialog"
@@ -338,7 +344,7 @@ const showLongPressHint = computed(
 
 .preview-stage {
   flex: 1;
-  min-height: 300px;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -453,6 +459,29 @@ const showLongPressHint = computed(
 }
 
 @media (max-width: 720px) {
+  .modal-backdrop {
+    padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom));
+  }
+
+  .modal-shell {
+    max-height: 100%;
+  }
+
+  .modal-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .footer-actions {
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  .footer-actions button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
   .footer-hint {
     font-size: 10px;
   }

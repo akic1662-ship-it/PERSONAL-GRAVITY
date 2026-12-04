@@ -1,9 +1,23 @@
 import { OPTION_MAP, QUESTION_BANK, QUESTION_MAP, QUESTION_ORDER } from '../../data/questionBank'
-import type { AnswerMap, OptionId, QuestionId } from '../../types/profile'
+import type { OptionId, QuestionId } from '../../types/profile'
 
-export interface QuestionnaireMachineState {
+interface QuestionnaireRules {
+  readonly isOption: (questionId: QuestionId, optionId: string) => boolean
+  readonly title: (questionId: QuestionId) => string
+  readonly requireConfirmation?: boolean
+}
+
+const legacyRules: QuestionnaireRules = {
+  isOption: (qid, id) => OPTION_MAP[id as OptionId]?.questionId === qid,
+  title: (qid) => QUESTION_MAP[qid].titleZh,
+}
+
+type Answers<T extends string> = Record<QuestionId, T>
+
+export interface QuestionnaireMachineState<T extends string = OptionId> {
+  readonly rules: QuestionnaireRules
   currentQuestionId: QuestionId
-  answersById: Partial<Record<QuestionId, OptionId>>
+  answersById: Partial<Answers<T>>
   /** Set of question IDs whose answer has been explicitly confirmed by the user. */
   confirmedIds: Partial<Record<QuestionId, boolean>>
   /** Explicit transition/submission lock — prevents double-confirm, option overwrite during exit, or rapid-click skipping. */
@@ -24,26 +38,27 @@ export interface SelectOptionOutcome {
   questionId: QuestionId
 }
 
-export interface ConfirmQuestionOutcome {
+export interface ConfirmQuestionOutcome<T extends string = OptionId> {
   accepted: boolean
   reason?: 'locked' | 'submitted' | 'unselected' | 'missing_answers'
   action?: 'advance' | 'synthesize'
   fromQuestionId: QuestionId
   toQuestionId?: QuestionId
-  answers?: AnswerMap
+  answers?: Answers<T>
   firstMissingQuestionId?: QuestionId
   errorMessage?: string
 }
 
-export interface SubmitQuestionnaireOutcome {
+export interface SubmitQuestionnaireOutcome<T extends string = OptionId> {
   ok: boolean
-  answers?: AnswerMap
+  answers?: Answers<T>
   firstMissingQuestionId?: QuestionId
   errorMessage?: string
 }
 
-export function createQuestionnaireState(): QuestionnaireMachineState {
+export function createQuestionnaireState<T extends string = OptionId>(rules = legacyRules): QuestionnaireMachineState<T> {
   return {
+    rules,
     currentQuestionId: QUESTION_ORDER[0]!,
     answersById: {},
     confirmedIds: {},
@@ -58,14 +73,14 @@ export function getQuestionIndex(questionId: QuestionId): number {
   return QUESTION_ORDER.indexOf(questionId)
 }
 
-export function findFirstUnansweredQuestion(
-  answersById: Partial<Record<QuestionId, OptionId>>,
+export function findFirstUnansweredQuestion<T extends string>(
+  answersById: Partial<Answers<T>>,
+  rules = legacyRules,
 ): QuestionId | null {
   for (const qid of QUESTION_ORDER) {
     const optId = answersById[qid]
     if (!optId) return qid
-    const meta = OPTION_MAP[optId]
-    if (!meta || meta.questionId !== qid) return qid
+    if (!rules.isOption(qid, optId)) return qid
   }
   return null
 }
@@ -77,10 +92,10 @@ export function findFirstUnansweredQuestion(
  *   - Rapid clicks during an active transition/submission lock are strictly rejected.
  *   - Answers are stored strictly by QuestionId, never by fragile array index.
  */
-export function selectOptionInState(
-  state: QuestionnaireMachineState,
+export function selectOptionInState<T extends string>(
+  state: QuestionnaireMachineState<T>,
   questionId: QuestionId,
-  optionId: OptionId,
+  optionId: T,
 ): SelectOptionOutcome {
   if (state.submitted) {
     return { accepted: false, reason: 'submitted', shouldScheduleAdvance: false, questionId }
@@ -89,11 +104,13 @@ export function selectOptionInState(
     return { accepted: false, reason: 'locked', shouldScheduleAdvance: false, questionId }
   }
 
-  const meta = OPTION_MAP[optionId]
-  if (!meta || meta.questionId !== questionId) {
+  if (!state.rules.isOption(questionId, optionId)) {
     return { accepted: false, reason: 'invalid_option', shouldScheduleAdvance: false, questionId }
   }
 
+  if (state.rules.requireConfirmation && state.answersById[questionId] !== optionId) {
+    delete state.confirmedIds[questionId]
+  }
   state.answersById[questionId] = optionId
   state.validationError = null
   return { accepted: true, shouldScheduleAdvance: false, questionId }
@@ -107,10 +124,10 @@ export function selectOptionInState(
  *   - Q01..Q08 schedule a single deterministic advance committed via commitScheduledAdvance().
  *   - Q09 validates all 9 answers before locking and triggering Final Signal Synthesis.
  */
-export function confirmCurrentQuestion(
-  state: QuestionnaireMachineState,
+export function confirmCurrentQuestion<T extends string>(
+  state: QuestionnaireMachineState<T>,
   questionId: QuestionId,
-): ConfirmQuestionOutcome {
+): ConfirmQuestionOutcome<T> {
   if (state.submitted) {
     return { accepted: false, reason: 'submitted', fromQuestionId: questionId }
   }
@@ -119,8 +136,7 @@ export function confirmCurrentQuestion(
   }
 
   const chosen = state.answersById[questionId]
-  const meta = chosen ? OPTION_MAP[chosen] : undefined
-  if (!chosen || !meta || meta.questionId !== questionId) {
+  if (!chosen || !state.rules.isOption(questionId, chosen)) {
     return { accepted: false, reason: 'unselected', fromQuestionId: questionId }
   }
 
@@ -164,8 +180,8 @@ export function confirmCurrentQuestion(
 /**
  * Complete the scheduled advance ONLY if the lock still belongs to expectedFromId.
  */
-export function commitScheduledAdvance(
-  state: QuestionnaireMachineState,
+export function commitScheduledAdvance<T extends string>(
+  state: QuestionnaireMachineState<T>,
   expectedFromId: QuestionId,
 ): boolean {
   if (
@@ -185,7 +201,7 @@ export function commitScheduledAdvance(
   return true
 }
 
-export function stepPreviousQuestion(state: QuestionnaireMachineState): boolean {
+export function stepPreviousQuestion<T extends string>(state: QuestionnaireMachineState<T>): boolean {
   if (state.submitted || state.isLocked) return false
   state.validationError = null
 
@@ -195,7 +211,7 @@ export function stepPreviousQuestion(state: QuestionnaireMachineState): boolean 
   return true
 }
 
-export function stepNextQuestion(state: QuestionnaireMachineState): boolean {
+export function stepNextQuestion<T extends string>(state: QuestionnaireMachineState<T>): boolean {
   if (state.submitted || state.isLocked) return false
   const currentId = state.currentQuestionId
   if (!state.answersById[currentId]) return false
@@ -213,9 +229,9 @@ export function stepNextQuestion(state: QuestionnaireMachineState): boolean {
  * If any question is missing/invalid, automatically navigates to the first unanswered question
  * and returns a clear user-facing error message instead of silently locking.
  */
-export function submitQuestionnaireState(
-  state: QuestionnaireMachineState,
-): SubmitQuestionnaireOutcome {
+export function submitQuestionnaireState<T extends string>(
+  state: QuestionnaireMachineState<T>,
+): SubmitQuestionnaireOutcome<T> {
   if (state.submitted) {
     return { ok: false, errorMessage: '已提交，请勿重复操作。' }
   }
@@ -223,10 +239,16 @@ export function submitQuestionnaireState(
     return { ok: false, errorMessage: '正在切换题目，请稍候。' }
   }
 
-  const missingId = findFirstUnansweredQuestion(state.answersById)
+  const missingId = state.rules.requireConfirmation
+    ? QUESTION_ORDER.find((qid, index) => {
+        const answer = state.answersById[qid]
+        return !answer || !state.rules.isOption(qid, answer) ||
+          (index < QUESTION_ORDER.length - 1 && !state.confirmedIds[qid])
+      })
+    : findFirstUnansweredQuestion(state.answersById, state.rules)
   if (missingId) {
-    const q = QUESTION_MAP[missingId]
-    const msg = `尚未完成第 ${String(q.index).padStart(2, '0')} 题「${q.titleZh}」，已自动为你定位该题。`
+    const index = getQuestionIndex(missingId) + 1
+    const msg = `尚未完成第 ${String(index).padStart(2, '0')} 题「${state.rules.title(missingId)}」，已自动为你定位该题。`
     state.currentQuestionId = missingId
     state.validationError = msg
     return {
@@ -239,7 +261,7 @@ export function submitQuestionnaireState(
   state.submitted = true
   state.isLocked = true
   state.validationError = null
-  const finalAnswers = {} as AnswerMap
+  const finalAnswers = {} as Answers<T>
   for (const qid of QUESTION_ORDER) {
     finalAnswers[qid] = state.answersById[qid]!
     state.confirmedIds[qid] = true

@@ -199,7 +199,10 @@ const emit = defineEmits<{
 
 @media (max-width: 720px) {
   .toolbar {
-    bottom: 14px;
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    width: max-content;
+    flex-wrap: wrap;
+    justify-content: center;
     padding: 4px 5px;
     gap: 2px;
     max-width: calc(100vw - 16px);
@@ -211,15 +214,15 @@ const emit = defineEmits<{
   }
 
   .tool-btn {
-    height: 36px;
-    padding: 0 8.5px;
+    height: 44px;
+    padding-inline: clamp(4px, 1.5vw, 8px);
     font-size: 9px;
     letter-spacing: 0.06em;
     gap: 4px;
   }
 
   .tool-btn.primary {
-    min-width: 62px;
+    min-width: 48px;
   }
 
   .led {

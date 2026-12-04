@@ -1,0 +1,15 @@
+[Unit]
+Description=Back up Personal Gravity private pairing data
+
+[Service]
+Type=oneshot
+User=personal-gravity
+Group=personal-gravity
+StateDirectory=personal-gravity-backups
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/bin/python3 /opt/personal-gravity/deploy/pairing_backup.py backup /var/lib/personal-gravity /var/lib/personal-gravity-backups
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
