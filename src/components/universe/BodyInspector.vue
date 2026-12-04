@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
 import type { BodyTelemetryItem } from '../../types/universe'
 
 const props = defineProps<{
@@ -23,6 +24,12 @@ const currentStateLabel = computed(() => {
   return stateLabels[props.body.influenceState]
 })
 
+const dominantAttractorLabel = computed(() => {
+  if (!props.body?.dominantAttractorId) return null
+  const cfg = CELESTIAL_BODY_MAP[props.body.dominantAttractorId]
+  return `${cfg.nameZh} (${cfg.displayCode})`
+})
+
 const influencePercent = computed(() => {
   if (!props.body) return 0
   return Math.round(props.body.influence * 100)
@@ -35,26 +42,25 @@ const influencePercent = computed(() => {
       v-if="body"
       id="body-inspector"
       class="inspector-card"
-      aria-label="Celestial body observation card"
+      aria-label="天体引力观测卡片"
     >
       <header class="inspector-head">
         <div class="identity">
           <span class="body-dot" :style="{ backgroundColor: body.color }" />
           <div class="titles">
             <div class="title-row">
-              <span class="body-code">{{ body.id }}</span>
-              <span class="sep">/</span>
-              <h2 class="body-en">{{ body.nameEn }}</h2>
+              <h2 class="body-zh-primary">{{ body.nameZh }}</h2>
+              <span class="body-code">{{ body.displayCode }}</span>
             </div>
-            <p class="body-zh">{{ body.nameZh }}</p>
+            <p class="body-en-aux">{{ body.nameEn }}</p>
           </div>
         </div>
         <button
           id="btn-close-inspector"
           type="button"
           class="close-btn"
-          title="Close inspector (Esc)"
-          aria-label="Close inspector"
+          title="关闭观测卡片 (Esc)"
+          aria-label="关闭观测卡片"
           @click="emit('close')"
         >
           <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
@@ -64,30 +70,29 @@ const influencePercent = computed(() => {
       </header>
 
       <p class="meaning-text">{{ body.meaning }}</p>
-      <p class="meaning-en">{{ body.meaningEn }}</p>
 
       <div class="telemetry-grid">
         <div class="metric">
-          <span class="metric-label">MASS</span>
+          <span class="metric-label">质量 · MASS</span>
           <span class="metric-value">{{ body.mass.toFixed(1) }}</span>
         </div>
         <div class="metric">
-          <span class="metric-label">VELOCITY</span>
+          <span class="metric-label">速度 · VEL</span>
           <span class="metric-value">{{ body.speed.toFixed(1) }}</span>
         </div>
         <div class="metric">
-          <span class="metric-label">POS X</span>
+          <span class="metric-label">坐标 X</span>
           <span class="metric-value">{{ body.position.x.toFixed(0) }}</span>
         </div>
         <div class="metric">
-          <span class="metric-label">POS Y</span>
+          <span class="metric-label">坐标 Y</span>
           <span class="metric-value">{{ body.position.y.toFixed(0) }}</span>
         </div>
       </div>
 
       <div class="influence-block">
         <div class="influence-head">
-          <span class="metric-label">INFLUENCE STATE</span>
+          <span class="metric-label">引力影响 · INFLUENCE</span>
           <span class="influence-pct">{{ influencePercent }}%</span>
         </div>
         <div class="influence-bar">
@@ -97,13 +102,13 @@ const influencePercent = computed(() => {
           />
         </div>
         <div v-if="currentStateLabel" class="state-row">
-          <span class="state-en">{{ currentStateLabel.en }}</span>
           <span class="state-zh">{{ currentStateLabel.zh }}</span>
+          <span class="state-en">{{ currentStateLabel.en }}</span>
         </div>
-        <div v-if="body.dominantAttractorId" class="attractor-row">
-          <span>DOMINANT PULL</span>
+        <div v-if="dominantAttractorLabel" class="attractor-row">
+          <span>主牵引源</span>
           <span class="mono-accent">
-            {{ body.dominantAttractorId }} · |a| {{ body.netPull.toFixed(1) }}
+            {{ dominantAttractorLabel }} · |a| {{ body.netPull.toFixed(1) }}
           </span>
         </div>
       </div>
@@ -116,7 +121,7 @@ const influencePercent = computed(() => {
   position: fixed;
   top: 104px;
   left: 24px;
-  width: 272px;
+  width: 282px;
   padding: 16px 16px 15px;
   background: var(--surface-glass);
   backdrop-filter: blur(16px);
@@ -146,7 +151,7 @@ const influencePercent = computed(() => {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  margin-top: 4px;
+  margin-top: 6px;
   flex-shrink: 0;
   box-shadow: 0 0 10px rgba(234, 231, 224, 0.25);
 }
@@ -154,28 +159,33 @@ const influencePercent = computed(() => {
 .title-row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
+}
+
+.body-zh-primary {
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  color: var(--ink-primary);
+  line-height: 1.25;
 }
 
 .body-code {
   font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.1em;
-  color: var(--ink-secondary);
-}
-
-.sep {
-  color: var(--ink-muted);
   font-size: 10px;
-}
-
-.body-en {
-  font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.12em;
-  color: var(--ink-primary);
-  line-height: 1.2;
+  color: var(--ink-accent);
+  opacity: 0.85;
+}
+
+.body-en-aux {
+  margin-top: 2px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  color: var(--ink-muted);
 }
 
 .body-zh {

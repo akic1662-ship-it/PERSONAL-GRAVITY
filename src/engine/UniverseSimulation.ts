@@ -600,6 +600,7 @@ export class UniverseSimulation {
 
       return {
         id: b.id,
+        displayCode: b.displayCode,
         nameEn: b.nameEn,
         nameZh: b.nameZh,
         meaning: b.meaning,

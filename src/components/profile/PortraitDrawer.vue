@@ -88,9 +88,9 @@ const pullCards = computed(() => {
   const labels = activeGravityLabels.value
   if (!labels) return []
   const roles = [
-    { role: 'PRIMARY PULL', key: labels.primary },
-    { role: 'SECONDARY PULL', key: labels.secondary },
-    { role: 'HIDDEN PULL', key: labels.hidden },
+    { role: '核心主引力', roleEn: 'PRIMARY', key: labels.primary },
+    { role: '次级引力', roleEn: 'SECONDARY', key: labels.secondary },
+    { role: '潜流引力', roleEn: 'HIDDEN', key: labels.hidden },
   ] as const
 
   return roles.map((item) => {
@@ -100,8 +100,10 @@ const pullCards = computed(() => {
     const score = activeGravityProfile.value ? activeGravityProfile.value[item.key] : null
     return {
       role: item.role,
+      roleEn: item.roleEn,
       id,
-      shareTag: copy.shareTag,
+      displayCode: body.displayCode,
+      nameEn: body.nameEn,
       nameZh: copy.nameZh,
       description: copy.description,
       color: body.color,
@@ -119,8 +121,10 @@ const profileRows = computed(() => {
     const body = CELESTIAL_BODY_MAP[id]
     return {
       id,
+      displayCode: body.displayCode,
       nameEn: body.nameEn,
       nameZh: GRAVITY_LABEL_COPY[id].nameZh,
+      description: GRAVITY_LABEL_COPY[id].description,
       color: body.color,
       observed: gp[key],
       ideal: ideal ? ideal[key] : 0,
@@ -267,19 +271,20 @@ async function copyPublicLink(): Promise<void> {
 
         <!-- M6-05 Middle 1: Primary / Secondary / Hidden Gravity Pulls -->
         <section class="block">
-          <span class="block-label">THREE GRAVITY PULLS</span>
+          <span class="block-label">核心引力结构 · GRAVITY PULLS</span>
           <div class="pulls-stack">
             <div v-for="pull in pullCards" :key="pull.role" class="pull-card">
               <div class="pull-top">
                 <span class="pull-role">
                   <span class="pull-dot" :style="{ backgroundColor: pull.color }" />
                   {{ pull.role }}
+                  <span class="pull-role-en">{{ pull.roleEn }}</span>
                 </span>
                 <span v-if="pull.score !== null" class="pull-pct">{{ pull.score.toFixed(1) }}%</span>
               </div>
               <div class="pull-title-row">
-                <span class="pull-tag">{{ pull.shareTag }}</span>
-                <span class="pull-zh">{{ pull.nameZh }}</span>
+                <span class="pull-zh-primary">{{ pull.nameZh }}</span>
+                <span class="pull-aux">{{ pull.displayCode }} · {{ pull.nameEn }}</span>
               </div>
               <p class="pull-desc">{{ pull.description }}</p>
             </div>
@@ -288,7 +293,7 @@ async function copyPublicLink(): Promise<void> {
 
         <!-- M6-05 Middle 2: Full Structural Portrait (appears ONCE, zero overlap with cards below) -->
         <section class="block">
-          <span class="block-label">COSMIC PORTRAIT</span>
+          <span class="block-label">个人宇宙画像 · COSMIC PORTRAIT</span>
           <p id="portrait-intro-copy" class="portrait-copy">{{ portraitIntro }}</p>
           <p v-if="portraitCorePull" id="portrait-core-pull" class="portrait-sub-copy">
             {{ portraitCorePull }}
@@ -297,7 +302,7 @@ async function copyPublicLink(): Promise<void> {
 
         <!-- Dual-Gravity Relationship (unique copy, never duplicated in top intro) -->
         <section class="block">
-          <span class="block-label">DUAL-GRAVITY RELATIONSHIP</span>
+          <span class="block-label">双引力关系 · DUAL-GRAVITY</span>
           <div class="insight-card">
             <h3 class="insight-title">{{ relationshipTitle }}</h3>
             <p id="relationship-copy" class="insight-copy">{{ relationshipCopy }}</p>
@@ -306,7 +311,7 @@ async function copyPublicLink(): Promise<void> {
 
         <!-- Private Special Discovery (creator only, unique copy, never in public share snapshot) -->
         <section v-if="result?.insights.special" class="block">
-          <span class="block-label accent">SPECIAL DISCOVERY · 仅自己可见</span>
+          <span class="block-label accent">特别发现 · 仅自己可见</span>
           <div class="insight-card special">
             <h3 class="insight-title">{{ result.insights.special.title }}</h3>
             <p id="special-discovery-copy" class="insight-copy">{{ result.insights.special.copy }}</p>
@@ -319,7 +324,7 @@ async function copyPublicLink(): Promise<void> {
         <section v-if="profileRows.length > 0" class="block">
           <div class="block-head-row">
             <span class="block-label">
-              GRAVITY PROFILE
+              七维引力分布 · PROFILE
             </span>
             <span class="block-legend">
               <span class="leg-real">■ 观察分布</span>
@@ -332,8 +337,8 @@ async function copyPublicLink(): Promise<void> {
               <div class="bar-meta">
                 <span class="bar-name">
                   <span class="pull-dot" :style="{ backgroundColor: row.color }" />
-                  <span class="bar-id">{{ row.id }}</span>
                   <span class="bar-zh">{{ row.nameZh }}</span>
+                  <span class="bar-id">{{ row.displayCode }} · {{ row.nameEn }}</span>
                 </span>
                 <span class="bar-nums">
                   <span>{{ row.observed.toFixed(1) }}%</span>
@@ -352,9 +357,10 @@ async function copyPublicLink(): Promise<void> {
                   v-if="row.ideal > 0"
                   class="ideal-marker"
                   :style="{ left: `${row.ideal}%` }"
-                  :title="`Ideal ${row.ideal}%`"
+                  :title="`理想倾向 ${row.ideal}%`"
                 />
               </div>
+              <p class="bar-explain">{{ row.description }}</p>
             </div>
           </div>
         </section>
@@ -753,6 +759,14 @@ async function copyPublicLink(): Promise<void> {
   color: var(--ink-secondary);
 }
 
+.pull-role-en {
+  font-family: var(--font-mono);
+  font-size: 8px;
+  letter-spacing: 0.1em;
+  color: var(--ink-muted);
+  margin-left: 2px;
+}
+
 .pull-title-row {
   display: flex;
   align-items: baseline;
@@ -760,23 +774,25 @@ async function copyPublicLink(): Promise<void> {
   gap: 8px;
 }
 
-.pull-tag {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  letter-spacing: 0.08em;
+.pull-zh-primary {
+  font-family: var(--font-body);
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   color: var(--ink-primary);
 }
 
-.pull-zh {
-  font-family: var(--font-zh);
-  font-size: 10.5px;
-  color: var(--ink-secondary);
+.pull-aux {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.08em;
+  color: var(--ink-muted);
 }
 
 .pull-desc {
-  font-family: var(--font-zh);
+  font-family: var(--font-body);
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 1.55;
   color: var(--ink-secondary);
 }
 
@@ -801,7 +817,7 @@ async function copyPublicLink(): Promise<void> {
 }
 
 .insight-copy {
-  font-family: var(--font-zh);
+  font-family: var(--font-body);
   font-size: 11.5px;
   line-height: 1.55;
   color: var(--ink-secondary);
@@ -810,13 +826,13 @@ async function copyPublicLink(): Promise<void> {
 .bars-list {
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 10px;
 }
 
 .bar-row {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .bar-meta {
@@ -828,19 +844,21 @@ async function copyPublicLink(): Promise<void> {
 
 .bar-name {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: 6px;
+}
+
+.bar-zh {
+  font-family: var(--font-body);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-primary);
 }
 
 .bar-id {
   font-family: var(--font-mono);
-  font-size: 9.5px;
-  color: var(--ink-primary);
-}
-
-.bar-zh {
-  font-family: var(--font-zh);
-  font-size: 10px;
+  font-size: 8.5px;
+  letter-spacing: 0.08em;
   color: var(--ink-muted);
 }
 
@@ -855,7 +873,7 @@ async function copyPublicLink(): Promise<void> {
 }
 
 .ideal-chip {
-  font-family: var(--font-zh);
+  font-family: var(--font-body);
   font-size: 9px;
   color: var(--ink-accent);
 }
@@ -866,6 +884,13 @@ async function copyPublicLink(): Promise<void> {
   height: 4px;
   background: rgba(234, 231, 224, 0.08);
   border-radius: 2px;
+}
+
+.bar-explain {
+  font-family: var(--font-body);
+  font-size: 10.5px;
+  line-height: 1.48;
+  color: var(--ink-muted);
 }
 
 .bar-fill {

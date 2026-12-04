@@ -9,6 +9,7 @@ import type { CelestialBodyId } from '../types/universe'
 
 export interface GravityLabelCopy {
   readonly id: CelestialBodyId
+  readonly displayCode: string
   readonly key: string
   readonly shareTag: string
   readonly description: string
@@ -18,64 +19,71 @@ export interface GravityLabelCopy {
 
 /**
  * PART 4.1 · Seven Fundamental Gravity Pull Labels.
- * Indexed strictly by fixed dimension ID, never by display copy.
+ * Indexed strictly by fixed internal dimension ID, never by display copy.
  */
 export const GRAVITY_LABEL_COPY: Readonly<Record<CelestialBodyId, GravityLabelCopy>> = {
   AU: {
     id: 'AU',
+    displayCode: 'AU',
     key: 'autonomy',
-    nameEn: 'AUTONOMY',
-    nameZh: '自主',
+    nameEn: 'Autonomy',
+    nameZh: '自主选择',
     shareTag: 'INNER COMPASS',
-    description: '你需要拥有选择自己轨道的权利。',
+    description: '按照自己的意志决定方向与节奏，不轻易被外界安排和他人期待推着走。',
   },
   CO: {
     id: 'CO',
+    displayCode: 'CO',
     key: 'connection',
-    nameEn: 'CONNECTION',
-    nameZh: '联结',
+    nameEn: 'Connection',
+    nameZh: '亲密联结',
     shareTag: 'DEEP CONNECTION',
-    description: '你会被真正的联结吸引，而不是浅层的相遇。',
+    description: '重视真实而深入的关系，在被理解、被陪伴和彼此照应中获得内在能量。',
   },
   CR: {
     id: 'CR',
+    displayCode: 'MA',
     key: 'creation',
-    nameEn: 'CREATION',
-    nameZh: '创造',
-    shareTag: 'INFINITE MAKER',
-    description: '你总想把脑海里的可能变成真实存在的东西。',
+    nameEn: 'Mastery',
+    nameZh: '能力掌控',
+    shareTag: 'CRAFT & MASTERY',
+    description: '享受把事情亲手打磨精进、做到自己满意标准的过程，内在驱动于掌控技能本身。',
   },
   AC: {
     id: 'AC',
+    displayCode: 'RE',
     key: 'achievement',
-    nameEn: 'ACHIEVEMENT',
-    nameZh: '成就',
-    shareTag: 'BEYOND LIMITS',
-    description: '你很难停止向更远的地方靠近。',
+    nameEn: 'Recognition',
+    nameZh: '价值认可',
+    shareTag: 'SEEN & VALUED',
+    description: '渴望自己的努力与突破产生可见分量，被重要的人或现实结果真正看见与肯定。',
   },
   SE: {
     id: 'SE',
+    displayCode: 'SE',
     key: 'security',
-    nameEn: 'SECURITY',
-    nameZh: '安全',
+    nameEn: 'Security',
+    nameZh: '安全稳定',
     shareTag: 'ANCHORED SOUL',
-    description: '你需要一个可以安心出发，也可以回来的地方。',
+    description: '偏好可预期、有秩序、有托底的生活结构，拥有稳固支点才能更安心地行动。',
   },
   EX: {
     id: 'EX',
+    displayCode: 'EX',
     key: 'exploration',
-    nameEn: 'EXPLORATION',
-    nameZh: '探索',
+    nameEn: 'Exploration',
+    nameZh: '未知探索',
     shareTag: 'OPEN FRONTIER',
-    description: '未知对你而言不是空白，而是尚未展开的可能。',
+    description: '对新体验、新边界和未走过的路保持好奇，容易被尚未展开的可能性吸引。',
   },
   ME: {
     id: 'ME',
+    displayCode: 'CT',
     key: 'meaning',
-    nameEn: 'MEANING',
-    nameZh: '意义',
-    shareTag: 'MEANING SEEKER',
-    description: '你不只想经历生活，还想知道经历这一切的意义。',
+    nameEn: 'Contribution',
+    nameZh: '意义贡献',
+    shareTag: 'LASTING PURPOSE',
+    description: '不只关注眼前得失，更在意投入是否契合内心信念、能否留下长远价值或回应他人。',
   },
 }
 

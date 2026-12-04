@@ -73,6 +73,8 @@ export interface CelestialVisualProfile {
  */
 export interface CelestialBodyConfig {
   id: CelestialBodyId
+  /** User-facing short display code (AU / CO / MA / RE / SE / EX / CT), decoupled from stable internal id. */
+  displayCode: string
   nameEn: string
   nameZh: string
   meaning: string
@@ -89,6 +91,7 @@ export interface CelestialBodyConfig {
  */
 export interface CelestialBody {
   id: CelestialBodyId
+  displayCode: string
   nameEn: string
   nameZh: string
   meaning: string
@@ -316,6 +319,7 @@ export interface SimulationTelemetry {
 
 export interface BodyTelemetryItem {
   id: CelestialBodyId
+  displayCode: string
   nameEn: string
   nameZh: string
   meaning: string

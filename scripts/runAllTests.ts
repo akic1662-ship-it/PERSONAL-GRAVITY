@@ -956,6 +956,35 @@ test('TEST_UX.2 Self-hosted OFL WOFF2 font assets exist and remain lightweight (
   assert.ok(totalBytes < 100 * 1024, `Total self-hosted font size ${totalBytes} exceeds 100 KB budget`)
 })
 
+import { CELESTIAL_BODY_MAP } from '../src/data/celestialBodies'
+
+test('NAMING_ZH.1 Seven gravities expose formal Chinese names, display codes, preserved internal IDs, and distinct explanations', () => {
+  const expected: Record<string, { displayCode: string; nameZh: string }> = {
+    AU: { displayCode: 'AU', nameZh: '自主选择' },
+    CO: { displayCode: 'CO', nameZh: '亲密联结' },
+    CR: { displayCode: 'MA', nameZh: '能力掌控' },
+    AC: { displayCode: 'RE', nameZh: '价值认可' },
+    SE: { displayCode: 'SE', nameZh: '安全稳定' },
+    EX: { displayCode: 'EX', nameZh: '未知探索' },
+    ME: { displayCode: 'CT', nameZh: '意义贡献' },
+  }
+  const explanations = new Set<string>()
+  for (const id of DIMENSION_ORDER) {
+    const cfg = CELESTIAL_BODY_MAP[id]
+    const copy = GRAVITY_LABEL_COPY[id]
+    const exp = expected[id]!
+    assert.equal(cfg.id, id)
+    assert.equal(cfg.displayCode, exp.displayCode)
+    assert.equal(cfg.nameZh, exp.nameZh)
+    assert.equal(copy.displayCode, exp.displayCode)
+    assert.equal(copy.nameZh, exp.nameZh)
+    assert.ok(cfg.meaning.length >= 16, `${id} meaning too short`)
+    assert.ok(copy.description.length >= 16, `${id} copy description too short`)
+    explanations.add(cfg.meaning)
+  }
+  assert.equal(explanations.size, 7, 'All 7 plain-language explanations must be unique')
+})
+
 console.log(`\n=== TEST SUMMARY: ${passed} passed, ${failed} failed ===`)
 if (failed > 0) {
   process.exit(1)

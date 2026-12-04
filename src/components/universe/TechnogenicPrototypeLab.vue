@@ -226,23 +226,26 @@ function drawOverlay(layouts: SpecimenLayout[]): void {
       clocks,
     )
 
-    // Crisp museum-grade specimen caption beneath each bay
-    const labelY = y + radius * (isSolo ? 2.52 : 2.66)
+    // Crisp museum-grade specimen caption beneath each bay (Chinese-first)
+    const labelY = y + radius * (isSolo ? 2.5 : 2.64)
     ctx.textAlign = 'center'
     ctx.textBaseline = 'top'
 
-    ctx.font = '500 11px "IBM Plex Mono", monospace'
+    ctx.font = '500 13px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
     ctx.fillStyle = spec.coreHex
-    ctx.fillText(`${spec.id} · ${bodyMeta.nameEn}`, x, labelY)
+    ctx.fillText(bodyMeta.nameZh, x, labelY)
 
-    ctx.font = '400 10px "IBM Plex Mono", monospace'
-    ctx.fillStyle = 'rgba(208, 214, 224, 0.66)'
-    ctx.fillText(spec.materialLabelZh, x, labelY + 16)
+    ctx.font = '400 9.5px "IBM Plex Mono", monospace'
+    ctx.fillStyle = 'rgba(208, 214, 224, 0.56)'
+    ctx.fillText(`${bodyMeta.displayCode} · ${bodyMeta.nameEn}`, x, labelY + 18)
 
     if (isSolo) {
-      ctx.font = '400 10px "IBM Plex Mono", monospace'
-      ctx.fillStyle = 'rgba(180, 188, 200, 0.52)'
-      ctx.fillText(spec.specSummary, x, labelY + 34)
+      ctx.font = '400 11.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+      ctx.fillStyle = 'rgba(226, 230, 238, 0.78)'
+      ctx.fillText(bodyMeta.meaning, x, labelY + 36)
+      ctx.font = '400 9.5px "IBM Plex Mono", monospace'
+      ctx.fillStyle = 'rgba(180, 188, 200, 0.48)'
+      ctx.fillText(spec.specSummary, x, labelY + 56)
     }
   }
 
@@ -442,7 +445,7 @@ onBeforeUnmount(() => {
           @click="focusedId = focusedId === spec.id ? null : spec.id"
         >
           <span class="spec-dot" :style="{ background: spec.coreHex }" />
-          {{ spec.id }}
+          <span>{{ CELESTIAL_BODY_MAP[spec.id].nameZh }}</span>
         </button>
       </div>
       <span class="proto-hint">

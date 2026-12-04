@@ -176,16 +176,22 @@ function renderPosterBodyLabels(
   ]
 
   ctx.save()
-  ctx.font = '500 15px "IBM Plex Mono", ui-monospace, monospace'
+  const zhPosterLabelFont = '500 16px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+  const monoAuxFont = '400 11px "IBM Plex Mono", ui-monospace, monospace'
+  ctx.font = zhPosterLabelFont
   ctx.textBaseline = 'middle'
 
   for (const body of prioritized) {
     const sp = camera.worldToScreen(body.position.x, body.position.y)
     const bodyScreenR = Math.max(10, body.radius * zoom)
-    const labelText = `${body.id} · ${body.nameEn}`
-    const textW = ctx.measureText(labelText).width
-    const labelW = textW + 12
-    const labelH = 22
+    const labelText = body.nameZh
+    const auxCode = body.displayCode
+    ctx.font = zhPosterLabelFont
+    const zhW = ctx.measureText(labelText).width
+    ctx.font = monoAuxFont
+    const auxW = ctx.measureText(auxCode).width
+    const labelW = zhW + auxW + 18
+    const labelH = 26
 
     const tiers = [bodyScreenR + 20, bodyScreenR + 46, bodyScreenR + 74]
 
@@ -261,15 +267,20 @@ function renderPosterBodyLabels(
     }
 
     // Subtle dark pill backing so labels remain legible even over bright dust/trails
-    ctx.fillStyle = 'rgba(6, 7, 10, 0.68)'
+    ctx.fillStyle = 'rgba(6, 7, 10, 0.72)'
     ctx.fillRect(bestBox.x, bestBox.y, bestBox.w, bestBox.h)
     ctx.strokeStyle =
-      body.hierarchyRank === 0 ? 'rgba(229, 185, 138, 0.34)' : 'rgba(234, 231, 224, 0.14)'
+      body.hierarchyRank === 0 ? 'rgba(229, 185, 138, 0.38)' : 'rgba(234, 231, 224, 0.16)'
     ctx.lineWidth = 0.75
     ctx.strokeRect(bestBox.x, bestBox.y, bestBox.w, bestBox.h)
 
-    ctx.fillStyle = body.hierarchyRank === 0 ? '#F4F1EA' : 'rgba(234, 231, 224, 0.82)'
-    ctx.fillText(labelText, bestBox.x + 6, bestBox.y + bestBox.h * 0.5 + 0.5)
+    ctx.textAlign = 'left'
+    ctx.font = zhPosterLabelFont
+    ctx.fillStyle = body.hierarchyRank === 0 ? '#F4F1EA' : 'rgba(234, 231, 224, 0.88)'
+    ctx.fillText(labelText, bestBox.x + 7, bestBox.y + bestBox.h * 0.5 + 0.5)
+    ctx.font = monoAuxFont
+    ctx.fillStyle = 'rgba(234, 231, 224, 0.48)'
+    ctx.fillText(auxCode, bestBox.x + 12 + zhW, bestBox.y + bestBox.h * 0.5 + 1)
   }
 
   ctx.restore()
@@ -602,9 +613,9 @@ export async function renderPersonalGravityPoster(
   }
   const pullsY = boxY + boxH + (statement ? 108 : 54)
   const pullRoles: { role: string; key: keyof typeof gravityLabels }[] = [
-    { role: 'PRIMARY PULL', key: 'primary' },
-    { role: 'SECONDARY PULL', key: 'secondary' },
-    { role: 'HIDDEN PULL', key: 'hidden' },
+    { role: '核心主引力', key: 'primary' },
+    { role: '次级引力', key: 'secondary' },
+    { role: '潜流引力', key: 'hidden' },
   ]
   const colGap = 20
   const colW = (boxW - colGap * 2) / 3
@@ -632,18 +643,21 @@ export async function renderPersonalGravityPoster(
     ctx.arc(cardX + 20, pullsY + 28, 5, 0, Math.PI * 2)
     ctx.fill()
 
-    ctx.fillStyle = 'rgba(234, 231, 224, 0.52)'
-    ctx.font = `400 13px ${monoFont}`
+    ctx.fillStyle = 'rgba(234, 231, 224, 0.6)'
+    ctx.font = `400 14px ${zhFont}`
     ctx.fillText(item.role, cardX + 34, pullsY + 33)
 
     ctx.fillStyle = '#F4F1EA'
-    ctx.font = `500 20px ${displayFont}`
-    ctx.fillText(label.shareTag, cardX + 18, pullsY + 72)
+    ctx.font = `500 25px ${zhFont}`
+    ctx.fillText(label.nameZh, cardX + 18, pullsY + 74)
 
-    ctx.fillStyle = 'rgba(234, 231, 224, 0.65)'
-    ctx.font = `400 16px ${zhFont}`
-    const subText = scorePct !== null ? `${label.nameZh} · ${scorePct.toFixed(1)}%` : label.nameZh
-    ctx.fillText(subText, cardX + 18, pullsY + 102)
+    ctx.fillStyle = 'rgba(234, 231, 224, 0.56)'
+    ctx.font = `400 13.5px ${monoFont}`
+    const subText =
+      scorePct !== null
+        ? `${label.displayCode} · ${label.nameEn} · ${scorePct.toFixed(1)}%`
+        : `${label.displayCode} · ${label.nameEn}`
+    ctx.fillText(subText, cardX + 18, pullsY + 104, colW - 32)
   }
 
   // 6. Personalized 50–90 Char Portrait with Kinsoku Punctuation Rules (M6-04)

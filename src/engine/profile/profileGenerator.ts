@@ -148,7 +148,7 @@ export function generatePersonalGravityResult(
     version,
   )
 
-  const corePull = `主引力指向「${primaryLabel.nameZh} · ${primaryLabel.shareTag}」——${primaryLabel.description}次引力「${secondaryLabel.nameZh}」与潜流「${hiddenLabel.nameZh}」共同塑造着你的轨道层次。`
+  const corePull = `核心主引力指向「${primaryLabel.nameZh}」——${primaryLabel.description}次级引力「${secondaryLabel.nameZh}」与潜流引力「${hiddenLabel.nameZh}」共同塑造着你的轨道层次。`
   const innerTension = special ? special.copy : relationship.copy
   const gravityPortrait = version === PROFILE_RESULT_VERSION ? GravityPortraitEngine.generate({
     answers,

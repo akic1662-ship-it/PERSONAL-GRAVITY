@@ -166,9 +166,15 @@ function recomputeStableLabelSlots(
   const placedRects: ScreenRect[] = []
   const slots = new Map<string, StableLabelSlot>()
 
-  const padX = 16
-  const topSafe = 74
-  const bottomSafe = height - 78
+  const padX = isCompactViewport ? 14 : 18
+  const topSafe = isCompactViewport ? 94 : 74
+  const bottomSafe = isCompactViewport ? height - 86 : height - 78
+  const zhLabelFontPrimary = isCompactViewport
+    ? '500 11px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    : '500 12px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+  const zhLabelFontNormal = isCompactViewport
+    ? '400 10px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    : '400 11px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
 
   ctx.save()
   for (let i = 0; i < prioritized.length; i++) {
@@ -177,22 +183,22 @@ function recomputeStableLabelSlots(
     if (!c) continue
 
     const isPrimary = body.hierarchyRank === 0
-    const labelText = `${body.id} · ${body.nameEn}`
-    ctx.font = `${isPrimary ? '500' : '400'} 10px "IBM Plex Mono", monospace`
+    const labelText = body.nameZh
+    ctx.font = isPrimary ? zhLabelFontPrimary : zhLabelFontNormal
     const textW = ctx.measureText(labelText).width
-    const boxW = textW + 10
-    const boxH = isPrimary ? 24 : 14
+    const boxW = Math.max(46, textW + 14)
+    const boxH = isPrimary ? 28 : 17
 
     // Deterministic preferred starting bearing per body so each body owns a natural quadrant
     const preferredStart = (body.hierarchyRank * 3 + (body.position.x >= 0 ? 0 : 2)) % PRESET_LABEL_BEARINGS.length
-    const baseGap = c.r * 1.48 + (isPrimary ? 20 : 14)
+    const baseGap = c.r * 1.52 + (isPrimary ? (isCompactViewport ? 16 : 22) : (isCompactViewport ? 12 : 16))
 
     let bestSlot: StableLabelSlot | null = null
     let bestRect: ScreenRect | null = null
     let bestScore = Infinity
 
     for (let tier = 0; tier < 2; tier++) {
-      const dist = baseGap + tier * 22
+      const dist = baseGap + tier * (isCompactViewport ? 18 : 24)
       for (let step = 0; step < PRESET_LABEL_BEARINGS.length; step++) {
         const dIdx = (preferredStart + step) % PRESET_LABEL_BEARINGS.length
         const dir = PRESET_LABEL_BEARINGS[dIdx]!
@@ -214,7 +220,7 @@ function recomputeStableLabelSlots(
         if (ry + boxH > bottomSafe) score += (ry + boxH - bottomSafe) * 14
 
         for (let p = 0; p < placedRects.length; p++) {
-          const overlap = rectOverlapArea(rect, placedRects[p]!, 8)
+          const overlap = rectOverlapArea(rect, placedRects[p]!, isCompactViewport ? 6 : 10)
           if (overlap > 0) score += 1000 + overlap * 3
         }
 
@@ -282,6 +288,7 @@ export function renderBodyLabels(
 
   const { width, height } = camera.getViewport()
   const zoom = camera.state.zoom
+  const isCompactViewport = width < 720
   const viewportKey = `${Math.round(width)}x${Math.round(height)}`
   const zoomBucket = Math.round(zoom * 5)
 
@@ -298,6 +305,13 @@ export function renderBodyLabels(
   ctx.save()
   ctx.globalAlpha = Math.max(0, Math.min(1, alphaScale))
 
+  const zhFontPrimary = isCompactViewport
+    ? '500 11px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    : '500 12px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+  const zhFontNormal = isCompactViewport
+    ? '400 10px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    : '400 11px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+
   for (let i = 0; i < bodies.length; i++) {
     const body = bodies[i]!
     const isActive = body.selected || body.hovered
@@ -312,7 +326,7 @@ export function renderBodyLabels(
 
     const screenR = Math.max(5, body.radius * zoom)
     const isPrimary = body.hierarchyRank === 0
-    const labelText = `${body.id} · ${body.nameEn}`
+    const labelText = body.nameZh
     const showSub = isPrimary || isActive
 
     const anchorX = pos.x + slot.relAnchorX
@@ -329,28 +343,28 @@ export function renderBodyLabels(
       ctx.beginPath()
       ctx.moveTo(startX, startY)
       ctx.lineTo(endX, anchorY)
-      ctx.strokeStyle = hexToRgba(body.visual.coreColor, isActive ? 0.54 : isPrimary ? 0.24 : 0.16)
+      ctx.strokeStyle = hexToRgba(body.visual.coreColor, isActive ? 0.56 : isPrimary ? 0.28 : 0.18)
       ctx.lineWidth = 0.65
       ctx.stroke()
 
       // Subtle anchor dot at rim origin
-      ctx.fillStyle = hexToRgba(body.visual.coreColor, isActive ? 0.72 : 0.28)
+      ctx.fillStyle = hexToRgba(body.visual.coreColor, isActive ? 0.76 : 0.32)
       ctx.beginPath()
       ctx.arc(startX, startY, 1.3, 0, Math.PI * 2)
       ctx.fill()
     }
 
-    const textX = slot.align === 'left' ? anchorX + 2 : anchorX - 2
+    const textX = slot.align === 'left' ? anchorX + 3 : anchorX - 3
     ctx.textAlign = slot.align
     ctx.textBaseline = 'middle'
-    ctx.font = `${isActive || isPrimary ? '500' : '400'} 10px "IBM Plex Mono", monospace`
-    ctx.fillStyle = hexToRgba(body.visual.coreColor, isActive ? 0.96 : isPrimary ? 0.8 : 0.5)
+    ctx.font = isActive || isPrimary ? zhFontPrimary : zhFontNormal
+    ctx.fillStyle = hexToRgba(body.visual.coreColor, isActive ? 0.98 : isPrimary ? 0.9 : 0.68)
     ctx.fillText(labelText, textX, anchorY)
 
     if (showSub) {
-      ctx.font = '300 8.5px "IBM Plex Mono", monospace'
-      ctx.fillStyle = 'rgba(182, 186, 194, 0.52)'
-      ctx.fillText(`M ${body.mass.toFixed(0)}`, textX, anchorY + 12)
+      ctx.font = '400 8.5px "IBM Plex Mono", monospace'
+      ctx.fillStyle = 'rgba(182, 186, 194, 0.5)'
+      ctx.fillText(`${body.displayCode} · M ${body.mass.toFixed(0)}`, textX, anchorY + 13)
     }
   }
 

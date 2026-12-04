@@ -44,22 +44,22 @@ interface ScorePreset {
 const SCORE_PRESETS: readonly ScorePreset[] = [
   {
     id: 'default',
-    label: 'DEFAULT',
+    label: '默认分布',
     scores: { ...DEFAULT_DIMENSION_SCORES },
   },
   {
     id: 'meaning-peak',
-    label: 'ME PEAK',
+    label: '意义贡献主峰',
     scores: { AU: 52, CO: 60, CR: 55, AC: 48, SE: 64, EX: 58, ME: 98 },
   },
   {
     id: 'creation-peak',
-    label: 'CR PEAK',
+    label: '能力掌控主峰',
     scores: { AU: 68, CO: 54, CR: 99, AC: 62, SE: 44, EX: 86, ME: 58 },
   },
   {
     id: 'binary-twin',
-    label: 'CO+EX TWIN',
+    label: '联结×探索双核',
     scores: { AU: 56, CO: 94, CR: 52, AC: 49, SE: 54, EX: 91, ME: 60 },
   },
 ]
@@ -202,12 +202,12 @@ function submitSeed(): void {
           </div>
 
           <div class="scores-list">
-            <div v-for="cfg in CELESTIAL_BODY_CONFIGS" :key="cfg.id" class="score-item">
+            <div v-for="cfg in CELESTIAL_BODY_CONFIGS" :key="cfg.id" class="score-item" :title="cfg.meaning">
               <div class="score-label-row">
                 <span class="score-id-group">
                   <span class="score-dot" :style="{ backgroundColor: cfg.color }" />
-                  <span class="score-code">{{ cfg.id }}</span>
                   <span class="score-zh">{{ cfg.nameZh }}</span>
+                  <span class="score-code">{{ cfg.displayCode }}</span>
                 </span>
                 <span class="score-num">{{ dimensionScores[cfg.id] }}</span>
               </div>
@@ -219,7 +219,7 @@ function submitSeed(): void {
                 max="100"
                 step="1"
                 :value="dimensionScores[cfg.id]"
-                :aria-label="`${cfg.nameEn} score`"
+                :aria-label="`${cfg.nameZh} (${cfg.displayCode}) 权重`"
                 @input="onScoreInput(cfg.id, $event)"
               />
             </div>

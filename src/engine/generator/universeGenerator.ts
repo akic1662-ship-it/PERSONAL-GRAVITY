@@ -791,6 +791,7 @@ export function createBodyFromSnapshot(
   const speed = Math.hypot(snapshot.velocity.x, snapshot.velocity.y)
   return {
     id: config.id,
+    displayCode: config.displayCode,
     nameEn: config.nameEn,
     nameZh: config.nameZh,
     meaning: config.meaning,

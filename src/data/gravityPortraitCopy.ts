@@ -2,11 +2,11 @@ import type { BehaviorSignalId, GravityPortraitModuleId, OptionId } from '../typ
 import type { CelestialBodyId } from '../types/universe'
 
 export const PORTRAIT_SECTIONS: Record<GravityPortraitModuleId, readonly [string, string]> = {
-  center: ['CENTER OF GRAVITY · 你的引力中心', 'What holds your universe together?'],
-  orbit: ['ORBITAL PATTERN · 你的运行轨迹', 'Where does your energy go?'],
-  tension: ['GRAVITATIONAL TENSION · 你的引力冲突', 'What pulls you in different directions?'],
-  outer: ['OUTER ORBIT · 你的外围轨道', 'What has been left at the edges?'],
-  next: ['NEXT TRAJECTORY · 你想驶向的轨道', 'Where do you want your universe to move?'],
+  center: ['你的引力中心', 'CENTER OF GRAVITY'],
+  orbit: ['你的运行轨迹', 'ORBITAL PATTERN'],
+  tension: ['你的引力冲突', 'GRAVITATIONAL TENSION'],
+  outer: ['你的外围轨道', 'OUTER ORBIT'],
+  next: ['你想驶向的轨道', 'NEXT TRAJECTORY'],
 }
 
 export const VALUE_COPY: Record<CelestialBodyId, {
@@ -15,13 +15,13 @@ export const VALUE_COPY: Record<CelestialBodyId, {
   want: string
   next: string
 }> = {
-  AU: { name: '自主引力', center: '由自己决定生活的走向', want: '可以自己安排的时间与决定权', next: '把更多生活决定放回自己的轨道' },
-  CO: { name: '联结引力', center: '维系长久而深的联结', want: '和重要的人共享的日常', next: '让重要的人留在我能持续陪伴的轨道里' },
-  CR: { name: '创造引力', center: '把自己的想法做成作品', want: '能持续动手和表达的空间', next: '让更多只有我能表达的想法进入创作轨道' },
-  AC: { name: '成就引力', center: '完成曾经以为做不到的事', want: '能检验自己能力边界的挑战', next: '把曾经做不到的事纳入下一段轨道' },
-  SE: { name: '安全引力', center: '建立可以依靠的稳定生活', want: '可预期的日常与能保留的生活支点', next: '让下一段轨道有能长期依靠的节奏' },
-  EX: { name: '探索引力', center: '让新的可能性进入生活', want: '能亲身尝试的新经验', next: '把曾经只敢想象的地方纳入我的航线' },
-  ME: { name: '意义引力', center: '把精力给自己认可的事', want: '能感到投入有价值的行动', next: '让每一次投入更接近我认可的生活轨道' },
+  AU: { name: '自主选择引力', center: '由自己决定生活的走向', want: '自己安排的时间与决定权', next: '把更多生活决定放回自己的轨道' },
+  CO: { name: '亲密联结引力', center: '维系长久而深的联结', want: '和重要的人共享的日常', next: '让重要的人留在我能持续陪伴的轨道里' },
+  CR: { name: '能力掌控引力', center: '把想法打磨成满意的作品', want: '持续精进与掌控的空间', next: '让更多亲手打磨的能力与作品进入轨道' },
+  AC: { name: '价值认可引力', center: '做出有分量且被看见的成果', want: '能证明自身价值的突破', next: '让真正有分量的突破与肯定进入下一段轨道' },
+  SE: { name: '安全稳定引力', center: '建立可以依靠的稳定生活', want: '可预期且稳固的生活支点', next: '让下一段轨道有能长期依靠的节奏' },
+  EX: { name: '未知探索引力', center: '让新的可能性进入生活', want: '能亲身尝试的新经验', next: '把曾经只敢想象的地方纳入我的航线' },
+  ME: { name: '意义贡献引力', center: '把精力给契合信念的事', want: '有长远价值与回响的投入', next: '让每一次投入更接近我认可的价值与贡献' },
 }
 
 export const THOUGHT_COPY: Partial<Record<OptionId, string>> = {
