@@ -1,0 +1,39 @@
+# Paid service: review Render's displayed price before creating resources.
+# One Node process and one persistent private disk; never use the Free plan.
+services:
+  - type: web
+    name: personal-gravity-api
+    runtime: node
+    plan: starter
+    region: singapore
+    branch: main
+    numInstances: 1
+    buildCommand: npm ci --include=dev && npm run build:api
+    startCommand: npm run start:api
+    healthCheckPath: /healthz
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: SHARE_HOST
+        value: 0.0.0.0
+      - key: SHARE_TLS_TERMINATION
+        value: render
+      - key: PAIRING_WEB_ORIGIN
+        value: https://personal-gravity-weld.vercel.app
+      - key: SHARE_STORE_PATH
+        value: /var/data/shares.json
+      - key: PAIRING_STORE_PATH
+        value: /var/data/pairing.json
+      - key: PAIRING_REMOVALS_PATH
+        value: /var/data/pairing.json.removals
+      - key: SHARE_RATE_LIMIT
+        value: "180"
+      - key: SHARE_GLOBAL_RATE_LIMIT
+        value: "2400"
+    disk:
+      name: gravity-private-data
+      mountPath: /var/data
+      sizeGB: 1

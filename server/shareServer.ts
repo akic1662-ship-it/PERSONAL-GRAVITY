@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import { PairingError, PairingStore } from './pairingStore'
 
-const PORT = Number(process.env.SHARE_PORT || 8787)
+const PORT = Number(process.env.SHARE_PORT || process.env.PORT || 8787)
 const HOST = process.env.SHARE_HOST || '127.0.0.1'
 const DATA_PATH = resolve(process.cwd(), process.env.SHARE_STORE_PATH || 'server/data/shares.json')
 const MAX_BODY_BYTES = 32 * 1024 // 32 KB ceiling
@@ -14,12 +14,22 @@ const PAIRING_PATH = resolve(process.cwd(), process.env.PAIRING_STORE_PATH || 's
 const REMOVALS_PATH = process.env.PAIRING_REMOVALS_PATH || PAIRING_PATH + '.removals'
 const tlsCert = process.env.SHARE_TLS_CERT_FILE
 const tlsKey = process.env.SHARE_TLS_KEY_FILE
+const tlsTermination = process.env.SHARE_TLS_TERMINATION || 'direct'
+const renderProxy = tlsTermination === 'render'
 if (process.env.NODE_ENV === 'production') checkProductionConfiguration()
 cleanAtlasStores(DATA_PATH, PAIRING_PATH, REMOVALS_PATH)
 const pairing = new PairingStore(PAIRING_PATH, REMOVALS_PATH)
 
 function checkProductionConfiguration(): void {
-  if (!tlsCert || !tlsKey) throw new Error('Production requires TLS certificate and private key files.')
+  if (!['direct', 'render'].includes(tlsTermination)) throw new Error('Unsupported TLS termination mode.')
+  if (renderProxy) {
+    if (process.env.RENDER !== 'true' || !process.env.RENDER_EXTERNAL_URL ||
+        new URL(process.env.RENDER_EXTERNAL_URL).protocol !== 'https:' || tlsCert || tlsKey) {
+      throw new Error('Render proxy mode requires the managed Render HTTPS environment and no local TLS keys.')
+    }
+  } else if (!tlsCert || !tlsKey) {
+    throw new Error('Production requires TLS certificate and private key files.')
+  }
   const origin = process.env.PAIRING_WEB_ORIGIN
   if (!origin || new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
     throw new Error('Production requires a single exact HTTPS PAIRING_WEB_ORIGIN.')
@@ -102,6 +112,15 @@ export function createShareHttpServer(pairStore: PairingStore = pairing) {
     try {
       const method = req.method || 'GET'
       const path = new URL(req.url || '/', 'http://request.invalid').pathname
+      if (path === '/healthz' && (method === 'GET' || method === 'HEAD')) {
+        sendJson(res, 200, { status: 'ok' })
+        return
+      }
+      // Only Render's private upstream connection may use HTTP in this opt-in mode.
+      if (renderProxy && req.headers['x-forwarded-proto'] !== 'https') {
+        sendJson(res, 400, { error: 'HTTPS_REQUIRED' })
+        return
+      }
       if (path.startsWith('/api/')) {
         const retry = limit(req.socket.remoteAddress ?? '')
         if (retry) {
