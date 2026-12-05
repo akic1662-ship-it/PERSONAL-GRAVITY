@@ -10,8 +10,8 @@ export class PairingError extends Error {
 }
 
 type Row = { participantHash: string; connection: Connection | null; removal?: ParticipantRemoval }
-type RemovalLedger = Record<string, ParticipantRemoval>
-type StoredInvitation = Invitation & { manageHash: string; participants: Row[] }
+export type RemovalLedger = Record<string, ParticipantRemoval>
+export type StoredInvitation = Invitation & { manageHash: string; participants: Row[] }
 const id = () => randomBytes(18).toString('base64url')
 const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 export const newManageToken = () => randomBytes(32).toString('base64url')
@@ -80,15 +80,22 @@ function persistJson(path: string, data: unknown): void {
   } finally { rmSync(temporary, { force: true }) }
 }
 
+export interface PairingPersistence {
+  read(): StoredInvitation[]
+  ledger(): RemovalLedger
+  write(rows: StoredInvitation[]): void
+  writeLedger(ledger: RemovalLedger): void
+}
+
 export class PairingStore {
-  constructor(private readonly path: string, private readonly ledgerPath = `${path}.removals`) {}
+  constructor(private readonly path: string, private readonly ledgerPath = `${path}.removals`, private readonly persistence?: PairingPersistence) {}
 
   private ledger(): RemovalLedger {
-    return existsSync(this.ledgerPath) ? JSON.parse(readFileSync(this.ledgerPath, 'utf8')) : {}
+    return this.persistence ? this.persistence.ledger() : existsSync(this.ledgerPath) ? JSON.parse(readFileSync(this.ledgerPath, 'utf8')) : {}
   }
 
   private read(): StoredInvitation[] {
-    const rows: StoredInvitation[] = existsSync(this.path) ? JSON.parse(readFileSync(this.path, 'utf8')) : []
+    const rows: StoredInvitation[] = this.persistence ? this.persistence.read() : existsSync(this.path) ? JSON.parse(readFileSync(this.path, 'utf8')) : []
     const removed = this.ledger()
     for (const invite of rows) {
       for (const row of invite.participants) {
@@ -103,14 +110,20 @@ export class PairingStore {
   }
 
   private write(rows: StoredInvitation[]): void {
-    persistJson(this.path, rows)
+    if (this.persistence) this.persistence.write(rows)
+    else persistJson(this.path, rows)
+  }
+
+  private writeLedger(ledger: RemovalLedger): void {
+    if (this.persistence) this.persistence.writeLedger(ledger)
+    else persistJson(this.ledgerPath, ledger)
   }
 
   private erase(rows: StoredInvitation[], invite: StoredInvitation, row: Row, removal: ParticipantRemoval): void {
     const ledger = this.ledger()
     ledger[`${invite.invitationId}:${row.participantHash}`] = row.removal ?? removal
     // Commit denial first so replay or recovery cannot expose an older copy.
-    persistJson(this.ledgerPath, ledger)
+    this.writeLedger(ledger)
     row.removal = ledger[`${invite.invitationId}:${row.participantHash}`]
     row.connection = null
     this.write(rows)
@@ -147,7 +160,7 @@ export class PairingStore {
     const {rows,invite}=this.authorized(invitationId,token)
     const ledger=this.ledger()
     ledger[`${invitationId}:*`]='withdrawn'
-    persistJson(this.ledgerPath,ledger)
+    this.writeLedger(ledger)
     this.write(rows.filter(row=>row.invitationId!==invite.invitationId))
   }
 

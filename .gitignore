@@ -25,3 +25,7 @@ server/data/
 *.sw?
 
 dist-server/
+
+# Generated CloudBase deployment packages and private deployment configuration
+.cloudbase-build/
+cloudbaserc.*.local.json

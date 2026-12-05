@@ -11,9 +11,11 @@
     "test": "node scripts/runTs.mjs scripts/testAtlas.ts && node scripts/runTs.mjs scripts/testQuestionnairePresentation.ts && node scripts/runTs.mjs scripts/testProductJourneyCopy.ts && node scripts/runTs.mjs scripts/testContentCopyUpdate.ts && node scripts/testLocalDataReset.mjs",
     "build:api": "vite build --ssr server/shareServer.ts --outDir dist-server",
     "start:api": "node dist-server/shareServer.js",
-    "test:pairing": "npm run build:api && node scripts/runTs.mjs scripts/testPairingProduction.ts && node scripts/runTs.mjs scripts/testRenderDeployment.ts"
+    "test:pairing": "npm run build:api && node scripts/runTs.mjs scripts/testPairingProduction.ts && node scripts/runTs.mjs scripts/testRenderDeployment.ts && node scripts/runTs.mjs scripts/testCloudbasePairing.ts",
+    "build:cloudbase": "node scripts/buildCloudbase.mjs"
   },
   "dependencies": {
+    "@cloudbase/node-sdk": "^4.2.1",
     "pixi.js": "^8.23.0",
     "vue": "^3.5.46"
   },

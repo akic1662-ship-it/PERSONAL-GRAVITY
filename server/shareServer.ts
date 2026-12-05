@@ -4,6 +4,7 @@ import { createServer as createHttpsServer } from 'node:https'
 import { readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import { PairingError, PairingStore } from './pairingStore'
+import { createCloudbasePairingStore, type PairingApi } from './cloudbasePairingStore'
 
 const PORT = Number(process.env.SHARE_PORT || process.env.PORT || 8787)
 const HOST = process.env.SHARE_HOST || '127.0.0.1'
@@ -16,13 +17,19 @@ const tlsCert = process.env.SHARE_TLS_CERT_FILE
 const tlsKey = process.env.SHARE_TLS_KEY_FILE
 const tlsTermination = process.env.SHARE_TLS_TERMINATION || 'direct'
 const renderProxy = tlsTermination === 'render'
+const cloudbaseProxy = tlsTermination === 'cloudbase'
+const cloudbaseStorage = process.env.PAIRING_STORAGE === 'cloudbase'
 if (process.env.NODE_ENV === 'production') checkProductionConfiguration()
-cleanAtlasStores(DATA_PATH, PAIRING_PATH, REMOVALS_PATH)
-const pairing = new PairingStore(PAIRING_PATH, REMOVALS_PATH)
+if (!cloudbaseStorage) cleanAtlasStores(DATA_PATH, PAIRING_PATH, REMOVALS_PATH)
+const pairing: PairingApi = cloudbaseStorage ? createCloudbasePairingStore() : new PairingStore(PAIRING_PATH, REMOVALS_PATH)
 
 function checkProductionConfiguration(): void {
-  if (!['direct', 'render'].includes(tlsTermination)) throw new Error('Unsupported TLS termination mode.')
-  if (renderProxy) {
+  if (!['direct', 'render', 'cloudbase'].includes(tlsTermination)) throw new Error('Unsupported TLS termination mode.')
+  if (cloudbaseProxy) {
+    if (!cloudbaseStorage || !process.env.TCB_ENV || !process.env.CLOUDBASE_APIKEY || tlsCert || tlsKey || HOST !== '0.0.0.0' || PORT !== 9000) {
+      throw new Error('CloudBase requires private PostgreSQL storage, explicit runtime credentials and port 9000.')
+    }
+  } else if (renderProxy) {
     if (process.env.RENDER !== 'true' || !process.env.RENDER_EXTERNAL_URL ||
         new URL(process.env.RENDER_EXTERNAL_URL).protocol !== 'https:' || tlsCert || tlsKey) {
       throw new Error('Render proxy mode requires the managed Render HTTPS environment and no local TLS keys.')
@@ -34,6 +41,7 @@ function checkProductionConfiguration(): void {
   if (!origin || new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
     throw new Error('Production requires a single exact HTTPS PAIRING_WEB_ORIGIN.')
   }
+  if (cloudbaseStorage) return
   const paths = ['SHARE_STORE_PATH', 'PAIRING_STORE_PATH', 'PAIRING_REMOVALS_PATH'].map((name) => process.env[name])
   if (paths.some((path) => !path || !isAbsolute(path)) || new Set(paths.map((path) => resolve(path ?? ''))).size !== paths.length) {
     throw new Error('Production requires separate absolute paths for the share store, pairing store and removal ledger.')
@@ -106,7 +114,7 @@ function extractBearerToken(req: IncomingMessage): string {
   return ''
 }
 
-export function createShareHttpServer(pairStore: PairingStore = pairing) {
+export function createShareHttpServer(pairStore: PairingApi = pairing) {
   const limit = requestLimiter()
   async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
@@ -116,13 +124,13 @@ export function createShareHttpServer(pairStore: PairingStore = pairing) {
         sendJson(res, 200, { status: 'ok' })
         return
       }
-      // Only Render's private upstream connection may use HTTP in this opt-in mode.
-      if (renderProxy && req.headers['x-forwarded-proto'] !== 'https') {
+      // Managed platforms terminate TLS before the private upstream connection.
+      if ((renderProxy || cloudbaseProxy) && req.headers['x-forwarded-proto'] !== 'https') {
         sendJson(res, 400, { error: 'HTTPS_REQUIRED' })
         return
       }
       if (path.startsWith('/api/')) {
-        const retry = limit(req.socket.remoteAddress ?? '')
+        const retry = limit(cloudbaseProxy ? String(req.headers['x-real-ip'] || req.socket.remoteAddress || '') : req.socket.remoteAddress ?? '')
         if (retry) {
           res.setHeader('Retry-After', retry)
           sendJson(res, 429, { error: '请求过于频繁，请稍后再试。' })
@@ -152,7 +160,7 @@ export function createShareHttpServer(pairStore: PairingStore = pairing) {
           return
         }
         if (method === 'POST' && path === '/api/invitations') {
-          sendJson(res, 201, pairStore.create(await readJsonBody(req)))
+          sendJson(res, 201, await pairStore.create(await readJsonBody(req)))
           return
         }
         const match = path.match(/^\/api\/invitations\/([\w-]{24})(?:\/(participant|participants|close)(?:\/(PG-R-[\w-]{24}))?)?$/)
@@ -162,42 +170,42 @@ export function createShareHttpServer(pairStore: PairingStore = pairing) {
           const relationshipId = match[3]
           const token = extractBearerToken(req)
           if (method === 'DELETE' && !route) {
-            pairStore.revokeInvitation(invitationId, token)
+            await pairStore.revokeInvitation(invitationId, token)
             sendJson(res, 200, { ok: true })
             return
           }
           if (method === 'GET' && !route) {
-            sendJson(res, 200, pairStore.get(invitationId))
+            sendJson(res, 200, await pairStore.get(invitationId))
             return
           }
           if (route === 'participant' && !relationshipId) {
             if (method === 'GET') {
-              sendJson(res, 200, pairStore.participant(invitationId, token))
+              sendJson(res, 200, await pairStore.participant(invitationId, token))
               return
             }
             if (method === 'DELETE') {
-              pairStore.withdraw(invitationId, token)
+              await pairStore.withdraw(invitationId, token)
               sendJson(res, 200, { ok: true })
               return
             }
             if (method === 'POST') {
-              sendJson(res, 200, pairStore.register(invitationId, token, await readJsonBody(req)))
+              sendJson(res, 200, await pairStore.register(invitationId, token, await readJsonBody(req)))
               return
             }
           }
           if (route === 'participants') {
             if (method === 'GET' && !relationshipId) {
-              sendJson(res, 200, pairStore.list(invitationId, token))
+              sendJson(res, 200, await pairStore.list(invitationId, token))
               return
             }
             if (method === 'DELETE' && relationshipId) {
-              pairStore.remove(invitationId, token, relationshipId)
+              await pairStore.remove(invitationId, token, relationshipId)
               sendJson(res, 200, { ok: true })
               return
             }
           }
           if (method === 'POST' && route === 'close' && !relationshipId) {
-            sendJson(res, 200, pairStore.close(invitationId, token))
+            sendJson(res, 200, await pairStore.close(invitationId, token))
             return
           }
         }
@@ -243,7 +251,7 @@ export function createShareHttpServer(pairStore: PairingStore = pairing) {
 
 const isDirectRun =
   process.argv[1] &&
-  (/shareServer\.(ts|js|mjs)$/.test(process.argv[1]) || process.argv[2]?.endsWith('shareServer.ts'))
+  (/shareServer\.(ts|js|mjs|cjs)$/.test(process.argv[1]) || process.argv[2]?.endsWith('shareServer.ts'))
 
 if (isDirectRun) {
   if (process.env.NODE_ENV === 'production') checkProductionConfiguration()
