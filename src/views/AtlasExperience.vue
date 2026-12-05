@@ -603,7 +603,6 @@ onBeforeUnmount(() => {
   </section>
   <div v-if="view === 'result' && revealing && revealProgress < 0.8" class="atlas-reveal-status" role="status">
     <p>{{ revealLabels[revealStage] ?? "你的个人宇宙正在显现" }}</p>
-    <button @click="sim?.skipReveal()">跳过生成动效</button>
   </div>
   <template v-if="view === 'result' && report">
       <section class="atlas-cosmos" :style="{ opacity: revealProgress }">
@@ -1282,7 +1281,6 @@ fieldset {
 .atlas-synthesis-ring {position:absolute;top:50%;left:50%;width:var(--ring-size);height:var(--ring-size);border:1px solid #e5b98a40;border-radius:50%;transform:translate(-50%,-50%);animation:atlas-ring-reveal var(--motion-synthesis,1700ms) ease both}
 .atlas-synthesis-core {position:absolute;top:50%;left:50%;width:90px;height:90px;background:radial-gradient(circle,#fff9,#e5b98a33 35%,transparent 70%);transform:translate(-50%,-50%);animation:atlas-core-reveal var(--motion-synthesis,1700ms) ease both}
 .atlas-reveal-status {position:fixed;z-index:10;inset:40% 12% auto;text-align:center;pointer-events:none}
-.atlas-reveal-status button {pointer-events:auto}
 @keyframes atlas-content-in {from{opacity:0}to{opacity:1}}
 @keyframes atlas-option-wave {from{transform:translate(-50%,-50%) scale(.3);opacity:.9}to{transform:translate(-50%,-50%) scale(24);opacity:0}}
 @keyframes atlas-signal-converge {from{transform:rotate(var(--signal-angle)) translateX(150px);opacity:.2}60%{opacity:1}to{transform:rotate(calc(var(--signal-angle) + 65deg)) translateX(0);opacity:.4}}
