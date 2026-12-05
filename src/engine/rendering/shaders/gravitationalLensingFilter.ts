@@ -79,20 +79,11 @@ void main() {
   vec2 baseUV = vTextureCoord + totalShift * frameToInput;
   vec4 sampleCol = texture(uTexture, clamp(baseUV, uInputClamp.xy, uInputClamp.zw));
 
-  // Whisper-subtle gravitational spectral dispersion along strong deflection edges
-  if (shiftLen > 0.0035) {
-    vec2 chromaOffset = totalShift * 0.09 * frameToInput;
-    float rCh = texture(uTexture, clamp(baseUV + chromaOffset, uInputClamp.xy, uInputClamp.zw)).r;
-    float bCh = texture(uTexture, clamp(baseUV - chromaOffset, uInputClamp.xy, uInputClamp.zw)).b;
-    sampleCol.r = mix(sampleCol.r, rCh, 0.42);
-    sampleCol.b = mix(sampleCol.b, bCh, 0.42);
-  }
-
-  // Restrained warm mineral Einstein-ring refraction highlight (premultiplied alpha safe)
-  vec3 lensTint = vec3(0.92, 0.87, 0.79);
-  float glow = min(0.18, ringGlow);
+  // Whisper-subtle dreamy lavender-rose refraction sheen (zero rainbow RGB split)
+  vec3 lensTint = vec3(0.76, 0.70, 0.86);
+  float glow = min(0.04, ringGlow * 0.24);
   vec3 finalRgb = sampleCol.rgb + lensTint * glow;
-  float finalA = min(1.0, sampleCol.a + glow * 0.65);
+  float finalA = min(1.0, sampleCol.a + glow * 0.45);
 
   finalColor = vec4(finalRgb, finalA);
 }
