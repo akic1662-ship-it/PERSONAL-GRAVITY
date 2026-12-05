@@ -67,8 +67,8 @@ const reducedMotion = window.matchMedia(
   "(prefers-reduced-motion: reduce)",
 ).matches;
 const motionStyle = getTestMotionCssVars(DEFAULT_MOTION_CONFIG, reducedMotion);
-const pulse = ref<{ id: AtlasOptionId; x: number; y: number; serial: number } | null>(null);
-const pointerOrigin = ref<{ id: AtlasOptionId; x: number; y: number } | null>(null);
+const pulse = ref<{ id: AtlasOptionId; x: number; y: number; targetX: number; targetY: number; serial: number } | null>(null);
+const pointerOrigin = ref<{ id: AtlasOptionId; x: number; y: number; targetX: number; targetY: number } | null>(null);
 const exiting = ref(false), synthesizing = ref(false), homeExiting = ref(false);
 const revealProgress = ref(1), revealing = ref(false), revealStage = ref("");
 let disposed = false;
@@ -81,14 +81,18 @@ function delay(ms: number) {
   });
 }
 function rememberOrigin(event: PointerEvent, id: AtlasOptionId) {
+  if (locked.value) return;
   const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  pointerOrigin.value = { id, x: event.clientX - box.left, y: event.clientY - box.top };
+  const target = (event.currentTarget as HTMLElement).querySelector("input")!.getBoundingClientRect();
+  pointerOrigin.value = { id, x: event.clientX - box.left, y: event.clientY - box.top,
+    targetX: target.left + target.width / 2 - box.left, targetY: target.top + target.height / 2 - box.top };
+  // Press feedback must also play when the selected answer stays the same.
+  selectionFeedback(id);
 }
 function selectionFeedback(id: AtlasOptionId) {
   if (locked.value || reducedMotion) return;
-  const point = pointerOrigin.value?.id === id ? pointerOrigin.value : { x: 30, y: 30 };
-  pulse.value = { id, x: point.x, y: point.y, serial: (pulse.value?.serial ?? 0) + 1 };
-  pointerOrigin.value = null;
+  const point = pointerOrigin.value?.id === id ? pointerOrigin.value : { x: 30, y: 30, targetX: 30, targetY: 30 };
+  pulse.value = { id, x: point.x, y: point.y, targetX: point.targetX, targetY: point.targetY, serial: (pulse.value?.serial ?? 0) + 1 };
 }
 function telemetry(next: SimulationTelemetry) {
   revealing.value = next.reveal.isActive;
@@ -569,8 +573,12 @@ onBeforeUnmount(() => {
             name="answer"
             :value="option.optionId"
             @change="selectionFeedback(option.optionId)"
+            @keydown.space="selectionFeedback(option.optionId)"
           />
           <span v-if="pulse?.id === option.optionId" :key="pulse.serial" class="atlas-option-wave" aria-hidden="true" :style="{ left: pulse.x + 'px', top: pulse.y + 'px' }" />
+          <span v-if="pulse?.id === option.optionId" :key="'motes-' + pulse.serial" class="atlas-option-motes" aria-hidden="true" :style="{ left: pulse.targetX + 'px', top: pulse.targetY + 'px' }">
+            <i v-for="n in 12" :key="n" :style="{ '--mote-angle': ((n - 1) * 30) + 'deg', '--mote-delay': (n * 6) + 'ms' }" />
+          </span>
           <span class="atlas-letter">{{ index + 1 }}</span><span>{{
             option.optionText
           }}</span>
@@ -1266,9 +1274,9 @@ fieldset {
  transition:border-color var(--motion-selection,340ms) ease,background-color var(--motion-selection,340ms) ease,box-shadow var(--motion-selection,340ms) ease;
  animation:atlas-content-in var(--motion-question-enter,350ms) ease-out var(--option-delay,0ms) both;
 }
-.atlas-option > :not(.atlas-option-wave) {position:relative;z-index:1}
+.atlas-option > :not(.atlas-option-wave):not(.atlas-option-motes) {position:relative;z-index:1}
 .atlas-option.chosen {box-shadow:inset 3px 0 0 #e5b98a,0 0 24px #e5b98a12}
-.atlas-option-wave {position:absolute;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,#e5b98a60,transparent 70%);pointer-events:none;animation:atlas-option-wave var(--motion-selection,340ms) ease-out forwards}
+.atlas-option-wave {position:absolute;width:26px;height:26px;border-radius:50%;border:.25px solid #f8d9ae99;box-sizing:border-box;background:radial-gradient(circle,#ffe8c766,#e5b98a33 45%,transparent 72%);z-index:0;pointer-events:none;animation:atlas-option-wave var(--motion-selection,340ms) ease-out forwards}
 .atlas-question-enter {animation:atlas-content-in var(--motion-question-enter,350ms) ease-out both}
 .atlas-scenario.atlas-question-enter {animation-delay:45ms}
 .atlas-test.is-exiting fieldset,.atlas-test.is-exiting .atlas-scenario,.atlas-test.is-exiting h1 {opacity:0;transition:opacity 200ms ease}
@@ -1314,4 +1322,15 @@ fieldset {
 .atlas button {transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease,box-shadow 160ms ease}
 .atlas button:active:not(:disabled) {box-shadow:inset 0 0 0 1px #e5b98a66}
 @media(prefers-reduced-motion:reduce) {.atlas button,.atlas-home.home-exiting{transition:none}}
+</style>
+
+<style scoped>
+.atlas-option-motes {position:absolute;z-index:2;pointer-events:none}
+.atlas-option-motes i {position:absolute;width:2px;height:2px;border-radius:50%;background:#f1d7b4;box-shadow:0 0 5px #e5b98a99;animation:atlas-mote-converge var(--motion-selection,340ms) ease-out var(--mote-delay,0ms) both}
+@keyframes atlas-mote-converge {
+ from {transform:rotate(var(--mote-angle)) translateX(54px);opacity:0}
+ 20% {opacity:.95}
+ to {transform:rotate(calc(var(--mote-angle) + 35deg)) translateX(0);opacity:0}
+}
+@media(prefers-reduced-motion:reduce) {.atlas-option-motes {display:none}}
 </style>
