@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>清空本机记录 · PERSONAL GRAVITY</title>
+<style>
+:root{color-scheme:dark;font-family:"Noto Sans SC",system-ui,sans-serif;background:#080a0f;color:#e4e5e8}body{margin:0;min-height:100dvh;display:grid;place-items:center}main{box-sizing:border-box;width:min(560px,100%);padding:32px 24px}small{color:#c5a987;letter-spacing:.12em;font-size:11px}h1{font-size:26px;font-weight:500;margin:28px 0 20px}p{font-size:14px;line-height:1.9;color:#969da9}button,a{display:inline-block;box-sizing:border-box;min-height:44px;padding:12px 18px;margin:12px 12px 0 0;border:1px solid #d9dce2;border-radius:2px;background:#d9dce2;color:#080a0f;font:inherit;font-size:14px;text-decoration:none;cursor:pointer}button:disabled{opacity:.5;cursor:default}a{background:transparent;color:#e4e5e8}a[hidden]{display:none}:focus-visible{outline:2px solid #c5a987;outline-offset:4px}
+</style>
+</head>
+<body><main>
+<small>PERSONAL GRAVITY · LOCAL DATA RESET</small>
+<h1>清空本机旧记录</h1>
+<p>移除当前浏览器中的答题进度、个人画像、主题曲选择、邀请管理与参与凭证、配对收藏和旧版本缓存。界面偏好及同一域名下其他应用的数据会保留。</p>
+<p>请先关闭其他旧星图标签页，避免它们回写旧记录。此操作只作用于当前浏览器；云端记录需要在服务器端单独清理。</p>
+<button id="clear-records" type="button">清空本机旧记录</button>
+<a id="return-home" href="./" hidden>返回首页，重新观测 →</a>
+<p id="cleanup-status" role="status" aria-live="polite"></p>
+</main><script type="module" src="./clear-data.js"></script></body></html>

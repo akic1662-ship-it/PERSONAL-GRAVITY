@@ -65,6 +65,14 @@ jobs:
                   assert "personal-gravity-atlas-21" in bundle, "Waiting for Atlas deployment"
                   assert "A4Q" in bundle, "Missing current question IDs"
                   assert "3.0-candidate" not in bundle, "Obsolete questionnaire is bundled"
+                  reset_url = urllib.parse.urljoin(site, "clear-data.html")
+                  with urllib.request.urlopen(reset_url, timeout=20) as response:
+                      assert response.status == 200
+                      assert 'id="clear-records"' in response.read().decode("utf-8")
+                  with urllib.request.urlopen(urllib.parse.urljoin(site, "clear-data.js"), timeout=20) as response:
+                      assert response.status == 200
+                      assert "isPersonalGravityBusinessKey" in response.read().decode("utf-8")
+                  print("PASS public scoped data-reset page and module:", reset_url)
                   print("PASS public HTTP 200 and current Atlas 21-question application")
                   print("Public website:", site)
                   print("Verified application:", bundle_url)
