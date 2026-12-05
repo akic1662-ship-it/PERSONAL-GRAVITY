@@ -582,10 +582,10 @@ export class PixiCosmicLayer {
         const baseG = 10 + cloudDensity * (15 + (1 - hueMix) * 22) + scatter * (24 + (1 - hueMix) * 24) + warmGold * 18
         const baseB = 22 + cloudDensity * (34 + (1 - hueMix) * 18) + scatter * (46 + (1 - hueMix) * 20) + warmGold * 10
 
-        const r = Math.min(255, Math.round(baseR * pointillistBoost * 0.82))
-        const g = Math.min(255, Math.round(baseG * pointillistBoost * 0.82))
-        const b = Math.min(255, Math.round(baseB * pointillistBoost * 0.84))
-        const a = Math.min(255, Math.round((cloudDensity * 0.24 + scatter * 0.17) * pointillistBoost * 255))
+        const r = Math.min(255, Math.round(baseR * pointillistBoost * 0.90))
+        const g = Math.min(255, Math.round(baseG * pointillistBoost * 0.88))
+        const b = Math.min(255, Math.round(baseB * pointillistBoost * 0.92))
+        const a = Math.min(255, Math.round((cloudDensity * 0.34 + scatter * 0.25) * pointillistBoost * 255))
 
         const idx = (y * gw + x) * 4
         data[idx] = r
