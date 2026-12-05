@@ -161,12 +161,12 @@ void main() {
   float pulseWave = 0.5 + 0.5 * sin(tPulse * pulseFreq * 2.4 + phase);
   float breathe = 0.90 + 0.16 * pulseWave;
 
-  // --- Volumetric two-tier emotional core halo (inner corona + extended gravitational aura) ---
-  float haloInner = exp(-max(0.0, r - 0.65) * 3.1) * (0.34 + 0.10 * pulseWave + activeBoost * 0.22);
-  float haloOuter = exp(-max(0.0, r - 0.78) * 1.45) * (0.16 + 0.05 * pulseWave + activeBoost * 0.16);
+  // --- Richly saturated two-tier emotional core halo ---
+  float haloInner = exp(-max(0.0, r - 0.62) * 2.8) * (0.42 + 0.10 * pulseWave + activeBoost * 0.24);
+  float haloOuter = exp(-max(0.0, r - 0.75) * 1.35) * (0.22 + 0.06 * pulseWave + activeBoost * 0.16);
   float outerHalo = haloInner + haloOuter;
-  vec3 accumCol = mix(shellCol, coreCol, 0.55) * outerHalo;
-  float accumAlpha = clamp(outerHalo * 0.85, 0.0, 0.92);
+  vec3 accumCol = mix(shellCol, coreCol, 0.24) * outerHalo;
+  float accumAlpha = clamp(outerHalo * 0.90, 0.0, 0.94);
 
   // Localized directed plasma micro-jets for CREATION (bodyType == 2)
   if (abs(bodyType - 2.0) < 0.25 && r > 0.72 && r < 2.38) {
@@ -178,7 +178,7 @@ void main() {
     float jetRadial = smoothstep(0.84, 1.04, abs(pJet.x)) * smoothstep(2.36, 1.15, abs(pJet.x));
     float jetNoise = 0.68 + 0.32 * sin(abs(pJet.x) * 11.0 - tFlow * 4.4 + phase);
     float jetVal = (jetBeam * 0.65 + jetCore * 0.62) * jetRadial * jetNoise * (0.48 + 0.18 * pulseWave) * (0.45 + 0.55 * detail);
-    accumCol += mix(shellCol, accentCol, 0.58) * jetVal;
+    accumCol += mix(shellCol, accentCol, 0.42) * jetVal;
     accumAlpha = max(accumAlpha, clamp(jetVal * 0.90, 0.0, 0.92));
   }
 
@@ -208,24 +208,23 @@ void main() {
     float lon = atan(sPos.z, sPos.x);           // [-PI, PI]
 
     // =========================================================================
-    // LAYER 1 · INTERNAL LUMINOUS ENERGY CORE (visible through translucent shell)
+    // LAYER 1 · INTERNAL LUMINOUS ENERGY CORE (richly saturated, never washed out)
     // =========================================================================
     vec3 innerCol = vec3(0.0);
     float innerOpacity = 0.0;
 
-    // Subtle deep dark obsidian chamber behind translucent shell so holographic depth pops
-    vec3 chamberDark = shellCol * 0.10 + vec3(0.015, 0.018, 0.024);
+    vec3 chamberDark = shellCol * 0.16 + vec3(0.015, 0.018, 0.028);
 
     // Core radial falloff + swirling internal energy flow
     vec3 flowCoord = sPos * 3.1 + vec3(tFlow * 0.45, -tFlow * 0.28, tFlow * 0.35);
     float flowField = fbm3D(flowCoord);
     float coreDist = r / max(coreR, 0.12);
-    float coreNucleus = exp(-coreDist * coreDist * 1.95) * breathe;
-    float coreCorona = exp(-coreDist * 1.45) * (0.48 + 0.35 * flowField) * breathe;
+    float coreNucleus = exp(-coreDist * coreDist * 2.1) * breathe;
+    float coreCorona = exp(-coreDist * 1.35) * (0.52 + 0.35 * flowField) * breathe;
 
     innerCol = chamberDark * (0.64 + 0.25 * shellOpacity);
-    innerCol += coreCol * (coreNucleus * coreInt * (1.36 + activeBoost * 0.26));
-    innerCol += mix(shellCol, coreCol, 0.58) * (coreCorona * (0.86 + activeBoost * 0.18));
+    innerCol += mix(coreCol, shellCol, 0.28) * (coreNucleus * coreInt * (1.15 + activeBoost * 0.22));
+    innerCol += mix(shellCol, coreCol, 0.22) * (coreCorona * (1.05 + activeBoost * 0.20));
 
     // Species-specific internal core architecture:
     if (abs(bodyType - 1.0) < 0.25) {

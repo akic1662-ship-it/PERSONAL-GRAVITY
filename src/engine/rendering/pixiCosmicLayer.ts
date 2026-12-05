@@ -378,56 +378,27 @@ export class PixiCosmicLayer {
       [1, 'rgba(255,255,255,0)'],
     ])
 
-    // 2. Painterly multi-speck impasto stipple stamp (6 crisp varied paint flecks, zero muddy haze)
-    const dustCanvas = document.createElement('canvas')
-    dustCanvas.width = 80
-    dustCanvas.height = 80
-    const dctx = dustCanvas.getContext('2d')!
-    const specks = [
-      { x: 38, y: 38, rx: 11, ry: 7, rot: 0.4, a: 0.55 },
-      { x: 22, y: 28, rx: 7, ry: 5, rot: -0.6, a: 0.46 },
-      { x: 54, y: 30, rx: 8, ry: 4.5, rot: 1.1, a: 0.42 },
-      { x: 28, y: 54, rx: 6, ry: 4, rot: 0.2, a: 0.38 },
-      { x: 52, y: 52, rx: 9, ry: 5.5, rot: -0.3, a: 0.48 },
-      { x: 40, y: 18, rx: 5, ry: 3.5, rot: 0.8, a: 0.36 },
-    ]
-    for (const s of specks) {
-      dctx.save()
-      dctx.translate(s.x, s.y)
-      dctx.rotate(s.rot)
-      const dg = dctx.createRadialGradient(0, 0, s.rx * 0.25, 0, 0, s.rx)
-      dg.addColorStop(0, `rgba(255,255,255,${s.a})`)
-      dg.addColorStop(0.68, `rgba(255,255,255,${(s.a * 0.72).toFixed(3)})`)
-      dg.addColorStop(1, 'rgba(255,255,255,0)')
-      dctx.fillStyle = dg
-      dctx.beginPath()
-      dctx.ellipse(0, 0, s.rx, s.ry, 0, 0, Math.PI * 2)
-      dctx.fill()
-      dctx.restore()
-    }
-    this.dustTex = Texture.from(dustCanvas)
+    // 2. Silky volumetric cosmic mist wisp (soft feathered glow, zero confetti)
+    this.dustTex = this.bakeRadialTexture(72, [
+      [0, 'rgba(255,255,255,0.38)'],
+      [0.36, 'rgba(255,255,255,0.16)'],
+      [0.72, 'rgba(255,255,255,0.04)'],
+      [1, 'rgba(255,255,255,0)'],
+    ])
 
-    // 3. Tactile impasto brush dab / pointillism fleck (firm pigment edge for Sevenverse texture)
-    const streakCanvas = document.createElement('canvas')
-    streakCanvas.width = 22
-    streakCanvas.height = 22
-    const sctx = streakCanvas.getContext('2d')!
-    const sg = sctx.createRadialGradient(11, 11, 1.5, 11, 11, 9.5)
-    sg.addColorStop(0, 'rgba(255,255,255,0.98)')
-    sg.addColorStop(0.62, 'rgba(255,255,255,0.82)')
-    sg.addColorStop(0.88, 'rgba(255,255,255,0.22)')
-    sg.addColorStop(1, 'rgba(255,255,255,0)')
-    sctx.fillStyle = sg
-    sctx.beginPath()
-    sctx.ellipse(11, 11, 9.2, 6.2, 0.38, 0, Math.PI * 2)
-    sctx.fill()
-    this.streakTex = Texture.from(streakCanvas)
+    // 3. Delicate fine luminous stardust speck (clean ethereal glow, zero messy confetti)
+    this.streakTex = this.bakeRadialTexture(16, [
+      [0, 'rgba(255,255,255,0.96)'],
+      [0.28, 'rgba(255,255,255,0.52)'],
+      [0.65, 'rgba(255,255,255,0.12)'],
+      [1, 'rgba(255,255,255,0)'],
+    ])
 
-    // 4. Crisp pointillist orbital stardust speck
+    // 4. Crisp luminous orbital stardust mote
     this.orbTex = this.bakeRadialTexture(18, [
       [0, 'rgba(255,255,255,1)'],
-      [0.52, 'rgba(255,255,255,0.84)'],
-      [0.84, 'rgba(255,255,255,0.20)'],
+      [0.35, 'rgba(255,255,255,0.65)'],
+      [0.72, 'rgba(255,255,255,0.14)'],
       [1, 'rgba(255,255,255,0)'],
     ])
   }
@@ -492,7 +463,7 @@ export class PixiCosmicLayer {
       boundsArea: screenRect,
       dynamicProperties: { position: true, color: true, vertex: false, rotation: true, uvs: false },
     })
-    this.flowContainer.blendMode = 'normal'
+    this.flowContainer.blendMode = 'add'
     this.initFlowFieldPool(bodies)
     this.lensedGroup.addChild(this.flowContainer)
 
@@ -954,10 +925,10 @@ export class PixiCosmicLayer {
       this.flowMaxLife[i] = maxL
       this.flowLife[i] = rng.range(0, maxL)
       this.flowBaseAlpha[i] =
-        (hostTint ? rng.range(0.48, 0.88) : rng.range(0.24, 0.52)) *
+        (hostTint ? rng.range(0.22, 0.46) : rng.range(0.09, 0.22)) *
         (distMode === 'spiral-arms' ? 1.1 : distMode === 'sparse-drift' ? 0.78 : 1.0)
 
-      const baseScale = hostTint ? rng.range(0.18, 0.58) : rng.range(0.14, 0.42)
+      const baseScale = hostTint ? rng.range(0.14, 0.38) : rng.range(0.10, 0.28)
       const aspect = rng.range(0.65, 1.45)
       const tint =
         hostTint && rng.chance(0.65)
