@@ -46,9 +46,9 @@ export interface CosmicPerfStats {
   reducedMotion: boolean
 }
 
-const STAR_PALETTE = [0xf7f2f4, 0xeae4f8, 0xfbf0e4, 0xddeaf2, 0xf2dde4] as const
-const DUST_PALETTE = [0x6b5c82, 0x8e6b7c, 0x5c7b88, 0x7e7294] as const
-const FLOW_PALETTE = [0xd8c2d0, 0xb8b4dc, 0xe8d0bc, 0xb2d0d4] as const
+const STAR_PALETTE = [0xf6efea, 0xe6c58b, 0xd899ac, 0x8e7cb8, 0x7fa5d4, 0xa8d5cc] as const
+const DUST_PALETTE = [0x3b2859, 0x8e7cb8, 0xd899ac, 0x7fa5d4, 0xde9a86, 0xa8d5cc] as const
+const FLOW_PALETTE = [0x8e7cb8, 0xd899ac, 0x7fa5d4, 0xf6efea, 0xe6c58b, 0xde9a86, 0xa8d5cc] as const
 
 function parseHexColor(hex: string): number {
   return parseInt(hex.replace('#', ''), 16) || 0xeae7e0
@@ -401,19 +401,19 @@ export class PixiCosmicLayer {
     }
     this.dustTex = Texture.from(dustCanvas)
 
-    // 3. Elongated generative flow-field micro-filament streak
+    // 3. Soft painterly stardust droplet / pointillism petal (replaces straight white dashes)
     const streakCanvas = document.createElement('canvas')
-    streakCanvas.width = 36
-    streakCanvas.height = 8
+    streakCanvas.width = 24
+    streakCanvas.height = 24
     const sctx = streakCanvas.getContext('2d')!
-    const sg = sctx.createLinearGradient(0, 4, 36, 4)
-    sg.addColorStop(0, 'rgba(255,255,255,0)')
-    sg.addColorStop(0.55, 'rgba(255,255,255,0.45)')
-    sg.addColorStop(0.9, 'rgba(255,255,255,0.95)')
+    const sg = sctx.createRadialGradient(12, 12, 0, 12, 12, 11)
+    sg.addColorStop(0, 'rgba(255,255,255,0.95)')
+    sg.addColorStop(0.32, 'rgba(255,255,255,0.52)')
+    sg.addColorStop(0.68, 'rgba(255,255,255,0.14)')
     sg.addColorStop(1, 'rgba(255,255,255,0)')
     sctx.fillStyle = sg
     sctx.beginPath()
-    sctx.ellipse(18, 4, 17, 1.8, 0, 0, Math.PI * 2)
+    sctx.ellipse(12, 12, 10.5, 7.2, 0.35, 0, Math.PI * 2)
     sctx.fill()
     this.streakTex = Texture.from(streakCanvas)
 
@@ -567,21 +567,26 @@ export class PixiCosmicLayer {
         const darkRift = smoothstep(0.50, 0.82, riftNoise)
 
         const cloudDensity =
-          smoothstep(0.32, 0.80, macro) * (0.18 + 0.82 * bandMask) * (1.0 - darkRift * 0.70)
+          smoothstep(0.32, 0.80, macro) * (0.20 + 0.80 * bandMask) * (1.0 - darkRift * 0.70)
         const scatter = filament * cloudDensity * (0.45 + 0.55 * fineGrain)
 
-        // Spatial color variation: misty violet-indigo <-> dusty blush rose <-> hazy cyan-slate
-        const hueMix = smoothstep(0.25, 0.78, 0.5 + 0.5 * this.noise.fbm2D(wu * 1.9 + 6.1, wv * 1.9 - 2.3, 2))
-        const warmTouch = smoothstep(0.58, 0.88, scatter + fineGrain * 0.25)
+        // Fine pointillist stipple texture so nebula reads as stardust grain rather than smooth blur
+        const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453
+        const stipple = (hash - Math.floor(hash))
+        const pointillistBoost = stipple > 0.72 ? 1.38 : 0.84
 
-        const baseR = 8 + cloudDensity * (16 + hueMix * 24) + scatter * (24 + hueMix * 26) + warmTouch * 18
-        const baseG = 10 + cloudDensity * (14 + (1 - hueMix) * 16) + scatter * (22 + (1 - hueMix) * 18) + warmTouch * 14
-        const baseB = 20 + cloudDensity * (30 + (1 - hueMix) * 14) + scatter * (42 + (1 - hueMix) * 16) + warmTouch * 8
+        // Romantic 8-hue blending: Midnight Purple <-> Dusty Lavender <-> Muted Pink <-> Mist Blue <-> Champagne Gold
+        const hueMix = smoothstep(0.22, 0.80, 0.5 + 0.5 * this.noise.fbm2D(wu * 2.1 + 6.1, wv * 2.1 - 2.3, 2))
+        const warmGold = smoothstep(0.54, 0.88, scatter + fineGrain * 0.28)
 
-        const r = Math.min(255, Math.round(baseR))
-        const g = Math.min(255, Math.round(baseG))
-        const b = Math.min(255, Math.round(baseB))
-        const a = Math.min(255, Math.round((cloudDensity * 0.38 + scatter * 0.28) * 255))
+        const baseR = 9 + cloudDensity * (20 + hueMix * 34) + scatter * (30 + hueMix * 36) + warmGold * 24
+        const baseG = 10 + cloudDensity * (15 + (1 - hueMix) * 22) + scatter * (24 + (1 - hueMix) * 24) + warmGold * 18
+        const baseB = 22 + cloudDensity * (34 + (1 - hueMix) * 18) + scatter * (46 + (1 - hueMix) * 20) + warmGold * 10
+
+        const r = Math.min(255, Math.round(baseR * pointillistBoost))
+        const g = Math.min(255, Math.round(baseG * pointillistBoost))
+        const b = Math.min(255, Math.round(baseB * pointillistBoost))
+        const a = Math.min(255, Math.round((cloudDensity * 0.40 + scatter * 0.30) * pointillistBoost * 255))
 
         const idx = (y * gw + x) * 4
         data[idx] = r
@@ -871,56 +876,88 @@ export class PixiCosmicLayer {
       let ivx = 0
       let ivy = 0
 
+      let hostTint: number | null = null
       if (distMode === 'spiral-arms') {
         const uArm = rng.next()
         const arm = uArm < 0.5 ? 0 : uArm < 0.82 ? 1 : 2
-        const r = 64 + Math.pow(rng.next(), 0.86) * 490
+        const r = 64 + Math.pow(rng.next(), 0.96) * 480
         const ang = arm * ((Math.PI * 2) / 3) + 2.25 * Math.log(r / 55) + rng.range(-0.28, 0.28)
         wx = Math.cos(ang) * r
         wy = Math.sin(ang) * r
-        ivx = -Math.sin(ang) * 34
-        ivy = Math.cos(ang) * 34
+        ivx = -Math.sin(ang) * 18
+        ivy = Math.cos(ang) * 18
       } else if (distMode === 'well-infall') {
         const ang = rng.range(0, Math.PI * 2)
-        const r = 60 + Math.pow(rng.next(), 0.95) * 430
+        const r = 52 + Math.pow(rng.next(), 1.15) * 410
         wx = Math.cos(ang) * r
         wy = Math.sin(ang) * r
-        ivx = -Math.sin(ang) * 26
-        ivy = Math.cos(ang) * 26
-      } else if (distMode === 'multi-node' && bodies.length >= 3 && rng.chance(0.5)) {
-        const host = bodies[i % Math.min(3, bodies.length)]!
+        ivx = -Math.sin(ang) * 14
+        ivy = Math.cos(ang) * 14
+      } else if (distMode === 'multi-node' && bodies.length >= 3 && rng.chance(0.58)) {
+        const host = bodies[i % Math.min(4, bodies.length)]!
         const ang = rng.range(0, Math.PI * 2)
-        const r = rng.range(48, 220)
+        const r = 24 + Math.pow(rng.next(), 1.3) * 165
         wx = host.position.x + Math.cos(ang) * r
         wy = host.position.y + Math.sin(ang) * r
-      } else {
+        hostTint = parseHexColor(rng.chance(0.5) ? host.visual.coreColor : host.visual.midColor)
+      } else if (bodies.length > 0 && rng.chance(0.32)) {
+        // Localized dense stardust clusters gathered around each gravitational body
+        const host = bodies[i % bodies.length]!
         const ang = rng.range(0, Math.PI * 2)
-        const rad = 60 + Math.pow(rng.next(), 0.72) * (distMode === 'sparse-drift' ? 820 : 720)
-        wx = cx + Math.cos(ang) * rad
-        wy = cy + Math.sin(ang) * rad
+        const r = 18 + Math.pow(rng.next(), 1.45) * (host.hierarchyRank === 0 ? 155 : 95)
+        wx = host.position.x + Math.cos(ang) * r
+        wy = host.position.y + Math.sin(ang) * r
+        ivx = -Math.sin(ang) * 8
+        ivy = Math.cos(ang) * 8
+        hostTint = parseHexColor(rng.chance(0.45) ? host.visual.coreColor : host.visual.midColor)
+      } else if (rng.chance(0.75)) {
+        // 2 organic curved spiral cloud arms with density falloff
+        const arm = i % 2
+        const r = 54 + Math.pow(rng.next(), 1.12) * (distMode === 'sparse-drift' ? 540 : 440)
+        const ang = arm * Math.PI + 1.85 * Math.log(r / 48) + rng.range(-0.36, 0.36)
+        wx = cx + Math.cos(ang) * r
+        wy = cy + Math.sin(ang) * r
+        ivx = -Math.sin(ang) * 12
+        ivy = Math.cos(ang) * 12
+      } else {
+        // FBM-clustered outer clouds preserving dark negative space
+        for (let a = 0; a < 4; a++) {
+          const ang = rng.range(0, Math.PI * 2)
+          const rad = 110 + Math.pow(rng.next(), 0.85) * 560
+          wx = cx + Math.cos(ang) * rad
+          wy = cy + Math.sin(ang) * rad
+          const nVal = 0.5 + 0.5 * this.noise.fbm2D(wx * 0.0024, wy * 0.0024, 3)
+          if (rng.next() < nVal * 1.1) break
+        }
       }
 
       this.flowX[i] = wx
       this.flowY[i] = wy
       this.flowVx[i] = ivx
       this.flowVy[i] = ivy
-      const maxL = rng.range(6.5, 15.5)
+      const maxL = rng.range(8.5, 18.0)
       this.flowMaxLife[i] = maxL
       this.flowLife[i] = rng.range(0, maxL)
-      this.flowBaseAlpha[i] = rng.range(0.2, 0.44) * (distMode === 'spiral-arms' ? 1.15 : distMode === 'sparse-drift' ? 0.78 : 1.0)
+      this.flowBaseAlpha[i] =
+        rng.range(0.18, 0.48) * (distMode === 'spiral-arms' ? 1.12 : distMode === 'sparse-drift' ? 0.78 : 1.0)
 
-      const scaleX = rng.range(0.38, 0.88)
-      const scaleY = rng.range(0.26, 0.52)
+      const baseScale = rng.range(0.14, 0.54)
+      const aspect = rng.range(0.65, 1.45)
+      const tint =
+        hostTint && rng.chance(0.65)
+          ? hostTint
+          : FLOW_PALETTE[rng.int(0, FLOW_PALETTE.length - 1)]!
 
       const p = new Particle({
         texture: this.streakTex,
         x: 0,
         y: 0,
-        scaleX,
-        scaleY,
+        scaleX: baseScale * aspect,
+        scaleY: baseScale / Math.sqrt(aspect),
+        rotation: rng.range(0, Math.PI * 2),
         anchorX: 0.5,
         anchorY: 0.5,
-        tint: FLOW_PALETTE[rng.int(0, FLOW_PALETTE.length - 1)]!,
+        tint,
         alpha: 0,
       })
       this.flowParticles.push(p)

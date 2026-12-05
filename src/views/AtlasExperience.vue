@@ -1142,3 +1142,13 @@ fieldset {
  .atlas-controls { margin-top:310px; }
 }
 </style>
+
+<style scoped>
+.atlas-controls button {
+  border-radius:999px;
+  background:rgba(12,10,22,.42);
+  border-color:rgba(255,255,255,.06);
+  backdrop-filter:blur(14px);
+}
+.atlas-controls button:hover {border-color:rgba(255,255,255,.14)}
+</style>

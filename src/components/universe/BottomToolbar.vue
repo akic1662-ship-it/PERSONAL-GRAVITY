@@ -139,7 +139,7 @@ const emit = defineEmits<{
   padding: 0 12px;
   background: transparent;
   border: 1px solid transparent;
-  border-radius: var(--radius-xs);
+  border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 9.5px;
   font-weight: 400;
@@ -168,9 +168,9 @@ const emit = defineEmits<{
 }
 
 .tool-btn.toggle.active {
-  background: var(--surface-active);
+  background: rgba(255, 255, 255, 0.05);
   color: var(--ink-primary);
-  border-color: var(--hairline-accent);
+  border-color: rgba(226, 179, 188, 0.24);
 }
 
 .tool-btn.accent {
