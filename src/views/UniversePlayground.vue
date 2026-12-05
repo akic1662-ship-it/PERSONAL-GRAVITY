@@ -1235,11 +1235,13 @@ onBeforeUnmount(() => {
 }
 
 .lab-tool-btn {
-  height: 34px;
-  padding: 0 13px;
-  background: rgba(13, 16, 23, 0.8);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-xs);
+  height: 32px;
+  padding: 0 14px;
+  background: rgba(12, 10, 22, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
   font-family: var(--font-mono);
   font-size: 9.5px;
   letter-spacing: 0.14em;
@@ -1254,23 +1256,25 @@ onBeforeUnmount(() => {
 
 .lab-tool-btn:hover {
   color: var(--ink-primary);
-  border-color: var(--hairline-strong);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 .lab-tool-btn.active,
 .lab-tool-btn.accent {
   color: var(--ink-accent);
-  border-color: var(--hairline-accent);
+  border-color: rgba(226, 179, 188, 0.28);
 }
 
 .zoom-cluster {
   display: inline-flex;
   align-items: center;
-  height: 34px;
-  background: rgba(13, 16, 23, 0.8);
-  border: 1px solid var(--hairline);
-  border-radius: var(--radius-xs);
-  padding: 0 4px;
+  height: 32px;
+  background: rgba(12, 10, 22, 0.42);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 999px;
+  padding: 0 6px;
 }
 
 .zoom-btn {

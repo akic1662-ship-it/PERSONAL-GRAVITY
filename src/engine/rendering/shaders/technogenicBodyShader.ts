@@ -274,8 +274,8 @@ void main() {
     shellLight += mix(shellCol, accentCol, 0.55) * (fresnel * (0.78 + activeBoost * 0.28));
     shellLight += accentCol * (spec * 0.22 * shellOpacity);
 
-    // Soft misted outer silhouette glow at r ≈ 0.985 (replaces sharp sci-fi rim)
-    float rimLine = exp(-pow((r - 0.982) / 0.042, 2.0)) * 0.34;
+    // Soft misted outer silhouette glow at r ≈ 0.985
+    float rimLine = exp(-pow((r - 0.982) / 0.055, 2.0)) * 0.18;
     shellLight += mix(shellCol, accentCol, 0.55) * rimLine;
 
     // =========================================================================
@@ -357,12 +357,16 @@ void main() {
     }
 
     // Slow gentle luminance breath sweeping softly across latitude
-    float scanPos = sin(tScan * 0.85 + phase) * 0.88;
-    float scanBand = exp(-pow((sPos.y - scanPos) / max(scanWidth * 1.8, 0.08), 2.0));
-    float scanHighlight = scanBand * (0.16 + 0.34 * max(gridVal, topoVal)) * (0.45 + 0.55 * detail);
+    float scanPos = sin(tScan * 0.75 + phase) * 0.85;
+    float scanBand = exp(-pow((sPos.y - scanPos) / max(scanWidth * 2.0, 0.10), 2.0));
+    float scanHighlight = scanBand * (0.12 + 0.24 * max(gridVal, topoVal)) * (0.45 + 0.55 * detail);
 
-    vec3 surfaceDigital = gridCol * (gridVal * gridOpacity * 0.36 + topoVal * (0.24 + gridOpacity * 0.25));
-    surfaceDigital += mix(gridCol, accentCol, 0.65) * (scanHighlight * 0.35);
+    // Delicate pointillist sparkle highlights inside core & shell
+    float sparkle = pow(max(0.0, fbm3D(sPos * 11.5 + vec3(tFlow * 0.16, -tFlow * 0.12, 0.0))), 3.4) * 0.42;
+
+    vec3 surfaceDigital = gridCol * (gridVal * gridOpacity * 0.16 + topoVal * (0.14 + gridOpacity * 0.16));
+    surfaceDigital += mix(gridCol, accentCol, 0.65) * (scanHighlight * 0.18);
+    surfaceDigital += accentCol * sparkle * (0.45 + 0.55 * coreNucleus);
 
     // Combine translucent interior + Fresnel shell + digital grid
     vec3 sphereRgb = innerCol + shellLight + surfaceDigital;

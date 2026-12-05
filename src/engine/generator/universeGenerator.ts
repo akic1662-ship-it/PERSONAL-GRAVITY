@@ -791,14 +791,14 @@ export function createBodyFromSnapshot(
   const speed = Math.hypot(snapshot.velocity.x, snapshot.velocity.y)
   const hierarchyScale =
     hierarchyRank === 0
-      ? 1.58
+      ? 1.48
       : hierarchyRank === 1
-        ? 1.06
+        ? 1.08
         : hierarchyRank === 2
-          ? 0.96
+          ? 1.00
           : hierarchyRank <= 4
-            ? 0.88
-            : 0.80
+            ? 0.95
+            : 0.90
   return {
     id: config.id,
     displayCode: config.displayCode,

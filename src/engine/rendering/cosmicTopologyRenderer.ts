@@ -159,48 +159,36 @@ function renderSignatureDustBands(
       ctx.fill()
     }
   } else if (signature === 'DEEP_WELL') {
-    // Dense inner accretion veil concentrating steeply toward the deep potential well
     const c = camera.worldToScreen(p0.position.x, p0.position.y)
-    const outerR = 320 * zoom
+    const outerR = 145 * zoom
     const g = ctx.createRadialGradient(c.x, c.y, p0.radius * zoom * 0.9, c.x, c.y, outerR)
-    g.addColorStop(0, hexToRgba(p0.visual.coreColor, 0.12))
-    g.addColorStop(0.28, hexToRgba(p0.visual.midColor, 0.065))
-    g.addColorStop(0.62, hexToRgba(p0.visual.rimColor, 0.025))
+    g.addColorStop(0, hexToRgba(p0.visual.coreColor, 0.065))
+    g.addColorStop(0.55, hexToRgba(p0.visual.midColor, 0.022))
     g.addColorStop(1, 'rgba(0,0,0,0)')
     ctx.fillStyle = g
     ctx.beginPath()
     ctx.arc(c.x, c.y, outerR, 0, TAU)
     ctx.fill()
   } else if (signature === 'OFF_AXIS') {
-    // High-density dust plume concentrated around the displaced focal cluster sweeping outward
     const c = camera.worldToScreen(p0.position.x, p0.position.y)
-    const fanDirX = Math.cos(-0.28)
-    const fanDirY = Math.sin(-0.28)
-    for (let k = 0; k < 10; k++) {
-      const frac = k / 9
-      const sx = c.x + fanDirX * frac * 390 * zoom
-      const sy = c.y + fanDirY * frac * 390 * zoom
-      const pr = (74 + frac * 90) * zoom
-      const a = 0.052 * Math.pow(1 - frac * 0.72, 1.5)
-      const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, pr)
-      g.addColorStop(0, hexToRgba(p0.visual.midColor, a))
-      g.addColorStop(0.55, hexToRgba(p0.visual.rimColor, a * 0.35))
-      g.addColorStop(1, 'rgba(0,0,0,0)')
-      ctx.fillStyle = g
-      ctx.beginPath()
-      ctx.arc(sx, sy, pr, 0, TAU)
-      ctx.fill()
-    }
+    const pr = 150 * zoom
+    const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, pr)
+    g.addColorStop(0, hexToRgba(p0.visual.midColor, 0.045))
+    g.addColorStop(0.55, hexToRgba(p0.visual.rimColor, 0.014))
+    g.addColorStop(1, 'rgba(0,0,0,0)')
+    ctx.fillStyle = g
+    ctx.beginPath()
+    ctx.arc(c.x, c.y, pr, 0, TAU)
+    ctx.fill()
   } else if (signature === 'MANY_BODY_THEORY' || signature === 'CHAOTIC_ATTRACTOR') {
-    // 3 distinct regional dust pockets around the 3 interacting gravitational hubs
     const hubs = [p0, p1, p2]
     for (let h = 0; h < hubs.length; h++) {
       const hub = hubs[h]!
       const s = camera.worldToScreen(hub.position.x, hub.position.y)
-      const pr = (130 + hub.mass * 0.35) * zoom
+      const pr = (85 + hub.mass * 0.2) * zoom
       const g = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, pr)
-      g.addColorStop(0, hexToRgba(hub.visual.midColor, 0.055))
-      g.addColorStop(0.52, hexToRgba(hub.visual.rimColor, 0.018))
+      g.addColorStop(0, hexToRgba(hub.visual.midColor, 0.036))
+      g.addColorStop(0.55, hexToRgba(hub.visual.rimColor, 0.01))
       g.addColorStop(1, 'rgba(0,0,0,0)')
       ctx.fillStyle = g
       ctx.beginPath()
@@ -208,20 +196,18 @@ function renderSignatureDustBands(
       ctx.fill()
     }
   } else if (signature === 'ONE_TRUE_CENTER') {
-    // Concentric radial dust depth decaying smoothly from sovereign core outward
+    // Subtle tight core aura only — particle clouds handle the outer spatial density
     const c = camera.worldToScreen(p0.position.x, p0.position.y)
-    const rOuter = 440 * zoom
+    const rOuter = 135 * zoom
     const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, rOuter)
-    g.addColorStop(0, hexToRgba(p0.visual.coreColor, 0.075))
-    g.addColorStop(0.38, hexToRgba(p0.visual.midColor, 0.032))
-    g.addColorStop(0.74, hexToRgba(p0.visual.rimColor, 0.01))
+    g.addColorStop(0, hexToRgba(p0.visual.coreColor, 0.042))
+    g.addColorStop(0.52, hexToRgba(p0.visual.midColor, 0.014))
     g.addColorStop(1, 'rgba(0,0,0,0)')
     ctx.fillStyle = g
     ctx.beginPath()
     ctx.arc(c.x, c.y, rOuter, 0, TAU)
     ctx.fill()
   }
-  // DEEP_DRIFT intentionally omits dense dust clouds to preserve vast sparse negative space
 
   ctx.restore()
 }
