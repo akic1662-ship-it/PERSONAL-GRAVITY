@@ -339,78 +339,51 @@ export function renderBodyLabels(
     const screenR = Math.max(5, body.radius * zoom)
     const focusDim = anySelected && !isActive ? 0.32 : 1
     const labelText = body.nameZh
-    const showSub = isPrimary || isSecondary || isActive || isZoomNear
-    const showAux = isActive || isZoomNear
+    const showSub = isActive || (isPrimary && isZoomNear)
 
     const anchorX = pos.x + slot.relAnchorX
     const anchorY = pos.y + slot.relAnchorY
     const dx = slot.relAnchorX
     const dy = slot.relAnchorY
     const dist = Math.hypot(dx, dy)
-    const shoulder = slot.align === 'left' ? 10 : -10
 
-    // Astronomical cartography leader hairline with angled stem + horizontal shoulder
-    if (dist > screenR + 4) {
-      const startX = pos.x + (dx / dist) * (screenR + 4)
-      const startY = pos.y + (dy / dist) * (screenR + 4)
-      const elbowX = slot.align === 'left' ? anchorX - 12 : anchorX + 12
-      const endX = slot.align === 'left' ? anchorX - 2 : anchorX + 2
-      const lineBaseAlpha = isActive ? 0.68 : isPrimary ? 0.36 : isSecondary ? 0.24 : 0.14
+    // Gossamer-thin soft fade hairline (no hard CAD elbow or dot)
+    if (dist > screenR + 6) {
+      const startX = pos.x + (dx / dist) * (screenR + 6)
+      const startY = pos.y + (dy / dist) * (screenR + 6)
+      const endX = slot.align === 'left' ? anchorX - 4 : anchorX + 4
+      const lineBaseAlpha = isActive ? 0.42 : isPrimary ? 0.20 : 0.10
+      let strokeStyle: string | CanvasGradient = hexToRgba(body.visual.coreColor, lineBaseAlpha * 0.65 * focusDim)
+      if (typeof ctx.createLinearGradient === 'function') {
+        const lineGrad = ctx.createLinearGradient(startX, startY, endX, anchorY)
+        lineGrad.addColorStop(0, hexToRgba(body.visual.coreColor, 0.02))
+        lineGrad.addColorStop(0.5, hexToRgba(body.visual.coreColor, lineBaseAlpha * focusDim))
+        lineGrad.addColorStop(1, hexToRgba(body.visual.coreColor, lineBaseAlpha * 0.4 * focusDim))
+        strokeStyle = lineGrad
+      }
       ctx.beginPath()
       ctx.moveTo(startX, startY)
-      ctx.lineTo(elbowX, anchorY)
       ctx.lineTo(endX, anchorY)
-      ctx.strokeStyle = hexToRgba(body.visual.coreColor, lineBaseAlpha * focusDim)
-      ctx.lineWidth = isActive ? 0.85 : 0.6
+      ctx.strokeStyle = strokeStyle
+      ctx.lineWidth = isActive ? 0.75 : 0.5
       ctx.stroke()
-
-      // Subtle anchor dot at rim origin
-      ctx.fillStyle = hexToRgba(
-        body.visual.coreColor,
-        (isActive ? 0.88 : isPrimary ? 0.48 : 0.26) * focusDim,
-      )
-      ctx.beginPath()
-      ctx.arc(startX, startY, isActive ? 1.7 : 1.2, 0, Math.PI * 2)
-      ctx.fill()
     }
 
     const textX = slot.align === 'left' ? anchorX + 4 : anchorX - 4
 
-    // Lightweight spatial annotation accent bar when selected (no boxy card)
-    if (body.selected) {
-      const barX = textX - (slot.align === 'left' ? 5 : -5)
-      ctx.strokeStyle = hexToRgba(body.visual.coreColor, 0.78)
-      ctx.lineWidth = 1.4
-      ctx.beginPath()
-      ctx.moveTo(barX, anchorY - 8)
-      ctx.lineTo(barX, anchorY + (showAux ? 26 : 14))
-      ctx.stroke()
-    }
-
     ctx.textAlign = slot.align
     ctx.textBaseline = 'middle'
     ctx.font = isActive || isPrimary ? zhFontPrimary : isSecondary ? zhFontSecondary : zhFontPeripheral
-    const textBaseAlpha = isActive ? 0.98 : isPrimary ? 0.94 : isSecondary ? 0.78 : 0.56
-    ctx.fillStyle = isActive
+    const textBaseAlpha = isActive ? 0.98 : isPrimary ? 0.84 : isSecondary ? 0.66 : 0.48
+    ctx.fillStyle = body.selected
       ? hexToRgba(body.visual.coreColor, textBaseAlpha * focusDim)
-      : `rgba(244, 241, 234, ${(textBaseAlpha * focusDim).toFixed(3)})`
+      : `rgba(245, 239, 242, ${(textBaseAlpha * focusDim).toFixed(3)})`
     ctx.fillText(labelText, textX, anchorY)
 
     if (showSub) {
       ctx.font = '400 9.5px "IBM Plex Mono", monospace'
-      ctx.fillStyle = `rgba(156, 170, 194, ${((isActive ? 0.84 : 0.66) * focusDim).toFixed(3)})`
-      ctx.fillText(`${body.displayCode} · ${body.nameEn.toUpperCase()}`, textX, anchorY + 14)
-    }
-
-    if (showAux) {
-      const spd = Math.hypot(body.velocity.x, body.velocity.y)
-      ctx.font = '400 9px "IBM Plex Mono", monospace'
-      ctx.fillStyle = `rgba(136, 152, 178, ${((isActive ? 0.72 : 0.50) * focusDim).toFixed(3)})`
-      ctx.fillText(
-        `M ${body.mass.toFixed(0)} · V ${spd.toFixed(1)}`,
-        textX + (shoulder * 0),
-        anchorY + (showSub ? 26 : 14),
-      )
+      ctx.fillStyle = `rgba(182, 174, 206, ${((isActive ? 0.78 : 0.56) * focusDim).toFixed(3)})`
+      ctx.fillText(body.nameEn, textX, anchorY + 15)
     }
   }
 

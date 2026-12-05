@@ -46,9 +46,9 @@ export interface CosmicPerfStats {
   reducedMotion: boolean
 }
 
-const STAR_PALETTE = [0xeef3ff, 0xcbd9f6, 0xf6efe2, 0xd4d0f0, 0xb8cbe8] as const
-const DUST_PALETTE = [0x384866, 0x4b5878, 0x2f3c56, 0x5d6e8c] as const
-const FLOW_PALETTE = [0x9fb2d4, 0x8fa8c8, 0xc5d2ea, 0x8ca6b8] as const
+const STAR_PALETTE = [0xf7f2f4, 0xeae4f8, 0xfbf0e4, 0xddeaf2, 0xf2dde4] as const
+const DUST_PALETTE = [0x6b5c82, 0x8e6b7c, 0x5c7b88, 0x7e7294] as const
+const FLOW_PALETTE = [0xd8c2d0, 0xb8b4dc, 0xe8d0bc, 0xb2d0d4] as const
 
 function parseHexColor(hex: string): number {
   return parseInt(hex.replace('#', ''), 16) || 0xeae7e0
@@ -378,13 +378,28 @@ export class PixiCosmicLayer {
       [1, 'rgba(255,255,255,0)'],
     ])
 
-    // 2. Ultra-soft volumetric cosmic dust wisp (layered at low alpha for depth, zero muddy blobs)
-    this.dustTex = this.bakeRadialTexture(64, [
-      [0, 'rgba(255,255,255,0.42)'],
-      [0.35, 'rgba(255,255,255,0.2)'],
-      [0.7, 'rgba(255,255,255,0.055)'],
-      [1, 'rgba(255,255,255,0)'],
-    ])
+    // 2. Irregular multi-lobed painterly stardust cloud / bokeh puff (organic, non-uniform)
+    const dustCanvas = document.createElement('canvas')
+    dustCanvas.width = 72
+    dustCanvas.height = 72
+    const dctx = dustCanvas.getContext('2d')!
+    const lobes = [
+      { x: 36, y: 36, r: 30, a: 0.34 },
+      { x: 26, y: 31, r: 22, a: 0.24 },
+      { x: 45, y: 40, r: 20, a: 0.22 },
+      { x: 38, y: 25, r: 17, a: 0.16 },
+    ]
+    for (const l of lobes) {
+      const dg = dctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r)
+      dg.addColorStop(0, `rgba(255,255,255,${l.a})`)
+      dg.addColorStop(0.45, `rgba(255,255,255,${(l.a * 0.42).toFixed(3)})`)
+      dg.addColorStop(1, 'rgba(255,255,255,0)')
+      dctx.fillStyle = dg
+      dctx.beginPath()
+      dctx.arc(l.x, l.y, l.r, 0, Math.PI * 2)
+      dctx.fill()
+    }
+    this.dustTex = Texture.from(dustCanvas)
 
     // 3. Elongated generative flow-field micro-filament streak
     const streakCanvas = document.createElement('canvas')
@@ -552,14 +567,21 @@ export class PixiCosmicLayer {
         const darkRift = smoothstep(0.50, 0.82, riftNoise)
 
         const cloudDensity =
-          smoothstep(0.36, 0.80, macro) * (0.16 + 0.84 * bandMask) * (1.0 - darkRift * 0.74)
+          smoothstep(0.32, 0.80, macro) * (0.18 + 0.82 * bandMask) * (1.0 - darkRift * 0.70)
         const scatter = filament * cloudDensity * (0.45 + 0.55 * fineGrain)
 
-        // Restrained Deep Space palette: #080B13 base -> #111827 -> #17172A -> #252F42
-        const r = Math.min(255, Math.round(8 + cloudDensity * 14 + scatter * 22 + bandMask * 4))
-        const g = Math.min(255, Math.round(11 + cloudDensity * 18 + scatter * 28 + bandMask * 5))
-        const b = Math.min(255, Math.round(19 + cloudDensity * 28 + scatter * 44 + bandMask * 9))
-        const a = Math.min(255, Math.round((cloudDensity * 0.36 + scatter * 0.28) * 255))
+        // Spatial color variation: misty violet-indigo <-> dusty blush rose <-> hazy cyan-slate
+        const hueMix = smoothstep(0.25, 0.78, 0.5 + 0.5 * this.noise.fbm2D(wu * 1.9 + 6.1, wv * 1.9 - 2.3, 2))
+        const warmTouch = smoothstep(0.58, 0.88, scatter + fineGrain * 0.25)
+
+        const baseR = 8 + cloudDensity * (16 + hueMix * 24) + scatter * (24 + hueMix * 26) + warmTouch * 18
+        const baseG = 10 + cloudDensity * (14 + (1 - hueMix) * 16) + scatter * (22 + (1 - hueMix) * 18) + warmTouch * 14
+        const baseB = 20 + cloudDensity * (30 + (1 - hueMix) * 14) + scatter * (42 + (1 - hueMix) * 16) + warmTouch * 8
+
+        const r = Math.min(255, Math.round(baseR))
+        const g = Math.min(255, Math.round(baseG))
+        const b = Math.min(255, Math.round(baseB))
+        const a = Math.min(255, Math.round((cloudDensity * 0.38 + scatter * 0.28) * 255))
 
         const idx = (y * gw + x) * 4
         data[idx] = r
@@ -787,16 +809,17 @@ export class PixiCosmicLayer {
       }
 
       const isVeil = i < n * 0.3
-      const scale = isVeil ? rng.range(0.75, 1.55) : rng.range(0.16, 0.48)
+      const scale = isVeil ? rng.range(0.75, 1.55) : rng.range(0.14, 0.44)
+      const aspect = isVeil ? rng.range(0.75, 1.35) : rng.range(0.45, 1.55)
       const alpha =
-        (isVeil ? rng.range(0.028, 0.068) : rng.range(0.075, 0.19)) *
+        (isVeil ? rng.range(0.032, 0.075) : rng.range(0.085, 0.21)) *
         armDensityBoost *
         (distMode === 'sparse-drift' ? 0.75 : 1.0)
 
       this.dustX[i] = wx
       this.dustY[i] = wy
-      this.dustVx[i] = rng.range(-5, 5)
-      this.dustVy[i] = rng.range(-5, 5)
+      this.dustVx[i] = rng.range(-4, 4)
+      this.dustVy[i] = rng.range(-4, 4)
       this.dustBaseAlpha[i] = alpha
       this.dustPhase[i] = rng.range(0, Math.PI * 2)
 
@@ -804,8 +827,9 @@ export class PixiCosmicLayer {
         texture: this.dustTex,
         x: 0,
         y: 0,
-        scaleX: scale,
-        scaleY: scale,
+        scaleX: scale * aspect,
+        scaleY: scale / Math.sqrt(aspect),
+        rotation: rng.range(0, Math.PI * 2),
         anchorX: 0.5,
         anchorY: 0.5,
         tint: DUST_PALETTE[rng.int(0, DUST_PALETTE.length - 1)]!,

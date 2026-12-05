@@ -203,25 +203,25 @@ export class UniverseRenderer {
     const maxR = Math.max(w, h) * 0.78
 
     if (revealAlpha > 0.05) {
-      const lumAlpha = (0.024 + breathe * 0.014) * revealAlpha
+      const lumAlpha = (0.028 + breathe * 0.016) * revealAlpha
       const atmoGlow = ctx.createRadialGradient(cx, cy, maxR * 0.06, cx, cy, maxR * 0.68)
-      atmoGlow.addColorStop(0, `rgba(68, 86, 128, ${lumAlpha.toFixed(4)})`)
-      atmoGlow.addColorStop(0.5, `rgba(28, 34, 62, ${(lumAlpha * 0.55).toFixed(4)})`)
-      atmoGlow.addColorStop(1, 'rgba(8, 11, 19, 0)')
+      atmoGlow.addColorStop(0, `rgba(98, 76, 134, ${lumAlpha.toFixed(4)})`)
+      atmoGlow.addColorStop(0.45, `rgba(118, 78, 108, ${(lumAlpha * 0.42).toFixed(4)})`)
+      atmoGlow.addColorStop(1, 'rgba(8, 10, 20, 0)')
       ctx.fillStyle = atmoGlow
       ctx.fillRect(0, 0, w, h)
     }
 
-    // Deep dark-observatory edge vignette emphasizing negative space
-    const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, maxR * 0.30, w * 0.5, h * 0.48, maxR)
-    vig.addColorStop(0, 'rgba(8, 11, 19, 0)')
-    vig.addColorStop(1, 'rgba(5, 7, 13, 0.58)')
+    // Soft dreamy edge vignette preserving deep-space negative space
+    const vig = ctx.createRadialGradient(w * 0.5, h * 0.48, maxR * 0.32, w * 0.5, h * 0.48, maxR)
+    vig.addColorStop(0, 'rgba(8, 10, 20, 0)')
+    vig.addColorStop(1, 'rgba(6, 7, 14, 0.54)')
     ctx.fillStyle = vig
     ctx.fillRect(0, 0, w, h)
 
     if (this.grainPattern) {
       ctx.save()
-      ctx.globalAlpha = 0.024
+      ctx.globalAlpha = 0.022
       ctx.fillStyle = this.grainPattern
       ctx.fillRect(0, 0, w, h)
       ctx.restore()
@@ -229,16 +229,16 @@ export class UniverseRenderer {
   }
 
   private renderFallbackBackground(ctx: CanvasRenderingContext2D, w: number, h: number): void {
-    ctx.fillStyle = '#080B13'
+    ctx.fillStyle = '#080A14'
     ctx.fillRect(0, 0, w, h)
 
     const cx = w * 0.48
     const cy = h * 0.46
     const maxR = Math.max(w, h) * 0.82
     const bgGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, maxR)
-    bgGrad.addColorStop(0, 'rgba(23, 23, 42, 0.62)')
-    bgGrad.addColorStop(0.55, 'rgba(17, 24, 39, 0.34)')
-    bgGrad.addColorStop(1, 'rgba(8, 11, 19, 0.85)')
+    bgGrad.addColorStop(0, 'rgba(34, 26, 52, 0.56)')
+    bgGrad.addColorStop(0.55, 'rgba(18, 22, 38, 0.34)')
+    bgGrad.addColorStop(1, 'rgba(8, 10, 20, 0.86)')
     ctx.fillStyle = bgGrad
     ctx.fillRect(0, 0, w, h)
   }

@@ -250,8 +250,7 @@ function renderPrimaryAndSecondaryOrbitGuides(
     const c = camera.worldToScreen(p0.position.x, p0.position.y)
     const sats = ranked.slice(1)
 
-    // Layer A: Concentric tiered orbital shells scaled to actual satellite radial distances
-    // Density & brightness decay gracefully from center outward
+    // Layer A: Gossamer broken orbital mist arcs (soft, lyrical, non-mechanical)
     for (let i = 0; i < sats.length; i++) {
       const sat = sats[i]!
       const distWorld = Math.hypot(sat.position.x - p0.position.x, sat.position.y - p0.position.y)
@@ -259,44 +258,17 @@ function renderPrimaryAndSecondaryOrbitGuides(
       if (r < 24) continue
       const isInnerTier = i < 2
       const frac = i / Math.max(1, sats.length - 1)
-      const alpha = (isInnerTier ? 0.24 : 0.14) * (1 - frac * 0.42)
+      const alpha = (isInnerTier ? 0.13 : 0.08) * (1 - frac * 0.45)
+      const arcStart = sat.phase + timeSec * 0.012 * (i % 2 === 0 ? 1 : -1)
 
       ctx.beginPath()
-      ctx.arc(c.x, c.y, r, 0, TAU)
-      if (!isInnerTier) ctx.setLineDash([4, 8])
-      else ctx.setLineDash([])
+      ctx.arc(c.x, c.y, r, arcStart, arcStart + Math.PI * (isInnerTier ? 1.35 : 0.95))
+      ctx.setLineDash([2, 6])
       ctx.strokeStyle = hexToRgba(isInnerTier ? p0.visual.coreColor : sat.visual.trailColor, alpha)
-      ctx.lineWidth = isInnerTier ? 0.95 : 0.65
+      ctx.lineWidth = isInnerTier ? 0.72 : 0.55
       ctx.stroke()
     }
     ctx.setLineDash([])
-
-    // Subtle observatory radial azimuth ticks on primary shell (breaks "school solar system" look)
-    const innerR =
-      sats.length > 0
-        ? Math.hypot(sats[0]!.position.x - p0.position.x, sats[0]!.position.y - p0.position.y) * zoom
-        : 130 * zoom
-    const outerR =
-      sats.length > 0
-        ? Math.hypot(
-            sats[sats.length - 1]!.position.x - p0.position.x,
-            sats[sats.length - 1]!.position.y - p0.position.y,
-          ) * zoom
-        : 380 * zoom
-
-    ctx.strokeStyle = hexToRgba(p0.visual.coreColor, 0.12)
-    ctx.lineWidth = 0.65
-    ctx.beginPath()
-    for (let k = 0; k < 8; k++) {
-      const a = (k * TAU) / 8 + timeSec * 0.008
-      const r0 = Math.max(p0.radius * zoom * 1.9, innerR * 0.72)
-      const r1 = outerR * 1.06
-      ctx.moveTo(c.x + Math.cos(a) * r0, c.y + Math.sin(a) * r0)
-      ctx.lineTo(c.x + Math.cos(a) * (r0 + 10), c.y + Math.sin(a) * (r0 + 10))
-      ctx.moveTo(c.x + Math.cos(a) * (r1 - 8), c.y + Math.sin(a) * (r1 - 8))
-      ctx.lineTo(c.x + Math.cos(a) * r1, c.y + Math.sin(a) * r1)
-    }
-    ctx.stroke()
   } else if (signature === 'DOUBLE_GRAVITY') {
     // BINARY SYSTEM / SHARED BARYCENTER / DUAL ORBIT
     const mSum = p0.mass + p1.mass
