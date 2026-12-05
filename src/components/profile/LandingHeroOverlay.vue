@@ -659,52 +659,51 @@ onBeforeUnmount(() => {
 .hero-title {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  font-family: 'Canela', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
-  font-size: clamp(46px, 5.4vw, 74px);
-  font-weight: 500;
+  gap: 4px;
+  font-family: 'Canela', 'Bodoni Moda', Georgia, 'Times New Roman', serif;
+  font-size: clamp(42px, 4.9vw, 68px);
+  font-weight: 400;
   font-style: normal;
-  line-height: 0.96;
-  letter-spacing: -0.01em;
+  line-height: 1.02;
+  letter-spacing: 0.055em;
   color: #f5f1eb;
-  background: radial-gradient(
-    circle at var(--foil-x, 50%) var(--foil-y, 50%),
+  background: linear-gradient(
+    135deg,
     #f5f1eb 0%,
-    #f3ede2 45%,
-    #dfc496 86%,
-    #d6aab8 100%
+    #f3ede2 52%,
+    rgba(223, 196, 150, 0.88) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 0 28px rgba(223, 196, 150, 0.14));
 }
 
 .title-line-top,
 .title-line-bot {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
 }
 
 .title-line-bot {
-  padding-left: 0.36em;
+  padding-left: 0;
+  gap: 14px;
 }
 
 .title-star-svg {
-  width: 0.22em;
-  height: 0.22em;
-  margin-left: 0.16em;
-  align-self: flex-start;
-  margin-top: 0.14em;
-  color: rgba(223, 196, 150, 0.85);
+  width: 11px;
+  height: 11px;
+  color: rgba(223, 196, 150, 0.72);
+  flex-shrink: 0;
 }
 
 .hero-manifesto {
-  font-family: var(--font-display);
-  font-size: clamp(13px, 1.15vw, 15.5px);
+  font-family: 'Noto Serif SC', 'Songti SC', Georgia, serif;
+  font-size: clamp(13px, 1.1vw, 15px);
   font-weight: 400;
-  letter-spacing: 0.22em;
-  color: var(--ink-accent);
-  padding-top: 2px;
+  letter-spacing: 0.36em;
+  color: rgba(223, 196, 150, 0.78);
+  padding-top: 6px;
 }
 
 .hero-copy {

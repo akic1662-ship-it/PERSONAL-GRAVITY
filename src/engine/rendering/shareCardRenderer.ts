@@ -24,7 +24,7 @@ const FONT_READY_TIMEOUT_MS = 1800
 // ============================================================================
 
 const FONT_BRAND = '"Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif'
-const FONT_EN_SERIF = '"Canela", "Cormorant Garamond", Georgia, "Times New Roman", serif'
+const FONT_EN_SERIF = '"Canela", "Bodoni Moda", Georgia, "Times New Roman", serif'
 const FONT_ZH_SERIF = '"Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
 const FONT_DATA = '"Manrope", "Space Grotesk", sans-serif'
 
