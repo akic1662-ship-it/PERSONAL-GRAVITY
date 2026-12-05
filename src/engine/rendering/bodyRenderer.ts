@@ -191,7 +191,7 @@ function recomputeStableLabelSlots(
 
     // Deterministic preferred starting bearing per body so each body owns a natural quadrant
     const preferredStart = (body.hierarchyRank * 3 + (body.position.x >= 0 ? 0 : 2)) % PRESET_LABEL_BEARINGS.length
-    const baseGap = c.r * 1.52 + (isPrimary ? (isCompactViewport ? 16 : 22) : (isCompactViewport ? 12 : 16))
+    const baseGap = c.r * 1.78 + (isPrimary ? (isCompactViewport ? 20 : 28) : (isCompactViewport ? 14 : 18))
 
     let bestSlot: StableLabelSlot | null = null
     let bestRect: ScreenRect | null = null

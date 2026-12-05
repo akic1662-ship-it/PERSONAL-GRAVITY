@@ -50,19 +50,19 @@ export function renderOrbitTrails(
       ptsY[k] = sp.y
     }
 
-    // Distinct astronomical hierarchy: primary & secondary stand out cleanly over quiet outer arcs
+    // Soft lyrical trail hierarchy: gentle luminous wake without hard mechanical lines
     const baseOpacity =
       (isSelected
-        ? 0.92
+        ? 0.78
         : isHovered
-          ? 0.80
+          ? 0.64
           : isPrimary
-            ? 0.74
+            ? 0.48
             : isSecondary
-              ? 0.52
-              : 0.26) * alphaScale
+              ? 0.32
+              : 0.16) * alphaScale
     const baseWidth =
-      (isSelected ? 1.85 : isHovered ? 1.55 : isPrimary ? 1.48 : isSecondary ? 1.12 : 0.76) *
+      (isSelected ? 1.65 : isHovered ? 1.4 : isPrimary ? 1.25 : isSecondary ? 0.95 : 0.68) *
       zoomWidth
 
     const bands = 20
@@ -105,33 +105,13 @@ export function renderOrbitTrails(
 
       // Subtle atmospheric aura along leading arc of primary / inspected orbits
       if (progress > 0.42 && (isSelected || isHovered || isPrimary)) {
-        ctx.strokeStyle = hexToRgba(body.visual.midColor, alpha * 0.22)
-        ctx.lineWidth = width * 2.7
+        ctx.strokeStyle = hexToRgba(body.visual.midColor, alpha * 0.18)
+        ctx.lineWidth = width * 2.5
         ctx.stroke()
       }
 
       ctx.strokeStyle = hexToRgba(body.visual.trailColor, alpha)
       ctx.lineWidth = width
-      ctx.stroke()
-    }
-
-    // Fine astronomical ephemeris cadence ticks along selected or primary trails
-    if ((isSelected || isPrimary) && visibleCount > 28) {
-      const tickSpacing = Math.max(22, Math.floor(visibleCount / 8))
-      ctx.beginPath()
-      for (let k = tickSpacing; k < visibleCount - 8; k += tickSpacing) {
-        const dx = ptsX[k]! - ptsX[k - 1]!
-        const dy = ptsY[k]! - ptsY[k - 1]!
-        const len = Math.hypot(dx, dy)
-        if (len < 0.1) continue
-        const nx = -dy / len
-        const ny = dx / len
-        const tickHalf = isSelected ? 3.2 : 2.1
-        ctx.moveTo(ptsX[k]! - nx * tickHalf, ptsY[k]! - ny * tickHalf)
-        ctx.lineTo(ptsX[k]! + nx * tickHalf, ptsY[k]! + ny * tickHalf)
-      }
-      ctx.strokeStyle = hexToRgba(body.visual.coreColor, isSelected ? 0.36 : 0.16)
-      ctx.lineWidth = 0.72
       ctx.stroke()
     }
   }

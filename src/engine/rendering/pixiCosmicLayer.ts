@@ -546,34 +546,33 @@ export class PixiCosmicLayer {
       const v = y / gh
       for (let x = 0; x < gw; x++) {
         const u = x / gw
-        // Curved diagonal galactic plane leaving abundant dark negative space
-        const curve = 0.07 * Math.sin(u * 4.0 + 0.6)
-        const bandDist = Math.abs((u - 0.5) * 0.64 + (v - 0.52 + curve) * 0.96)
-        const bandMask = Math.exp(-bandDist * bandDist * 8.2)
+        // Loose asymmetric FBM cloud patches (no competing Milky Way spiral/band)
+        const edgeDist = Math.hypot((u - 0.5) * 1.15, (v - 0.5) * 1.15)
+        const edgeFalloff = Math.exp(-edgeDist * edgeDist * 2.2)
 
         // Domain-warped FBM coordinates for organic astrophotography filaments
-        const warpX = this.noise.fbm2D(u * 2.5 + 1.1, v * 2.5 - 0.8, 2) * 0.20
-        const warpY = this.noise.fbm2D(u * 2.5 - 3.4, v * 2.5 + 2.7, 2) * 0.20
+        const warpX = this.noise.fbm2D(u * 2.4 + 1.1, v * 2.4 - 0.8, 2) * 0.24
+        const warpY = this.noise.fbm2D(u * 2.4 - 3.4, v * 2.4 + 2.7, 2) * 0.24
         const wu = u + warpX
         const wv = v + warpY
 
-        const macro = 0.5 + 0.5 * this.noise.fbm2D(wu * 2.4, wv * 2.4, 3)
-        const ridgeRaw = 1.0 - Math.abs(this.noise.fbm2D(wu * 6.2 + 2.6, wv * 6.2 - 1.4, 3))
-        const filament = Math.pow(Math.max(0, ridgeRaw), 3.1)
-        const fineGrain = 0.5 + 0.5 * this.noise.fbm2D(wu * 16.0 - 4.1, wv * 16.0 + 3.2, 2)
+        const macro = 0.5 + 0.5 * this.noise.fbm2D(wu * 2.1, wv * 2.1, 3)
+        const ridgeRaw = 1.0 - Math.abs(this.noise.fbm2D(wu * 5.2 + 2.6, wv * 5.2 - 1.4, 3))
+        const filament = Math.pow(Math.max(0, ridgeRaw), 3.2)
+        const fineGrain = 0.5 + 0.5 * this.noise.fbm2D(wu * 14.0 - 4.1, wv * 14.0 + 3.2, 2)
 
-        // Dark dust absorption rifts carving through the luminous band
-        const riftNoise = 0.5 + 0.5 * this.noise.fbm2D(wu * 4.8 - 1.9, wv * 4.8 + 4.3, 2)
-        const darkRift = smoothstep(0.50, 0.82, riftNoise)
+        // Dark dust absorption rifts carving through the loose clouds
+        const riftNoise = 0.5 + 0.5 * this.noise.fbm2D(wu * 4.2 - 1.9, wv * 4.2 + 4.3, 2)
+        const darkRift = smoothstep(0.46, 0.80, riftNoise)
 
         const cloudDensity =
-          smoothstep(0.32, 0.80, macro) * (0.20 + 0.80 * bandMask) * (1.0 - darkRift * 0.70)
+          smoothstep(0.38, 0.82, macro) * edgeFalloff * (1.0 - darkRift * 0.72)
         const scatter = filament * cloudDensity * (0.45 + 0.55 * fineGrain)
 
         // Fine pointillist stipple texture so nebula reads as stardust grain rather than smooth blur
         const hash = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453
         const stipple = (hash - Math.floor(hash))
-        const pointillistBoost = stipple > 0.72 ? 1.38 : 0.84
+        const pointillistBoost = stipple > 0.72 ? 1.32 : 0.84
 
         // Romantic 8-hue blending: Midnight Purple <-> Dusty Lavender <-> Muted Pink <-> Mist Blue <-> Champagne Gold
         const hueMix = smoothstep(0.22, 0.80, 0.5 + 0.5 * this.noise.fbm2D(wu * 2.1 + 6.1, wv * 2.1 - 2.3, 2))
@@ -583,10 +582,10 @@ export class PixiCosmicLayer {
         const baseG = 10 + cloudDensity * (15 + (1 - hueMix) * 22) + scatter * (24 + (1 - hueMix) * 24) + warmGold * 18
         const baseB = 22 + cloudDensity * (34 + (1 - hueMix) * 18) + scatter * (46 + (1 - hueMix) * 20) + warmGold * 10
 
-        const r = Math.min(255, Math.round(baseR * pointillistBoost * 0.84))
-        const g = Math.min(255, Math.round(baseG * pointillistBoost * 0.84))
-        const b = Math.min(255, Math.round(baseB * pointillistBoost * 0.86))
-        const a = Math.min(255, Math.round((cloudDensity * 0.25 + scatter * 0.19) * pointillistBoost * 255))
+        const r = Math.min(255, Math.round(baseR * pointillistBoost * 0.82))
+        const g = Math.min(255, Math.round(baseG * pointillistBoost * 0.82))
+        const b = Math.min(255, Math.round(baseB * pointillistBoost * 0.84))
+        const a = Math.min(255, Math.round((cloudDensity * 0.24 + scatter * 0.17) * pointillistBoost * 255))
 
         const idx = (y * gw + x) * 4
         data[idx] = r
@@ -900,32 +899,40 @@ export class PixiCosmicLayer {
         wx = host.position.x + Math.cos(ang) * r
         wy = host.position.y + Math.sin(ang) * r
         hostTint = parseHexColor(rng.chance(0.5) ? host.visual.coreColor : host.visual.midColor)
-      } else if (bodies.length > 0 && rng.chance(0.46)) {
-        // Dedicated particle gathering zones: primary gets 2.5x share & richest density, other 6 each get clear local clouds
-        const pickPrimary = rng.chance(0.42)
+      } else if (bodies.length > 0 && rng.chance(0.78)) {
+        // Dedicated asymmetric particle clouds centered on each of the 7 foreground bodies
+        const pickPrimary = rng.chance(0.38)
         const host = pickPrimary ? bodies[0]! : bodies[1 + (i % Math.max(1, bodies.length - 1))] ?? bodies[0]!
         const ang = rng.range(0, Math.PI * 2)
         const isMain = host.hierarchyRank === 0
-        const r = isMain ? 22 + Math.pow(rng.next(), 1.55) * 185 : 16 + Math.pow(rng.next(), 1.35) * 90
+        // Asymmetric petal/cloud lobe modulation unique per body
+        const lobe = 0.72 + 0.35 * Math.sin(ang * (2 + (host.hierarchyRank % 3)) + host.phase)
+        const r = (isMain ? 24 + Math.pow(rng.next(), 1.45) * 195 : 16 + Math.pow(rng.next(), 1.35) * 105) * lobe
         wx = host.position.x + Math.cos(ang) * r
         wy = host.position.y + Math.sin(ang) * r
-        ivx = -Math.sin(ang) * (isMain ? 10 : 7)
-        ivy = Math.cos(ang) * (isMain ? 10 : 7)
-        hostTint = parseHexColor(rng.chance(0.55) ? host.visual.coreColor : host.visual.midColor)
-      } else if (rng.chance(0.75)) {
-        // 2 organic curved spiral cloud arms with density falloff
-        const arm = i % 2
-        const r = 54 + Math.pow(rng.next(), 1.12) * (distMode === 'sparse-drift' ? 540 : 440)
-        const ang = arm * Math.PI + 1.85 * Math.log(r / 48) + rng.range(-0.36, 0.36)
-        wx = cx + Math.cos(ang) * r
-        wy = cy + Math.sin(ang) * r
-        ivx = -Math.sin(ang) * 12
-        ivy = Math.cos(ang) * 12
+        const dir = host.hierarchyRank % 2 === 0 ? 1 : -1
+        ivx = -Math.sin(ang) * (isMain ? 9 : 6) * dir
+        ivy = Math.cos(ang) * (isMain ? 9 : 6) * dir
+        hostTint = parseHexColor(rng.chance(0.58) ? host.visual.coreColor : host.visual.midColor)
+      } else if (bodies.length >= 2) {
+        // Loose stardust bridges flowing organically between foreground bodies
+        const a = bodies[i % bodies.length]!
+        const b = bodies[(i + 1 + (i % 2)) % bodies.length]!
+        const t = rng.next()
+        const dx = b.position.x - a.position.x
+        const dy = b.position.y - a.position.y
+        const dist = Math.hypot(dx, dy) || 1
+        const nx = -dy / dist
+        const ny = dx / dist
+        const arc = Math.sin(t * Math.PI) * rng.range(-48, 48)
+        wx = a.position.x * (1 - t) + b.position.x * t + nx * arc + rng.range(-28, 28)
+        wy = a.position.y * (1 - t) + b.position.y * t + ny * arc + rng.range(-28, 28)
+        hostTint = parseHexColor(t < 0.5 ? a.visual.midColor : b.visual.midColor)
       } else {
         // FBM-clustered outer clouds preserving dark negative space
         for (let a = 0; a < 4; a++) {
           const ang = rng.range(0, Math.PI * 2)
-          const rad = 110 + Math.pow(rng.next(), 0.85) * 560
+          const rad = 110 + Math.pow(rng.next(), 0.85) * 480
           wx = cx + Math.cos(ang) * rad
           wy = cy + Math.sin(ang) * rad
           const nVal = 0.5 + 0.5 * this.noise.fbm2D(wx * 0.0024, wy * 0.0024, 3)
@@ -941,7 +948,7 @@ export class PixiCosmicLayer {
       this.flowMaxLife[i] = maxL
       this.flowLife[i] = rng.range(0, maxL)
       this.flowBaseAlpha[i] =
-        (hostTint ? rng.range(0.24, 0.54) : rng.range(0.11, 0.28)) *
+        (hostTint ? rng.range(0.32, 0.64) : rng.range(0.14, 0.30)) *
         (distMode === 'spiral-arms' ? 1.1 : distMode === 'sparse-drift' ? 0.78 : 1.0)
 
       const baseScale = rng.range(0.14, 0.54)

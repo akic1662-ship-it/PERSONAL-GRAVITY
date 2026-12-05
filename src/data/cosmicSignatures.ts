@@ -39,8 +39,8 @@ export const COSMIC_SIGNATURES: readonly SignatureConfig[] = [
     initialVelocities: 'Virial tangential velocities scaled to enclosed mass with low radial variance',
     orbitalParameters: {
       label: 'Multi-Tier Concentric & Quasi-Elliptical Shells',
-      minRadius: 118,
-      maxRadius: 430,
+      minRadius: 158,
+      maxRadius: 410,
       eccentricityRange: [0.91, 1.05],
       velocityFactor: 1.0,
       radialKick: 0.05,
@@ -56,7 +56,7 @@ export const COSMIC_SIGNATURES: readonly SignatureConfig[] = [
     cameraComposition: {
       offsetX: 0,
       offsetY: 0,
-      zoomMultiplier: 1.12,
+      zoomMultiplier: 1.0,
     },
     motionProfile: {
       gravity: 2550,
