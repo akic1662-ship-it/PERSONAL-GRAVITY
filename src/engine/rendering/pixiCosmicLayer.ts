@@ -583,10 +583,10 @@ export class PixiCosmicLayer {
         const baseG = 10 + cloudDensity * (15 + (1 - hueMix) * 22) + scatter * (24 + (1 - hueMix) * 24) + warmGold * 18
         const baseB = 22 + cloudDensity * (34 + (1 - hueMix) * 18) + scatter * (46 + (1 - hueMix) * 20) + warmGold * 10
 
-        const r = Math.min(255, Math.round(baseR * pointillistBoost))
-        const g = Math.min(255, Math.round(baseG * pointillistBoost))
-        const b = Math.min(255, Math.round(baseB * pointillistBoost))
-        const a = Math.min(255, Math.round((cloudDensity * 0.40 + scatter * 0.30) * pointillistBoost * 255))
+        const r = Math.min(255, Math.round(baseR * pointillistBoost * 0.84))
+        const g = Math.min(255, Math.round(baseG * pointillistBoost * 0.84))
+        const b = Math.min(255, Math.round(baseB * pointillistBoost * 0.86))
+        const a = Math.min(255, Math.round((cloudDensity * 0.25 + scatter * 0.19) * pointillistBoost * 255))
 
         const idx = (y * gw + x) * 4
         data[idx] = r
@@ -692,8 +692,8 @@ export class PixiCosmicLayer {
       const parallax = layer === 0 ? rng.range(0.015, 0.04) : layer === 1 ? rng.range(0.07, 0.13) : rng.range(0.18, 0.28)
       const driftMag = layer === 0 ? rng.range(0.3, 1.0) : layer === 1 ? rng.range(1.4, 3.4) : rng.range(3.8, 7.6)
       const driftAng = -0.45 + rng.range(-0.35, 0.35)
-      const scale = layer === 0 ? rng.range(0.055, 0.115) : layer === 1 ? rng.range(0.115, 0.20) : rng.range(0.19, 0.31)
-      const baseAlpha = layer === 0 ? rng.range(0.14, 0.36) : layer === 1 ? rng.range(0.30, 0.58) : rng.range(0.48, 0.84)
+      const scale = layer === 0 ? rng.range(0.05, 0.105) : layer === 1 ? rng.range(0.105, 0.18) : rng.range(0.17, 0.27)
+      const baseAlpha = layer === 0 ? rng.range(0.09, 0.24) : layer === 1 ? rng.range(0.18, 0.38) : rng.range(0.28, 0.52)
 
       this.starX[i] = nx * this.width
       this.starY[i] = ny * this.height
@@ -817,9 +817,9 @@ export class PixiCosmicLayer {
       const scale = isVeil ? rng.range(0.75, 1.55) : rng.range(0.14, 0.44)
       const aspect = isVeil ? rng.range(0.75, 1.35) : rng.range(0.45, 1.55)
       const alpha =
-        (isVeil ? rng.range(0.032, 0.075) : rng.range(0.085, 0.21)) *
+        (isVeil ? rng.range(0.018, 0.045) : rng.range(0.052, 0.135)) *
         armDensityBoost *
-        (distMode === 'sparse-drift' ? 0.75 : 1.0)
+        (distMode === 'sparse-drift' ? 0.72 : 1.0)
 
       this.dustX[i] = wx
       this.dustY[i] = wy
@@ -900,16 +900,18 @@ export class PixiCosmicLayer {
         wx = host.position.x + Math.cos(ang) * r
         wy = host.position.y + Math.sin(ang) * r
         hostTint = parseHexColor(rng.chance(0.5) ? host.visual.coreColor : host.visual.midColor)
-      } else if (bodies.length > 0 && rng.chance(0.32)) {
-        // Localized dense stardust clusters gathered around each gravitational body
-        const host = bodies[i % bodies.length]!
+      } else if (bodies.length > 0 && rng.chance(0.46)) {
+        // Dedicated particle gathering zones: primary gets 2.5x share & richest density, other 6 each get clear local clouds
+        const pickPrimary = rng.chance(0.42)
+        const host = pickPrimary ? bodies[0]! : bodies[1 + (i % Math.max(1, bodies.length - 1))] ?? bodies[0]!
         const ang = rng.range(0, Math.PI * 2)
-        const r = 18 + Math.pow(rng.next(), 1.45) * (host.hierarchyRank === 0 ? 155 : 95)
+        const isMain = host.hierarchyRank === 0
+        const r = isMain ? 22 + Math.pow(rng.next(), 1.55) * 185 : 16 + Math.pow(rng.next(), 1.35) * 90
         wx = host.position.x + Math.cos(ang) * r
         wy = host.position.y + Math.sin(ang) * r
-        ivx = -Math.sin(ang) * 8
-        ivy = Math.cos(ang) * 8
-        hostTint = parseHexColor(rng.chance(0.45) ? host.visual.coreColor : host.visual.midColor)
+        ivx = -Math.sin(ang) * (isMain ? 10 : 7)
+        ivy = Math.cos(ang) * (isMain ? 10 : 7)
+        hostTint = parseHexColor(rng.chance(0.55) ? host.visual.coreColor : host.visual.midColor)
       } else if (rng.chance(0.75)) {
         // 2 organic curved spiral cloud arms with density falloff
         const arm = i % 2
@@ -939,7 +941,8 @@ export class PixiCosmicLayer {
       this.flowMaxLife[i] = maxL
       this.flowLife[i] = rng.range(0, maxL)
       this.flowBaseAlpha[i] =
-        rng.range(0.18, 0.48) * (distMode === 'spiral-arms' ? 1.12 : distMode === 'sparse-drift' ? 0.78 : 1.0)
+        (hostTint ? rng.range(0.24, 0.54) : rng.range(0.11, 0.28)) *
+        (distMode === 'spiral-arms' ? 1.1 : distMode === 'sparse-drift' ? 0.78 : 1.0)
 
       const baseScale = rng.range(0.14, 0.54)
       const aspect = rng.range(0.65, 1.45)
@@ -989,13 +992,14 @@ export class PixiCosmicLayer {
     this.ringBaseAlpha = new Float32Array(this.ringCount)
     this.ringBaseScale = new Float32Array(this.ringCount)
 
-    // Distribute ring particles proportionally to body mass so heavy anchors visibly gather richer halos
+    // Distribute ring particles proportionally to body mass^1.15 so primary anchor gathers the richest dedicated halo
+    // while each of the other 6 bodies retains its own clear particle gathering zone
     let massSum = 0
-    for (const b of bodies) massSum += Math.pow(b.mass, 0.85)
+    for (const b of bodies) massSum += Math.pow(b.mass, 1.15)
     const cdf: number[] = []
     let accum = 0
     for (const b of bodies) {
-      accum += Math.pow(b.mass, 0.85) / Math.max(1, massSum)
+      accum += Math.pow(b.mass, 1.15) / Math.max(1, massSum)
       cdf.push(accum)
     }
 
@@ -1004,18 +1008,21 @@ export class PixiCosmicLayer {
       let bIdx = cdf.findIndex((c) => pick <= c)
       if (bIdx < 0) bIdx = bodies.length - 1
       const host = bodies[bIdx]!
+      const isPrimary = host.hierarchyRank === 0
 
       this.ringBodyIdx[i] = bIdx
       this.ringAngle[i] = rng.range(0, Math.PI * 2)
       const dir = host.hierarchyRank % 2 === 0 ? 1 : -1
       // Keplerian-inspired faster inner orbital dust, slower outer dust
-      const rMul = rng.range(1.45, 3.85)
+      const rMul = isPrimary ? rng.range(1.22, 3.65) : rng.range(1.32, 2.85)
       this.ringRadiusMul[i] = rMul
-      this.ringAngSpeed[i] = (dir * (1.25 / Math.pow(rMul, 1.15))) * rng.range(0.75, 1.25)
+      this.ringAngSpeed[i] = (dir * (1.15 / Math.pow(rMul, 1.15))) * rng.range(0.75, 1.25)
       this.ringEcc[i] = Math.max(0.28, 1 - host.visual.ringEccentricity * rng.range(0.65, 1.05))
       this.ringTilt[i] = host.visual.ringTilt + rng.range(-0.12, 0.12)
-      this.ringBaseAlpha[i] = rng.range(0.22, 0.56) * (host.hierarchyRank <= 1 ? 1.15 : 0.85)
-      this.ringBaseScale[i] = rng.range(0.08, 0.22)
+      this.ringBaseAlpha[i] = isPrimary
+        ? rng.range(0.38, 0.78)
+        : rng.range(0.24, 0.52) * (host.hierarchyRank === 1 ? 1.12 : 0.96)
+      this.ringBaseScale[i] = isPrimary ? rng.range(0.09, 0.26) : rng.range(0.08, 0.21)
 
       const tint = parseHexColor(rng.chance(0.45) ? host.visual.coreColor : host.visual.midColor)
       this.orbParticles.push(
