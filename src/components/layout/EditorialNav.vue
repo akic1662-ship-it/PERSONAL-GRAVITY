@@ -243,10 +243,10 @@ function go(target: EditorialNavTarget): void {
 }
 
 .brand-wordmark {
-  font-family: 'Syne', var(--font-display);
-  font-size: 13.5px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-size: 19px;
+  font-weight: 400;
+  letter-spacing: 0.02em;
   color: var(--ink-primary);
   white-space: nowrap;
 }
@@ -254,9 +254,7 @@ function go(target: EditorialNavTarget): void {
 .brand-wordmark em {
   font-family: 'Instrument Serif', Georgia, serif;
   font-style: italic;
-  font-size: 16.5px;
   font-weight: 400;
-  letter-spacing: 0.03em;
   color: #dfc496;
 }
 

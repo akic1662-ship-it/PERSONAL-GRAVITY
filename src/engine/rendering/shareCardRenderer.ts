@@ -25,7 +25,6 @@ const FONT_READY_TIMEOUT_MS = 1800
 
 const FONT_SANS = '"Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif'
 const FONT_EN_SERIF = '"Instrument Serif", Georgia, "Times New Roman", serif'
-const FONT_DISPLAY = '"Syne", "Instrument Serif", Georgia, sans-serif'
 const FONT_ZH_SERIF = '"Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
 
 const BRAND_CREAM = '#F3EDE2'
@@ -830,25 +829,25 @@ export async function renderPersonalGravityPoster(
     ctx.fill()
   }
 
-  // Minimalist Top Brand Masthead (Avant-garde mixed display + starlet)
+  // Minimalist Top Brand Masthead (Unified Instrument Serif + starlet)
   ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.88)
-  ctx.font = `400 13px ${FONT_SANS}`
+  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.85)
+  ctx.font = `400 12px ${FONT_SANS}`
   ctx.fillText('✦', padX, 55)
 
   ctx.fillStyle = BRAND_CREAM
-  ctx.font = `500 16px ${FONT_DISPLAY}`
-  ctx.fillText('The', padX + 20, 56)
+  ctx.font = `400 22px ${FONT_EN_SERIF}`
+  ctx.fillText('The', padX + 18, 56)
   const theW = ctx.measureText('The').width
 
   ctx.fillStyle = BRAND_GOLD
-  ctx.font = `italic 400 21px ${FONT_EN_SERIF}`
-  ctx.fillText('Many', padX + 20 + theW + 6, 56)
+  ctx.font = `italic 400 22px ${FONT_EN_SERIF}`
+  ctx.fillText('Many', padX + 18 + theW + 5, 56)
   const manyW = ctx.measureText('Many').width
 
   ctx.fillStyle = BRAND_CREAM
-  ctx.font = `500 16px ${FONT_DISPLAY}`
-  ctx.fillText('Within', padX + 20 + theW + 6 + manyW + 6, 56)
+  ctx.font = `400 22px ${FONT_EN_SERIF}`
+  ctx.fillText('Within', padX + 18 + theW + 5 + manyW + 5, 56)
 
   ctx.textAlign = 'right'
   ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.76)
