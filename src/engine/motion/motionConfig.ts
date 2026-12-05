@@ -104,7 +104,7 @@ export const DEFAULT_MOTION_CONFIG: MotionConfig = {
   stellarPulseTimeScale: 0.42,
   lensingTimeScale: 0.32,
   atmosphereTimeScale: 0.26,
-  revealDuration: 6.0,
+  revealDuration: 7.2,
   quickRevealDuration: 1.35,
   introDuration: 3400,
   questionEnterDuration: 350,
@@ -307,15 +307,16 @@ export function evaluateRevealEnvelope(
     out.stageLabel = 'V · REVELATION'
   }
 
-  // Smooth overlapping layer envelopes (zero flash-white, zero abrupt jumps)
-  out.deepSpaceAlpha = 0.08 + 0.92 * windowEase(p, 0.0, 0.36)
-  out.dustAlpha = windowEase(p, 0.16, 0.56)
-  out.lensingAlpha = windowEase(p, 0.36, 0.68)
-  out.primaryBodyAlpha = windowEase(p, 0.38, 0.64)
-  out.secondaryBodyAlpha = windowEase(p, 0.6, 0.84)
-  out.trailsAlpha = windowEase(p, 0.62, 0.88)
-  out.orbitalParticleAlpha = windowEase(p, 0.52, 0.86)
-  out.labelsAlpha = windowEase(p, 0.8, 0.98)
-  out.uiRevealProgress = windowEase(p, 0.82, 1.0)
+  // Smooth overlapping layer envelopes: complete full cosmos by p=0.82,
+  // hold pure contemplation for ~1.0s (0.82 -> 0.96), then open portrait UI.
+  out.deepSpaceAlpha = 0.08 + 0.92 * windowEase(p, 0.0, 0.30)
+  out.dustAlpha = windowEase(p, 0.14, 0.48)
+  out.lensingAlpha = windowEase(p, 0.30, 0.58)
+  out.primaryBodyAlpha = windowEase(p, 0.32, 0.56)
+  out.secondaryBodyAlpha = windowEase(p, 0.48, 0.72)
+  out.trailsAlpha = windowEase(p, 0.50, 0.76)
+  out.orbitalParticleAlpha = windowEase(p, 0.44, 0.74)
+  out.labelsAlpha = windowEase(p, 0.68, 0.82)
+  out.uiRevealProgress = windowEase(p, 0.96, 1.0)
   return out
 }
