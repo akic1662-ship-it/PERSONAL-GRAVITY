@@ -7,6 +7,8 @@ import {
   ref,
   shallowRef,
 } from "vue";
+import { DEFAULT_MOTION_CONFIG, getTestMotionCssVars } from "../engine/motion/motionConfig";
+import type { SimulationTelemetry } from "../types/universe";
 import UniverseCanvas from "../components/universe/UniverseCanvas.vue";
 import PairResult from "../components/profile/PairResult.vue";
 import { GRAVITIES, PULLS, rank } from "../data/psychology/model";
@@ -64,6 +66,40 @@ const sim = shallowRef<UniverseSimulation | null>(null);
 const reducedMotion = window.matchMedia(
   "(prefers-reduced-motion: reduce)",
 ).matches;
+const motionStyle = getTestMotionCssVars(DEFAULT_MOTION_CONFIG, reducedMotion);
+const pulse = ref<{ id: AtlasOptionId; x: number; y: number; serial: number } | null>(null);
+const pointerOrigin = ref<{ id: AtlasOptionId; x: number; y: number } | null>(null);
+const exiting = ref(false), synthesizing = ref(false), homeExiting = ref(false);
+const revealProgress = ref(1), revealing = ref(false), revealStage = ref("");
+let disposed = false;
+const timers = new Map<ReturnType<typeof setTimeout>, () => void>();
+function delay(ms: number) {
+  if (disposed || ms <= 0) return Promise.resolve();
+  return new Promise<void>(resolve => {
+    const timer = setTimeout(() => { timers.delete(timer); resolve(); }, ms);
+    timers.set(timer, resolve);
+  });
+}
+function rememberOrigin(event: PointerEvent, id: AtlasOptionId) {
+  const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  pointerOrigin.value = { id, x: event.clientX - box.left, y: event.clientY - box.top };
+}
+function selectionFeedback(id: AtlasOptionId) {
+  if (locked.value || reducedMotion) return;
+  const point = pointerOrigin.value?.id === id ? pointerOrigin.value : { x: 30, y: 30 };
+  pulse.value = { id, x: point.x, y: point.y, serial: (pulse.value?.serial ?? 0) + 1 };
+  pointerOrigin.value = null;
+}
+function telemetry(next: SimulationTelemetry) {
+  revealing.value = next.reveal.isActive;
+  revealProgress.value = next.reveal.uiRevealProgress;
+  revealStage.value = next.reveal.stage;
+}
+const revealLabels: Record<string, string> = {
+  THE_VOID: "深空正在展开", FIRST_LIGHT: "第一束星光正在显现",
+  GRAVITY: "引力中心正在汇聚", ORBIT: "运行轨道正在形成",
+  REVELATION: "你的宇宙正在抵达",
+};
 const selected = ref<AtlasOptionId | null>(null),
   locked = ref(false),
   message = ref(""),
@@ -134,35 +170,78 @@ function setRoute(next: typeof view.value) {
   url.searchParams.set("atlas", next);
   history.replaceState(null, "", url);
 }
-function begin() {
+async function begin() {
+  if (locked.value) return;
   selected.value = session.value.answers[question.value.questionId] ?? null;
+  if (view.value === "home" && !reducedMotion) {
+    locked.value = true;
+    homeExiting.value = true;
+    await delay(DEFAULT_MOTION_CONFIG.transitionDuration / 2);
+    if (disposed) return;
+    homeExiting.value = false;
+    locked.value = false;
+  }
   setRoute("test");
-}
-function back() {
-  if (locked.value || session.value.current === 0) return;
-  session.value.current--;
-  selected.value = session.value.answers[question.value.questionId] ?? null;
-  saveSession(session.value);
+  await nextTick();
   title.value?.focus();
+}
+async function back() {
+  if (locked.value || session.value.current === 0) return;
+  locked.value = true;
+  exiting.value = !reducedMotion;
+  try {
+    await delay(reducedMotion ? 0 : DEFAULT_MOTION_CONFIG.transitionDuration / 2);
+    if (disposed) return;
+    session.value.current--;
+    selected.value = session.value.answers[question.value.questionId] ?? null;
+    pulse.value = null;
+    saveSession(session.value);
+    exiting.value = false;
+    await nextTick();
+    title.value?.focus();
+    await delay(reducedMotion ? 0 : DEFAULT_MOTION_CONFIG.questionEnterDuration);
+  } finally {
+    if (!disposed) { locked.value = false; exiting.value = false; }
+  }
 }
 async function confirm() {
-  if (!selected.value || locked.value) return;
+  if (!selected.value || locked.value || synthesizing.value) return;
   locked.value = true;
-  choose(session.value, question.value.questionId, selected.value);
-  if (session.value.current === 20) {
-    session.value.completed = true;
-    saveSession(session.value);
-    showReport();
-  } else {
-    session.value.current++;
-    saveSession(session.value);
-    selected.value = session.value.answers[question.value.questionId] ?? null;
+  const id = question.value.questionId;
+  const option = selected.value;
+  try {
+    choose(session.value, id, option);
+    exiting.value = !reducedMotion;
+    await delay(reducedMotion ? 0 : DEFAULT_MOTION_CONFIG.transitionDuration / 2);
+    if (disposed) return;
+    if (session.value.current === QUESTION_BANK_V4.questions.length - 1) {
+      // Validate all answers before starting the completion ceremony.
+      buildAtlas(session.value.answers);
+      session.value.completed = true;
+      saveSession(session.value);
+      synthesizing.value = !reducedMotion;
+      exiting.value = false;
+      await delay(reducedMotion ? 0 : DEFAULT_MOTION_CONFIG.synthesisDuration);
+      if (disposed) return;
+      synthesizing.value = false;
+      showReport(reducedMotion ? "none" : "full");
+    } else {
+      session.value.current++;
+      saveSession(session.value);
+      selected.value = session.value.answers[question.value.questionId] ?? null;
+      pulse.value = null;
+      exiting.value = false;
+      await nextTick();
+      title.value?.focus();
+      await delay(reducedMotion ? 0 : DEFAULT_MOTION_CONFIG.questionEnterDuration);
+    }
+  } catch (error) {
+    message.value = error instanceof Error ? error.message : String(error);
+  } finally {
+    if (!disposed) { locked.value = false; exiting.value = false; }
   }
-  await new Promise((resolve) => setTimeout(resolve, 250));
-  locked.value = false;
-  title.value?.focus();
 }
-function showReport() {
+function showReport(reveal: "full" | "quick" | "none" = "quick") {
   try {
     const r = buildAtlas(session.value.answers);
     report.value = r;
@@ -173,7 +252,8 @@ function showReport() {
       pool.findIndex((t) => t.lyricId === (saved ?? r.selectedLyricId)),
     );
     owned.value = loadOwnedInvitation(r.cosmicId);
-    sim.value?.applyPortraitV4(atlasVisualProfile(r), "quick");
+    revealProgress.value = reveal === "full" ? 0 : 1;
+    sim.value?.applyPortraitV4(atlasVisualProfile(r), reveal);
     setRoute("result");
   } catch (error) {
     message.value = String(error);
@@ -363,8 +443,10 @@ function keydown(event: KeyboardEvent) {
   )
     return;
   const idx = ["1", "2", "3", "4"].indexOf(event.key);
-  if (idx >= 0 && question.value.options[idx])
+  if (idx >= 0 && question.value.options[idx] && !locked.value) {
     selected.value = question.value.options[idx]!.optionId;
+    selectionFeedback(selected.value);
+  }
   if (event.key === "Enter") {
     event.preventDefault();
     void confirm();
@@ -400,6 +482,9 @@ onMounted(async () => {
   }, 15000);
 });
 onBeforeUnmount(() => {
+  disposed = true;
+  for (const [timer, resolve] of timers) { clearTimeout(timer); resolve(); }
+  timers.clear();
   window.removeEventListener("keydown", keydown);
   clearInterval(refreshTimer);
   if (posterUrl.value) URL.revokeObjectURL(posterUrl.value);
@@ -409,22 +494,23 @@ onBeforeUnmount(() => {
 <template>
   <main
     class="atlas"
-    :class="{ reporting: view === 'result', testing: view === 'test' }"
+    :class="{ reporting: view === 'result', testing: view === 'test', 'reduced-motion': reducedMotion }"
+    :style="motionStyle"
   >
-    <div class="atlas-universe"><UniverseCanvas @ready="ready" /></div>
+    <div class="atlas-universe"><UniverseCanvas @ready="ready" @telemetry="telemetry" /></div>
     <div class="atlas-shade" aria-hidden="true" />
     <header class="atlas-nav">
-      <button class="atlas-brand" @click="setRoute('home')">
+      <button :disabled="locked" class="atlas-brand" @click="setRoute('home')">
         PERSONAL GRAVITY
       </button>
-      <nav aria-label="主导航">
+      <nav aria-label="主导航" :inert="locked">
         <button @click="begin">探索</button>
         <button v-if="report" @click="setRoute('result')">我的星图</button>
         <button v-if="report" @click="openConnections">双人引力</button>
       </nav>
     </header>
     <p v-if="message" class="atlas-status" role="status">{{ message }}</p>
-    <section v-if="view === 'home'" class="atlas-home">
+    <section v-if="view === 'home'" class="atlas-home atlas-enter" :class="{ 'home-exiting': homeExiting }">
       <p class="atlas-kicker">AN ATLAS OF YOUR INNER UNIVERSE.</p>
       <h1>你有自己的<br />引力中心。</h1>
       <p>
@@ -449,7 +535,7 @@ onBeforeUnmount(() => {
         基于心理学理论构思的原创自我探索，尚未经过心理测量学验证。
       </p>
     </section>
-    <section v-if="view === 'test'" class="atlas-test" :aria-busy="locked">
+    <section v-if="view === 'test' && !synthesizing" class="atlas-test" :class="{ 'is-exiting': exiting }" :aria-busy="locked">
       <div class="atlas-kicker">ACT {{ question.act }} · {{ act.title }}</div>
       <p>
         {{ act.chinese }}
@@ -458,25 +544,33 @@ onBeforeUnmount(() => {
         >
       </p>
       <progress :value="session.current + 1" max="21" aria-label="探索进度" />
-      <h1 ref="title" tabindex="-1">{{ question.title }}</h1>
-      <p class="atlas-scenario">{{ question.scenario }}</p>
+      <div class="atlas-orbital-progress" aria-hidden="true">
+        <span v-for="n in 21" :key="n" :class="{ complete: n <= session.current, current: n === session.current + 1 }" />
+        <i :style="{ left: `${session.current / 20 * 100}%` }" />
+      </div>
+      <h1 :key="question.questionId + 'title'" ref="title" class="atlas-question-enter" tabindex="-1">{{ question.title }}</h1>
+      <p :key="question.questionId + 'scenario'" class="atlas-scenario atlas-question-enter">{{ question.scenario }}</p>
       <p v-if="session.current === 0" class="atlas-meta">
         {{ QUESTION_BANK_V4.instructions }}
       </p>
-      <fieldset :disabled="locked">
+      <fieldset :key="question.questionId" :disabled="locked">
         <legend class="sr-only">选择最接近的一项</legend>
         <label
           v-for="(option, index) in question.options"
           :key="option.optionId"
           class="atlas-option"
           :class="{ chosen: selected === option.optionId }"
+          :style="{ '--option-delay': `${index * DEFAULT_MOTION_CONFIG.optionStagger}ms` }"
+          @pointerdown="rememberOrigin($event, option.optionId)"
         >
           <input
             v-model="selected"
             type="radio"
             name="answer"
             :value="option.optionId"
+            @change="selectionFeedback(option.optionId)"
           />
+          <span v-if="pulse?.id === option.optionId" :key="pulse.serial" class="atlas-option-wave" aria-hidden="true" :style="{ left: pulse.x + 'px', top: pulse.y + 'px' }" />
           <span class="atlas-letter">{{ index + 1 }}</span><span>{{
             option.optionText
           }}</span>
@@ -498,8 +592,21 @@ onBeforeUnmount(() => {
         保存进度，稍后继续
       </button>
     </section>
-    <template v-if="view === 'result' && report">
-      <section class="atlas-cosmos">
+    <section v-if="synthesizing" class="atlas-synthesis" role="status" aria-live="polite">
+    <div class="atlas-synthesis-field" aria-hidden="true">
+      <span v-for="n in 21" :key="n" class="atlas-signal" :style="{ '--signal-angle': `${(n - 1) * 360 / 21}deg`, '--signal-delay': `${(n % 3) * 35}ms` }" />
+      <span class="atlas-synthesis-core" />
+      <span v-for="n in 3" :key="'ring'+n" class="atlas-synthesis-ring" :style="{ '--ring-size': `${70+n*60}px` }" />
+    </div>
+    <p class="atlas-kicker">YOUR SIGNALS ARE CONVERGING</p>
+    <h1>21 个选择，正在汇聚成你的星图。</h1>
+  </section>
+  <div v-if="view === 'result' && revealing && revealProgress < 0.8" class="atlas-reveal-status" role="status">
+    <p>{{ revealLabels[revealStage] ?? "你的个人宇宙正在显现" }}</p>
+    <button @click="sim?.skipReveal()">跳过生成动效</button>
+  </div>
+  <template v-if="view === 'result' && report">
+      <section class="atlas-cosmos" :style="{ opacity: revealProgress }">
         <p class="atlas-kicker">{{ signature?.[0] }}</p>
         <h1>{{ signature?.[1] }}</h1>
         <p>{{ report.personalStatement }}</p>
@@ -518,7 +625,7 @@ onBeforeUnmount(() => {
         </div>
         <p class="atlas-meta">{{ report.cosmicId }} · 可平移与缩放</p>
       </section>
-      <aside class="atlas-report" aria-label="INNER COSMIC REPORT">
+      <aside class="atlas-report" :class="{ 'report-ready': revealProgress >= 0.5 }" :style="{ opacity: revealProgress }" :inert="revealProgress < 0.5" aria-label="INNER COSMIC REPORT">
         <div class="atlas-kicker">INNER COSMIC REPORT</div>
         <article
           v-for="chapter in chapters"
@@ -1151,4 +1258,62 @@ fieldset {
   backdrop-filter:blur(14px);
 }
 .atlas-controls button:hover {border-color:rgba(255,255,255,.14)}
+</style>
+
+<style scoped>
+.atlas-enter { animation: atlas-content-in var(--motion-question-enter,350ms) ease-out both; }
+.atlas-option {
+ position:relative; overflow:hidden; isolation:isolate;
+ transition:border-color var(--motion-selection,340ms) ease,background-color var(--motion-selection,340ms) ease,box-shadow var(--motion-selection,340ms) ease;
+ animation:atlas-content-in var(--motion-question-enter,350ms) ease-out var(--option-delay,0ms) both;
+}
+.atlas-option > :not(.atlas-option-wave) {position:relative;z-index:1}
+.atlas-option.chosen {box-shadow:inset 3px 0 0 #e5b98a,0 0 24px #e5b98a12}
+.atlas-option-wave {position:absolute;width:26px;height:26px;border-radius:50%;background:radial-gradient(circle,#e5b98a60,transparent 70%);pointer-events:none;animation:atlas-option-wave var(--motion-selection,340ms) ease-out forwards}
+.atlas-question-enter {animation:atlas-content-in var(--motion-question-enter,350ms) ease-out both}
+.atlas-scenario.atlas-question-enter {animation-delay:45ms}
+.atlas-test.is-exiting fieldset,.atlas-test.is-exiting .atlas-scenario,.atlas-test.is-exiting h1 {opacity:0;transition:opacity 200ms ease}
+.atlas-test progress::-webkit-progress-value {transition:width var(--motion-progress,400ms) ease}
+.atlas-cosmos,.atlas-report {transition:opacity 180ms ease}
+.atlas-synthesis {position:relative;z-index:5;min-height:calc(100dvh - 110px);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center}
+.atlas-synthesis h1 {font-size:clamp(22px,3vw,36px);max-width:600px}
+.atlas-synthesis-field {position:relative;width:min(70vw,360px);height:min(70vw,360px);margin-bottom:20px}
+.atlas-signal {position:absolute;top:50%;left:50%;width:4px;height:4px;border-radius:50%;background:#e4e5e8;box-shadow:0 0 12px #e5b98a;animation:atlas-signal-converge var(--motion-synthesis,1700ms) ease-in-out var(--signal-delay,0ms) both}
+.atlas-synthesis-ring {position:absolute;top:50%;left:50%;width:var(--ring-size);height:var(--ring-size);border:1px solid #e5b98a40;border-radius:50%;transform:translate(-50%,-50%);animation:atlas-ring-reveal var(--motion-synthesis,1700ms) ease both}
+.atlas-synthesis-core {position:absolute;top:50%;left:50%;width:90px;height:90px;background:radial-gradient(circle,#fff9,#e5b98a33 35%,transparent 70%);transform:translate(-50%,-50%);animation:atlas-core-reveal var(--motion-synthesis,1700ms) ease both}
+.atlas-reveal-status {position:fixed;z-index:10;inset:40% 12% auto;text-align:center;pointer-events:none}
+.atlas-reveal-status button {pointer-events:auto}
+@keyframes atlas-content-in {from{opacity:0}to{opacity:1}}
+@keyframes atlas-option-wave {from{transform:translate(-50%,-50%) scale(.3);opacity:.9}to{transform:translate(-50%,-50%) scale(24);opacity:0}}
+@keyframes atlas-signal-converge {from{transform:rotate(var(--signal-angle)) translateX(150px);opacity:.2}60%{opacity:1}to{transform:rotate(calc(var(--signal-angle) + 65deg)) translateX(0);opacity:.4}}
+@keyframes atlas-ring-reveal {from{opacity:0;clip-path:inset(50%)}to{opacity:1;clip-path:inset(0)}}
+@keyframes atlas-core-reveal {from{opacity:0;scale:.4}to{opacity:1;scale:1.3}}
+@media(prefers-reduced-motion:reduce){
+ .atlas-enter,.atlas-option,.atlas-question-enter {animation:none}
+ .atlas-option-wave {display:none}
+ .atlas-cosmos,.atlas-report,.atlas-option {transition:none}
+}
+</style>
+
+<style scoped>
+.atlas-enter {animation-duration:var(--motion-intro,1100ms)}
+.atlas-orbital-progress {position:relative;display:flex;justify-content:space-between;align-items:center;height:18px;margin:10px 3px 0}
+.atlas-orbital-progress::before {content:"";position:absolute;left:0;right:0;top:8px;height:1px;background:#ffffff20}
+.atlas-orbital-progress span {position:relative;width:5px;height:5px;border-radius:50%;background:#40434d;transition:background-color var(--motion-progress,400ms)}
+.atlas-orbital-progress span.complete {background:#a68b6d}
+.atlas-orbital-progress span.current {background:#e5b98a;box-shadow:0 0 12px #e5b98a77}
+.atlas-orbital-progress i {position:absolute;top:6px;width:7px;height:7px;border-radius:50%;background:#fff0dd;box-shadow:0 0 12px #e5b98a;transform:translateX(-50%);transition:left var(--motion-progress,400ms) ease}
+.atlas-report.report-ready .atlas-chapter {animation:atlas-content-in var(--motion-question-enter,350ms) ease-out both}
+@media(prefers-reduced-motion:reduce) {
+ .atlas-orbital-progress i,.atlas-orbital-progress span {transition:none}
+ .atlas-report.report-ready .atlas-chapter {animation:none}
+}
+</style>
+
+<style scoped>
+.atlas-home.home-exiting {animation:none;opacity:0;transition:opacity 200ms ease}
+.atlas-test.is-exiting .atlas-question-enter {animation:none}
+.atlas button {transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease,box-shadow 160ms ease}
+.atlas button:active:not(:disabled) {box-shadow:inset 0 0 0 1px #e5b98a66}
+@media(prefers-reduced-motion:reduce) {.atlas button,.atlas-home.home-exiting{transition:none}}
 </style>
