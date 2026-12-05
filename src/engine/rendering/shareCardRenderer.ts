@@ -1,4 +1,3 @@
-import { CORE_COPY } from '../../data/portrait/coreGravityCopy'
 import { BODY_FOR_PULL } from '../../data/assetSlots'
 import { atlasVisualProfile } from '../../engines/atlas/visual'
 import type { V4PortraitResult } from '../../engines/atlas/portraitEngine'
@@ -12,26 +11,92 @@ import { createSeededRandom } from '../generator/seedRandom'
 import { CameraController } from '../interaction/cameraController'
 import { computeAccelerations } from '../physics/gravity'
 import { stepVelocityVerlet } from '../physics/integrator'
-import { renderCelestialBody } from './bodyRenderer'
-import { renderCosmicTopologyAndOrbits } from './cosmicTopologyRenderer'
-import { hexToRgba, renderGravitationalField } from './fieldRenderer'
-import { renderOrbitTrails } from './trailRenderer'
+import { hexToRgba } from './fieldRenderer'
 
-export const POSTER_WIDTH = 1080
-export const POSTER_HEIGHT = 1920
-const FONT_READY_TIMEOUT_MS = 1500
+export const POSTER_WIDTH = 1240
+export const POSTER_HEIGHT = 1754
+const FONT_READY_TIMEOUT_MS = 1600
 
-/**
- * Chinese & English kinsoku line-start prohibition characters (避头点).
- * Prevents orphan punctuation such as "，" or "。" from appearing at the start of any line.
- */
+// ============================================================================
+// BRAND ANCHORS & SOUL PALETTE SYSTEM (Atlas V4 Celestial Edition)
+// ============================================================================
+
+const BRAND_CREAM = '#F3EDE2'
+const BRAND_SECONDARY = 'rgba(243, 237, 226, 0.72)'
+const BRAND_MUTED = 'rgba(243, 237, 226, 0.46)'
+const BRAND_HAIRLINE = 'rgba(243, 237, 226, 0.14)'
+const BRAND_GOLD = '#DFC496'
+
+interface SoulPalette {
+  canvasBg: string
+  nebulaMid: string
+  particleAccent: string
+  secondaryAccent: string
+}
+
+const SOUL_PALETTE_BY_PULL: Record<V4PortraitResult['primaryPull'], SoulPalette> = {
+  AU: {
+    canvasBg: '#101524',
+    nebulaMid: '#4B688E',
+    particleAccent: '#9CB6D4',
+    secondaryAccent: '#DFC496',
+  },
+  CO: {
+    canvasBg: '#171122',
+    nebulaMid: '#825978',
+    particleAccent: '#D6AAB8',
+    secondaryAccent: '#DFC496',
+  },
+  MA: {
+    canvasBg: '#141320',
+    nebulaMid: '#58507A',
+    particleAccent: '#DFC496',
+    secondaryAccent: '#C99364',
+  },
+  SE: {
+    canvasBg: '#15131E',
+    nebulaMid: '#746E8A',
+    particleAccent: '#D2CCDC',
+    secondaryAccent: '#F3EDE2',
+  },
+  EX: {
+    canvasBg: '#0F1624',
+    nebulaMid: '#4F778B',
+    particleAccent: '#B2A6CE',
+    secondaryAccent: '#DFC496',
+  },
+  RE: {
+    canvasBg: '#181221',
+    nebulaMid: '#916578',
+    particleAccent: '#E6C7BA',
+    secondaryAccent: '#F5EFE6',
+  },
+  CT: {
+    canvasBg: '#111626',
+    nebulaMid: '#696D96',
+    particleAccent: '#DCB3B6',
+    secondaryAccent: '#DFC496',
+  },
+}
+
+// Harmonious pastel body tints within the Midnight Purple / Mist Blue / Dusty Rose / Warm Amber gamut
+const POSTER_BODY_PASTEL: Record<CelestialBodyId, string> = {
+  AU: '#9CB6D4', // Mist Blue
+  CO: '#D6AAB8', // Dusty Rose
+  CR: '#C99364', // Warm Amber
+  AC: '#DFC496', // Champagne Gold
+  SE: '#B6B0C8', // Lavender Grey
+  EX: '#8BB2C4', // Morning Mist Teal
+  ME: '#DCB3B6', // Soft Warm Rose
+}
+
+// ============================================================================
+// KINSOKU TEXT WRAPPING & FONT LOADING
+// ============================================================================
+
 const LINE_START_FORBIDDEN = /^[，。、；：！？》」”）】…—·,.;:!?]/
 const LINE_END_FORBIDDEN = /^[《「“（【]/
 
-/**
- * M6-04 · Kinsoku-compliant Chinese + English prose wrapper for Canvas 2D.
- * Exported so automated tests can directly assert zero orphan leading punctuation.
- */
 export function wrapTextLinesWithKinsoku(
   measureWidth: (s: string) => number,
   text: string,
@@ -49,21 +114,17 @@ export function wrapTextLinesWithKinsoku(
       continue
     }
 
-    // Current line would overflow if ch is added.
     if (LINE_START_FORBIDDEN.test(ch)) {
-      // Never start next line with forbidden punctuation: pull last non-space char down with ch
       const curChars = Array.from(current)
       if (curChars.length >= 2) {
         const pulled = curChars.pop()!
         lines.push(curChars.join(''))
         current = pulled + ch
       } else {
-        // Extremely narrow column: keep ch attached to current line
         lines.push(current + ch)
         current = ''
       }
     } else {
-      // Avoid leaving an opening bracket dangling at the end of current line
       const curChars = Array.from(current)
       if (curChars.length >= 2 && LINE_END_FORBIDDEN.test(curChars[curChars.length - 1]!)) {
         const opening = curChars.pop()!
@@ -82,10 +143,6 @@ export function wrapTextLinesWithKinsoku(
   return lines
 }
 
-/**
- * M6-07 · Wait for web fonts with a strict timeout fallback so offline/slow networks
- * (e.g. blocked Google Fonts CDN) never stall PNG export indefinitely.
- */
 export async function waitForFontsWithTimeout(timeoutMs = FONT_READY_TIMEOUT_MS): Promise<boolean> {
   if (typeof document === 'undefined' || !document.fonts?.ready) {
     return false
@@ -103,6 +160,10 @@ export async function waitForFontsWithTimeout(timeoutMs = FONT_READY_TIMEOUT_MS)
   }
 }
 
+// ============================================================================
+// COLLISION-FREE EDITORIAL LABELS FOR POSTER BODIES (NO DARK BOXES)
+// ============================================================================
+
 interface Box2D {
   x: number
   y: number
@@ -116,7 +177,7 @@ interface CircleObstacle {
   r: number
 }
 
-function boxesOverlap(a: Box2D, b: Box2D, pad = 6): boolean {
+function boxesOverlap(a: Box2D, b: Box2D, pad = 8): boolean {
   return !(
     a.x + a.w + pad <= b.x ||
     b.x + b.w + pad <= a.x ||
@@ -133,246 +194,488 @@ function boxHitsCircle(box: Box2D, circle: CircleObstacle): boolean {
   return dx * dx + dy * dy < circle.r * circle.r
 }
 
-/**
- * M6-03 · Screen-space collision-free celestial label renderer for the 1080×1920 poster.
- * Places labels strictly in priority order (Primary -> Secondary -> Tertiary),
- * avoids all 7 celestial bodies and all previously placed labels, clamps inside the
- * poster viewport frame, and draws delicate hairline leader lines when offset.
- */
 function renderPosterBodyLabels(
   ctx: CanvasRenderingContext2D,
   camera: CameraController,
   bodies: readonly CelestialBody[],
   boxW: number,
   boxH: number,
+  serifZhFont: string,
 ): void {
   const zoom = camera.state.zoom
-  const margin = 16
+  const ordered = [...bodies].sort((a, b) => a.hierarchyRank - b.hierarchyRank)
 
-  // Build collision obstacles for ALL 7 celestial bodies (photosphere + corona padding)
-  const obstacles: CircleObstacle[] = bodies.map((b) => {
-    const sp = camera.worldToScreen(b.position.x, b.position.y)
-    const r = Math.max(12, b.radius * zoom) + (b.hierarchyRank === 0 ? 22 : 14)
-    return { x: sp.x, y: sp.y, r }
+  const bodyObstacles: CircleObstacle[] = ordered.map((body) => {
+    const pos = camera.worldToScreen(body.position.x, body.position.y)
+    const visualR = Math.max(10, body.radius * zoom)
+    return {
+      x: pos.x,
+      y: pos.y,
+      r: visualR + (body.hierarchyRank === 0 ? 22 : 12),
+    }
   })
 
   const placedBoxes: Box2D[] = []
-  const prioritized = [...bodies]
-    .filter((b) => b.hierarchyRank <= 2)
-    .sort((a, b) => a.hierarchyRank - b.hierarchyRank)
-
-  // Candidate directions around body (8 compass bearings × 2 radial tiers)
-  const angles = [
-    -0.22,
-    -0.85,
-    0.52,
-    Math.PI + 0.22,
-    Math.PI - 0.52,
-    Math.PI + 0.85,
-    -Math.PI * 0.5,
-    Math.PI * 0.5,
-  ]
+  const marginX = 56
+  const marginY = 38
 
   ctx.save()
-  const zhPosterLabelFont = '500 16px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
-  const monoAuxFont = '400 11px "IBM Plex Mono", ui-monospace, monospace'
-  ctx.font = zhPosterLabelFont
   ctx.textBaseline = 'middle'
 
-  for (const body of prioritized) {
-    const sp = camera.worldToScreen(body.position.x, body.position.y)
-    const bodyScreenR = Math.max(10, body.radius * zoom)
-    const labelText = body.nameZh
-    const auxCode = body.displayCode
-    ctx.font = zhPosterLabelFont
-    const zhW = ctx.measureText(labelText).width
-    ctx.font = monoAuxFont
-    const auxW = ctx.measureText(auxCode).width
-    const labelW = zhW + auxW + 18
-    const labelH = 26
+  for (const body of ordered) {
+    const pos = camera.worldToScreen(body.position.x, body.position.y)
+    const isPrimary = body.hierarchyRank === 0
+    const isSecondary = body.hierarchyRank <= 2
+    const fontSize = isPrimary ? 19 : isSecondary ? 15.5 : 13.5
+    ctx.font = `${isPrimary ? 500 : 400} ${fontSize}px ${serifZhFont}`
 
-    const tiers = [bodyScreenR + 20, bodyScreenR + 46, bodyScreenR + 74]
+    const label = body.nameZh
+    const textW = ctx.measureText(label).width
+    const textH = fontSize + 4
+    const visualR = Math.max(10, body.radius * zoom)
+    const radialGap = visualR + (isPrimary ? 24 : 15)
 
+    const angles = [
+      -Math.PI / 4,
+      Math.PI / 4,
+      -Math.PI * 0.75,
+      Math.PI * 0.75,
+      0,
+      Math.PI,
+      -Math.PI / 2,
+      Math.PI / 2,
+    ]
+    const radialMultipliers = [1.0, 1.35, 1.75]
+
+    let bestAnchorX = pos.x + radialGap
+    let bestAnchorY = pos.y
+    let bestAlign: CanvasTextAlign = 'left'
     let bestBox: Box2D | null = null
-    let bestAnchorX = sp.x
-    let bestAnchorY = sp.y
-    let bestNeedLeader = false
-    let bestPenalty = Infinity
+    let bestScore = Infinity
 
-    for (let tIdx = 0; tIdx < tiers.length; tIdx++) {
-      const dist = tiers[tIdx]!
+    for (const mul of radialMultipliers) {
+      const dist = radialGap * mul
       for (const ang of angles) {
-        const cos = Math.cos(ang)
-        const sin = Math.sin(ang)
-        const anchorX = sp.x + cos * dist
-        const anchorY = sp.y + sin * dist
+        const ax = pos.x + Math.cos(ang) * dist
+        const ay = pos.y + Math.sin(ang) * dist
+        const align: CanvasTextAlign =
+          Math.cos(ang) < -0.25 ? 'right' : Math.cos(ang) > 0.25 ? 'left' : 'center'
+        const bx = align === 'left' ? ax : align === 'right' ? ax - textW : ax - textW * 0.5
+        const by = ay - textH * 0.5
 
-        // Align label left or right depending on side of body
-        const boxX = cos >= -0.2 ? anchorX : anchorX - labelW
-        const boxY = anchorY - labelH * 0.5
+        if (
+          bx < marginX ||
+          bx + textW > boxW - marginX ||
+          by < marginY ||
+          by + textH > boxH - marginY
+        ) {
+          continue
+        }
 
-        const clampedX = Math.max(margin, Math.min(boxW - margin - labelW, boxX))
-        const clampedY = Math.max(margin, Math.min(boxH - margin - labelH, boxY))
-        const candidate: Box2D = { x: clampedX, y: clampedY, w: labelW, h: labelH }
-
-        let penalty = tIdx * 12 + Math.hypot(clampedX - boxX, clampedY - boxY) * 2
-        for (const obs of obstacles) {
-          if (boxHitsCircle(candidate, obs)) {
-            penalty += 1000
-          }
+        const candidate: Box2D = { x: bx, y: by, w: textW, h: textH }
+        let penalty = (mul - 1.0) * 28
+        for (const obs of bodyObstacles) {
+          if (boxHitsCircle(candidate, obs)) penalty += 1400
         }
         for (const placed of placedBoxes) {
-          if (boxesOverlap(candidate, placed, 8)) {
-            penalty += 1200
-          }
+          if (boxesOverlap(candidate, placed, 10)) penalty += 1100
         }
 
-        if (penalty < bestPenalty) {
-          bestPenalty = penalty
+        if (penalty < bestScore) {
+          bestScore = penalty
+          bestAnchorX = ax
+          bestAnchorY = ay
+          bestAlign = align
           bestBox = candidate
-          bestAnchorX = cos >= -0.2 ? clampedX - 4 : clampedX + labelW + 4
-          bestAnchorY = clampedY + labelH * 0.5
-          bestNeedLeader = tIdx > 0 || Math.hypot(bestAnchorX - sp.x, bestAnchorY - sp.y) > bodyScreenR + 28
+          if (penalty === 0) break
         }
-
-        if (penalty === 0) break
       }
-      if (bestPenalty === 0) break
+      if (bestScore === 0) break
     }
 
-    if (!bestBox) continue
+    if (!bestBox || bestScore >= 1000) continue
     placedBoxes.push(bestBox)
 
-    // Draw delicate hairline leader line when offset clear of neighboring bodies
-    if (bestNeedLeader) {
-      const dx = bestAnchorX - sp.x
-      const dy = bestAnchorY - sp.y
-      const len = Math.max(1, Math.hypot(dx, dy))
-      const startX = sp.x + (dx / len) * (bodyScreenR + 6)
-      const startY = sp.y + (dy / len) * (bodyScreenR + 6)
-
+    const dx = bestAnchorX - pos.x
+    const dy = bestAnchorY - pos.y
+    const dist = Math.hypot(dx, dy)
+    if (dist > visualR + 14) {
+      const startX = pos.x + (dx / dist) * (visualR + 10)
+      const startY = pos.y + (dy / dist) * (visualR + 10)
+      const endX = bestAlign === 'left' ? bestAnchorX - 6 : bestAlign === 'right' ? bestAnchorX + 6 : bestAnchorX
+      const grad = ctx.createLinearGradient(startX, startY, endX, bestAnchorY)
+      grad.addColorStop(0, 'rgba(243, 237, 226, 0)')
+      grad.addColorStop(1, isPrimary ? 'rgba(223, 196, 150, 0.36)' : 'rgba(243, 237, 226, 0.20)')
+      ctx.strokeStyle = grad
+      ctx.lineWidth = 0.75
       ctx.beginPath()
       ctx.moveTo(startX, startY)
-      ctx.lineTo(bestAnchorX, bestAnchorY)
-      ctx.strokeStyle = 'rgba(234, 231, 224, 0.32)'
-      ctx.lineWidth = 0.85
+      ctx.lineTo(endX, bestAnchorY)
       ctx.stroke()
-
-      ctx.fillStyle = hexToRgba(body.color, 0.8)
-      ctx.beginPath()
-      ctx.arc(startX, startY, 2, 0, Math.PI * 2)
-      ctx.fill()
     }
 
-    // Subtle dark pill backing so labels remain legible even over bright dust/trails
-    ctx.fillStyle = 'rgba(6, 7, 10, 0.72)'
-    ctx.fillRect(bestBox.x, bestBox.y, bestBox.w, bestBox.h)
-    ctx.strokeStyle =
-      body.hierarchyRank === 0 ? 'rgba(229, 185, 138, 0.38)' : 'rgba(234, 231, 224, 0.16)'
-    ctx.lineWidth = 0.75
-    ctx.strokeRect(bestBox.x, bestBox.y, bestBox.w, bestBox.h)
-
-    ctx.textAlign = 'left'
-    ctx.font = zhPosterLabelFont
-    ctx.fillStyle = body.hierarchyRank === 0 ? '#F4F1EA' : 'rgba(234, 231, 224, 0.88)'
-    ctx.fillText(labelText, bestBox.x + 7, bestBox.y + bestBox.h * 0.5 + 0.5)
-    ctx.font = monoAuxFont
-    ctx.fillStyle = 'rgba(234, 231, 224, 0.48)'
-    ctx.fillText(auxCode, bestBox.x + 12 + zhW, bestBox.y + bestBox.h * 0.5 + 1)
+    ctx.textAlign = bestAlign
+    ctx.shadowColor = 'rgba(10, 12, 22, 0.85)'
+    ctx.shadowBlur = 8
+    ctx.fillStyle = isPrimary
+      ? BRAND_CREAM
+      : isSecondary
+        ? 'rgba(243, 237, 226, 0.84)'
+        : 'rgba(243, 237, 226, 0.62)'
+    ctx.fillText(label, bestAnchorX, bestAnchorY)
+    ctx.shadowBlur = 0
   }
 
   ctx.restore()
 }
 
-function renderPosterCosmicAtmosphere(
+// ============================================================================
+// FRAMELESS DREAMY POINTILLIST COSMOS ARTWORK (8 SIGNATURE TOPOLOGIES)
+// ============================================================================
+
+function renderDreamyPosterCosmos(
   ctx: CanvasRenderingContext2D,
-  boxX: number,
-  boxY: number,
-  boxW: number,
-  boxH: number,
+  artX: number,
+  artY: number,
+  artW: number,
+  artH: number,
+  bodies: readonly CelestialBody[],
   camera: CameraController,
   cosmicId: string,
-  signatureSlug: string,
-  primaryColor: string,
+  signatureId: string,
+  palette: SoulPalette,
+  serifZhFont: string,
 ): void {
-  const rng = createSeededRandom(`POSTER-ATMOS::${cosmicId}`)
-  const cx = boxX + boxW * 0.5
-  const cy = boxY + boxH * 0.5
+  const rng = createSeededRandom(`${cosmicId}-${signatureId}-poster-art`)
+  const zoom = camera.state.zoom
+  const primary = bodies.find((b) => b.hierarchyRank === 0) ?? bodies[0]!
+  const secondary = bodies.find((b) => b.hierarchyRank === 1) ?? bodies[1] ?? primary
+  const pScreen = camera.worldToScreen(primary.position.x, primary.position.y)
+  const sScreen = camera.worldToScreen(secondary.position.x, secondary.position.y)
 
-  const bgGrad = ctx.createRadialGradient(cx, cy, 20, cx, cy, boxW * 0.68)
-  bgGrad.addColorStop(0, hexToRgba(primaryColor, 0.09))
-  bgGrad.addColorStop(0.45, 'rgba(14, 18, 25, 0.32)')
-  bgGrad.addColorStop(1, 'rgba(5, 6, 9, 0.92)')
-  ctx.fillStyle = bgGrad
-  ctx.fillRect(boxX, boxY, boxW, boxH)
+  ctx.save()
+  ctx.translate(artX, artY)
 
-  const starPalette = ['#EDE9DF', '#D6DCE3', '#E5B98A', '#A5C1D0', '#D2B3A8']
-  for (let i = 0; i < 340; i++) {
-    const sx = boxX + rng.next() * boxW
-    const sy = boxY + rng.next() * boxH
-    const r = rng.chance(0.86) ? rng.range(0.55, 1.25) : rng.range(1.3, 2.2)
-    const alpha = rng.range(0.14, 0.72)
-    const col = starPalette[rng.int(0, starPalette.length - 1)]!
-    ctx.fillStyle = hexToRgba(col, alpha)
+  // Soft vertical & radial feather clip mask via composite gradients later
+  // 1. Watercolor / Pastel Nebula Washes (Multi-layered radial mist, zero hard boxes)
+  ctx.save()
+  ctx.globalCompositeOperation = 'screen'
+
+  const nebulaPuffs: Array<{ x: number; y: number; r: number; color: string; alpha: number }> = [
+    { x: pScreen.x, y: pScreen.y, r: artW * 0.44, color: palette.nebulaMid, alpha: 0.36 },
+    { x: pScreen.x + rng.range(-70, 70), y: pScreen.y + rng.range(-50, 50), r: artW * 0.30, color: palette.particleAccent, alpha: 0.20 },
+    { x: sScreen.x, y: sScreen.y, r: artW * 0.28, color: palette.nebulaMid, alpha: 0.22 },
+  ]
+
+  // Signature-specific atmospheric washes
+  if (signatureId === 'double_gravity') {
+    const mx = (pScreen.x + sScreen.x) * 0.5
+    const my = (pScreen.y + sScreen.y) * 0.5
+    nebulaPuffs.push({ x: mx, y: my, r: artW * 0.32, color: palette.particleAccent, alpha: 0.22 })
+  } else if (signatureId === 'spiral_field' || signatureId === 'deep_well') {
+    nebulaPuffs.push({ x: artW * 0.5, y: artH * 0.5, r: artW * 0.48, color: palette.nebulaMid, alpha: 0.24 })
+  } else if (signatureId === 'off_axis') {
+    nebulaPuffs.push({ x: artW * 0.72, y: artH * 0.34, r: artW * 0.26, color: palette.particleAccent, alpha: 0.16 })
+  }
+
+  for (const puff of nebulaPuffs) {
+    const g = ctx.createRadialGradient(puff.x, puff.y, 0, puff.x, puff.y, puff.r)
+    g.addColorStop(0, hexToRgba(puff.color, puff.alpha))
+    g.addColorStop(0.45, hexToRgba(puff.color, puff.alpha * 0.42))
+    g.addColorStop(1, hexToRgba(puff.color, 0))
+    ctx.fillStyle = g
     ctx.beginPath()
-    ctx.arc(sx, sy, r, 0, Math.PI * 2)
+    ctx.arc(puff.x, puff.y, puff.r, 0, Math.PI * 2)
     ctx.fill()
   }
 
-  const dustCount = signatureSlug === 'deep_drift' ? 140 : signatureSlug === 'spiral_field' ? 420 : 280
-  for (let i = 0; i < dustCount; i++) {
-    let wx = 0
-    let wy = 0
-    if (signatureSlug === 'spiral_field') {
-      const arm = i % 3
-      const t = Math.pow(rng.next(), 0.72)
-      const rad = 55 + t * 440
-      const ang = arm * ((Math.PI * 2) / 3) + t * 3.1 + rng.gaussian(0, 0.24)
-      wx = Math.cos(ang) * rad
-      wy = Math.sin(ang) * rad
-    } else if (signatureSlug === 'deep_well') {
-      const rad = 35 + Math.pow(rng.next(), 1.6) * 320
-      const ang = rng.range(0, Math.PI * 2)
-      wx = Math.cos(ang) * rad
-      wy = Math.sin(ang) * rad
-    } else if (signatureSlug === 'off_axis') {
-      const rad = 40 + Math.pow(rng.next(), 0.9) * 380
-      const ang = rng.range(0, Math.PI * 2)
-      wx = -110 + Math.cos(ang) * rad * 1.2
-      wy = -35 + Math.sin(ang) * rad * 0.85
+  // 2. Signature-specific Pointillist Stardust Field (3,200+ painterly dabs)
+  const particleCount = 3200
+  const centerX = pScreen.x
+  const centerY = pScreen.y
+
+  for (let i = 0; i < particleCount; i++) {
+    let px = 0
+    let py = 0
+    let size = rng.range(0.6, 2.3)
+    let alpha = rng.range(0.10, 0.58)
+    let color = palette.particleAccent
+
+    const role = rng.next()
+
+    if (signatureId === 'one_true_center') {
+      // Dense luminous single-core nebula + concentric soft stardust halos
+      if (role < 0.65) {
+        const ang = rng.range(0, Math.PI * 2)
+        const rad = Math.pow(rng.next(), 1.35) * artW * 0.38
+        const ell = 0.78 + 0.18 * Math.sin(ang * 2 + 0.6)
+        px = centerX + Math.cos(ang) * rad
+        py = centerY + Math.sin(ang) * rad * ell
+        color = rad < 110 ? BRAND_GOLD : rng.chance(0.55) ? palette.particleAccent : BRAND_CREAM
+        alpha *= Math.max(0.15, 1 - rad / (artW * 0.42))
+      } else {
+        const host = bodies[i % bodies.length]!
+        const hs = camera.worldToScreen(host.position.x, host.position.y)
+        const ang = rng.range(0, Math.PI * 2)
+        const rad = Math.pow(rng.next(), 1.4) * 95
+        px = hs.x + Math.cos(ang) * rad
+        py = hs.y + Math.sin(ang) * rad
+        color = host.hierarchyRank === 0 ? BRAND_GOLD : POSTER_BODY_PASTEL[host.id]
+      }
+    } else if (signatureId === 'double_gravity') {
+      // Twin-star orbiting Roche-lobe glowing stardust bridge
+      if (role < 0.45) {
+        const t = rng.next()
+        const dx = sScreen.x - pScreen.x
+        const dy = sScreen.y - pScreen.y
+        const dist = Math.hypot(dx, dy) || 1
+        const nx = -dy / dist
+        const ny = dx / dist
+        const curve = Math.sin(t * Math.PI) * rng.range(-55, 55)
+        const spread = (1 - Math.abs(t - 0.5) * 1.1) * 54 + 14
+        px = pScreen.x * (1 - t) + sScreen.x * t + nx * curve + rng.range(-spread, spread)
+        py = pScreen.y * (1 - t) + sScreen.y * t + ny * curve + rng.range(-spread, spread)
+        color = t < 0.35 ? BRAND_GOLD : palette.particleAccent
+      } else {
+        const host = rng.chance(0.5) ? primary : secondary
+        const hs = camera.worldToScreen(host.position.x, host.position.y)
+        const ang = rng.range(0, Math.PI * 2)
+        const rad = Math.pow(rng.next(), 1.3) * 185
+        px = hs.x + Math.cos(ang) * rad
+        py = hs.y + Math.sin(ang) * rad * 0.85
+        color = host.hierarchyRank === 0 ? BRAND_GOLD : POSTER_BODY_PASTEL[host.id]
+      }
+    } else if (signatureId === 'spiral_field') {
+      // Golden-ratio multi-arm pointillist spiral galaxy
+      if (role < 0.78) {
+        const arm = i % 3
+        const u = Math.pow(rng.next(), 0.78)
+        const rad = 18 + u * artW * 0.40
+        const theta = arm * ((Math.PI * 2) / 3) + u * 4.1 + rng.range(-0.42, 0.42) * (0.4 + u * 0.8)
+        px = artW * 0.5 + Math.cos(theta) * rad
+        py = artH * 0.5 + Math.sin(theta) * rad * 0.74
+        color = u < 0.25 ? BRAND_GOLD : rng.chance(0.55) ? palette.particleAccent : palette.nebulaMid
+        size *= 0.8 + (1 - u) * 0.65
+      } else {
+        const host = bodies[i % bodies.length]!
+        const hs = camera.worldToScreen(host.position.x, host.position.y)
+        const ang = rng.range(0, Math.PI * 2)
+        const rad = Math.pow(rng.next(), 1.4) * 75
+        px = hs.x + Math.cos(ang) * rad
+        py = hs.y + Math.sin(ang) * rad
+        color = POSTER_BODY_PASTEL[host.id]
+      }
+    } else if (signatureId === 'deep_well') {
+      // Deep inward-spiraling vortex toward gravitational well
+      const u = Math.pow(rng.next(), 1.25)
+      const rad = 14 + u * artW * 0.42
+      const theta = rng.range(0, Math.PI * 2) + (1 - u) * 3.8
+      px = centerX + Math.cos(theta) * rad
+      py = centerY + Math.sin(theta) * rad * 0.82
+      color = u < 0.28 ? BRAND_GOLD : u < 0.65 ? palette.particleAccent : palette.nebulaMid
+      alpha *= 0.45 + (1 - u) * 0.75
+    } else if (signatureId === 'off_axis') {
+      // Romantic tilted primary belt + offset distant luminous cluster
+      if (role < 0.62) {
+        const tilt = -0.46
+        const along = rng.range(-artW * 0.36, artW * 0.36)
+        const across = rng.range(-72, 72) * (1 - Math.abs(along) / (artW * 0.44))
+        px = centerX + along * Math.cos(tilt) - across * Math.sin(tilt)
+        py = centerY + along * Math.sin(tilt) + across * Math.cos(tilt)
+        color = Math.abs(along) < 110 ? BRAND_GOLD : palette.particleAccent
+      } else {
+        const host = bodies[i % bodies.length]!
+        const hs = camera.worldToScreen(host.position.x, host.position.y)
+        const ang = rng.range(0, Math.PI * 2)
+        const rad = Math.pow(rng.next(), 1.3) * 90
+        px = hs.x + Math.cos(ang) * rad
+        py = hs.y + Math.sin(ang) * rad
+        color = POSTER_BODY_PASTEL[host.id]
+      }
+    } else if (signatureId === 'deep_drift') {
+      // Generous negative space with drifting interstellar dust ribbons
+      if (role < 0.55) {
+        const t = rng.next()
+        px = artW * (0.12 + t * 0.76) + rng.range(-38, 38)
+        py = artH * 0.5 + Math.sin(t * Math.PI * 1.6 + 0.4) * 125 + rng.range(-62, 62)
+        color = t > 0.35 && t < 0.65 ? BRAND_GOLD : palette.particleAccent
+        alpha *= 0.78
+      } else {
+        const host = bodies[i % bodies.length]!
+        const hs = camera.worldToScreen(host.position.x, host.position.y)
+        const ang = rng.range(0, Math.PI * 2)
+        const rad = Math.pow(rng.next(), 1.3) * 85
+        px = hs.x + Math.cos(ang) * rad
+        py = hs.y + Math.sin(ang) * rad
+        color = POSTER_BODY_PASTEL[host.id]
+      }
+    } else if (signatureId === 'chaotic_attractor') {
+      // Poetic butterfly-wing strange-attractor particle ribbons
+      const t = rng.range(-Math.PI, Math.PI)
+      const wing = Math.exp(Math.cos(t)) - 2 * Math.cos(4 * t) - Math.pow(Math.sin(t / 12), 5)
+      const scale = artW * 0.088
+      const jitter = rng.range(-26, 26)
+      px = artW * 0.5 + Math.sin(t) * wing * scale + jitter
+      py = artH * 0.52 - Math.cos(t) * wing * scale * 0.86 + rng.range(-22, 22)
+      color = Math.abs(t) < 0.8 ? BRAND_GOLD : rng.chance(0.55) ? palette.particleAccent : palette.nebulaMid
     } else {
-      const rad = 40 + Math.pow(rng.next(), 0.85) * 430
-      const ang = rng.range(0, Math.PI * 2)
-      wx = Math.cos(ang) * rad
-      wy = Math.sin(ang) * rad
+      // MANY_BODY_THEORY: Open multi-core constellation clusters + silk filaments
+      const host = bodies[i % bodies.length]!
+      const hs = camera.worldToScreen(host.position.x, host.position.y)
+      if (role < 0.68) {
+        const ang = rng.range(0, Math.PI * 2)
+        const rad = Math.pow(rng.next(), 1.35) * (host.hierarchyRank === 0 ? 185 : 115)
+        px = hs.x + Math.cos(ang) * rad
+        py = hs.y + Math.sin(ang) * rad
+        color = host.hierarchyRank === 0 ? BRAND_GOLD : POSTER_BODY_PASTEL[host.id]
+      } else {
+        const nextHost = bodies[(i + 1) % bodies.length]!
+        const ns = camera.worldToScreen(nextHost.position.x, nextHost.position.y)
+        const t = rng.next()
+        px = hs.x * (1 - t) + ns.x * t + rng.range(-22, 22)
+        py = hs.y * (1 - t) + ns.y * t + rng.range(-22, 22)
+        color = palette.particleAccent
+        alpha *= 0.65
+      }
     }
-    const sp = camera.worldToScreen(wx, wy)
-    const sx = boxX + sp.x
-    const sy = boxY + sp.y
-    if (sx < boxX || sx > boxX + boxW || sy < boxY || sy > boxY + boxH) continue
 
-    const size = rng.range(0.7, 2.1)
-    const alpha = rng.range(0.06, 0.28)
-    ctx.fillStyle = hexToRgba(i % 3 === 0 ? primaryColor : '#EAE7E0', alpha)
+    // Soft radial edge feathering so particles dissolve gently before artwork boundary
+    const edgeX = Math.abs(px - artW * 0.5) / (artW * 0.48)
+    const edgeY = Math.abs(py - artH * 0.5) / (artH * 0.46)
+    const edgeMask = Math.max(0, 1 - Math.pow(Math.max(edgeX, edgeY), 2.8))
+    if (edgeMask <= 0.02) continue
+
+    ctx.fillStyle = hexToRgba(color, alpha * edgeMask)
     ctx.beginPath()
-    ctx.arc(sx, sy, size, 0, Math.PI * 2)
+    ctx.arc(px, py, size, 0, Math.PI * 2)
     ctx.fill()
   }
 
-  const origin = camera.worldToScreen(0, 0)
-  const ox = boxX + origin.x
-  const oy = boxY + origin.y
-  for (const r of [185, 355]) {
-    const sr = r * camera.state.zoom
-    ctx.beginPath()
-    ctx.arc(ox, oy, sr, 0, Math.PI * 2)
-    ctx.strokeStyle = 'rgba(234, 231, 224, 0.055)'
-    ctx.lineWidth = 1
-    if (r === 355) ctx.setLineDash([3, 10])
-    ctx.stroke()
-    ctx.setLineDash([])
+  // 3. Gossamer Silk Trails (Soft pastel curves, no compass rings)
+  for (const body of bodies) {
+    if (body.trail.length < 4) continue
+    const isPrimary = body.hierarchyRank === 0
+    const color = isPrimary ? BRAND_GOLD : POSTER_BODY_PASTEL[body.id]
+    const len = body.trail.length
+    ctx.lineCap = 'round'
+    for (let k = 1; k < len; k += 2) {
+      const p0 = camera.worldToScreen(body.trail[k - 1]!.x, body.trail[k - 1]!.y)
+      const p1 = camera.worldToScreen(body.trail[k]!.x, body.trail[k]!.y)
+      const prog = k / len
+      ctx.strokeStyle = hexToRgba(color, prog * (isPrimary ? 0.34 : 0.16))
+      ctx.lineWidth = (isPrimary ? 1.8 : 1.0) * (0.4 + prog * 0.8)
+      ctx.beginPath()
+      ctx.moveTo(p0.x, p0.y)
+      ctx.lineTo(p1.x, p1.y)
+      ctx.stroke()
+    }
   }
+
+  // 4. All 7 Gravitational Bodies (Faithful mass-scaled hierarchy, pastel + champagne-gold core)
+  const drawOrder = [...bodies].sort((a, b) => a.mass - b.mass)
+  for (const body of drawOrder) {
+    const pos = camera.worldToScreen(body.position.x, body.position.y)
+    const isPrimary = body.hierarchyRank === 0
+    const baseR = Math.max(8, body.radius * zoom * (isPrimary ? 1.18 : 0.92))
+    const tint = isPrimary ? BRAND_GOLD : POSTER_BODY_PASTEL[body.id]
+
+    // Outer watercolor/pastel aura
+    const auraR = baseR * (isPrimary ? 4.4 : 3.2)
+    const aura = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, auraR)
+    aura.addColorStop(0, hexToRgba(tint, isPrimary ? 0.56 : 0.36))
+    aura.addColorStop(0.35, hexToRgba(palette.nebulaMid, isPrimary ? 0.28 : 0.16))
+    aura.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    ctx.fillStyle = aura
+    ctx.beginPath()
+    ctx.arc(pos.x, pos.y, auraR, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Luminous pearl-gold core
+    const core = ctx.createRadialGradient(pos.x, pos.y, 0, pos.x, pos.y, baseR * 1.15)
+    core.addColorStop(0, BRAND_CREAM)
+    core.addColorStop(0.28, isPrimary ? BRAND_GOLD : tint)
+    core.addColorStop(0.7, hexToRgba(tint, 0.45))
+    core.addColorStop(1, 'rgba(0, 0, 0, 0)')
+    ctx.fillStyle = core
+    ctx.beginPath()
+    ctx.arc(pos.x, pos.y, baseR * 1.15, 0, Math.PI * 2)
+    ctx.fill()
+
+    // Delicate 4-point celestial star glint on primary & secondary bodies
+    if (body.hierarchyRank <= 2) {
+      const glintLen = baseR * (isPrimary ? 2.5 : 1.7)
+      const glintGradH = ctx.createLinearGradient(pos.x - glintLen, pos.y, pos.x + glintLen, pos.y)
+      glintGradH.addColorStop(0, 'rgba(243, 237, 226, 0)')
+      glintGradH.addColorStop(0.5, hexToRgba(BRAND_CREAM, isPrimary ? 0.72 : 0.40))
+      glintGradH.addColorStop(1, 'rgba(243, 237, 226, 0)')
+      ctx.strokeStyle = glintGradH
+      ctx.lineWidth = isPrimary ? 1.2 : 0.8
+      ctx.beginPath()
+      ctx.moveTo(pos.x - glintLen, pos.y)
+      ctx.lineTo(pos.x + glintLen, pos.y)
+      ctx.stroke()
+
+      const glintGradV = ctx.createLinearGradient(pos.x, pos.y - glintLen, pos.x, pos.y + glintLen)
+      glintGradV.addColorStop(0, 'rgba(243, 237, 226, 0)')
+      glintGradV.addColorStop(0.5, hexToRgba(BRAND_CREAM, isPrimary ? 0.72 : 0.40))
+      glintGradV.addColorStop(1, 'rgba(243, 237, 226, 0)')
+      ctx.strokeStyle = glintGradV
+      ctx.beginPath()
+      ctx.moveTo(pos.x, pos.y - glintLen)
+      ctx.lineTo(pos.x, pos.y + glintLen)
+      ctx.stroke()
+    }
+  }
+
+  ctx.restore() // end screen blend
+
+  // Lightweight frameless serif labels for the 7 gravities (zero seam, 100% continuous canvas)
+  renderPosterBodyLabels(ctx, camera, bodies, artW, artH, serifZhFont)
+
+  ctx.restore()
 }
+
+// ============================================================================
+// FINE COTTON PAPER & ART PRINT TEXTURE OVERLAY (3.5% OPACITY)
+// ============================================================================
+
+function applyCottonPaperGrain(ctx: CanvasRenderingContext2D, w: number, h: number): void {
+  const tileSize = 180
+  const tile = document.createElement('canvas')
+  tile.width = tileSize
+  tile.height = tileSize
+  const tctx = tile.getContext('2d')
+  if (!tctx) return
+
+  const img = tctx.createImageData(tileSize, tileSize)
+  const d = img.data
+  let seed = 1337
+  const nextRand = () => {
+    seed = (seed * 16807) % 2147483647
+    return (seed - 1) / 2147483646
+  }
+
+  for (let i = 0; i < d.length; i += 4) {
+    const n = nextRand()
+    const v = n > 0.5 ? 243 : 16
+    d[i] = v
+    d[i + 1] = v
+    d[i + 2] = v
+    d[i + 3] = Math.round(nextRand() * 11) // subtle ~3.5% fiber grain
+  }
+  tctx.putImageData(img, 0, 0)
+
+  const pattern = ctx.createPattern(tile, 'repeat')
+  if (!pattern) return
+  ctx.save()
+  ctx.fillStyle = pattern
+  ctx.fillRect(0, 0, w, h)
+  ctx.restore()
+}
+
+// ============================================================================
+// DATA ADAPTER & MAIN EXPORT
+// ============================================================================
 
 export type PosterSource = { kind: 'atlas'; result: V4PortraitResult }
 
@@ -390,30 +693,56 @@ function posterContent(source: PosterSource) {
   const generated = generateUniverse(bound.simulationParams, bound.gravityProfileInput)
   presentV4UniverseBodies(generated.bodies, visual)
   const copy = COSMIC_SIGNATURE_COPY_V4[result.cosmicSignature]
-  const pullCards: PosterPull[] = [result.primaryPull, result.secondaryPull, result.thirdPull].map((pull,index)=>({
-    role:['PRIMARY PULL','SECONDARY PULL','THIRD PULL'][index]!,dimId:BODY_FOR_PULL[pull],
-    label:{nameZh:GRAVITY_DEFINITIONS_V4[pull].name,displayCode:pull,nameEn:GRAVITY_DEFINITIONS_V4[pull].english},
-    scorePct:result.gravityProfile[pull],
-  }))
+  const pullCards: PosterPull[] = [result.primaryPull, result.secondaryPull, result.thirdPull].map(
+    (pull, index) => ({
+      role: ['PRIMARY PULL', 'SECONDARY PULL', 'THIRD PULL'][index]!,
+      dimId: BODY_FOR_PULL[pull],
+      label: {
+        nameZh: GRAVITY_DEFINITIONS_V4[pull].name,
+        displayCode: pull,
+        nameEn: GRAVITY_DEFINITIONS_V4[pull].english,
+      },
+      scorePct: result.gravityProfile[pull],
+    }),
+  )
   return {
-    version:result.portraitVersion,cosmicId:result.cosmicId,
-    signature:{id:result.cosmicSignature.toLowerCase(),name:copy[0],subtitle:copy[1],declaration:copy[2]},
-    statement:result.personalStatement,relationshipTitle:'',
-    shareDescription:result.portraitModules.find(m=>m.moduleId==='coreGravity')!.copyId === `atlas.core.${result.primaryPull}` ? CORE_COPY[result.primaryPull].summary : result.portraitModules.find(m=>m.moduleId==='coreGravity')!.summary,
-    closingQuote:result.portraitModules.find(m=>m.moduleId==='nextTrajectory')!.title,
-    bound,generated,pullCards,identityLabel:'AN ATLAS OF YOUR INNER UNIVERSE',
+    cosmicId: result.cosmicId,
+    primaryPullCode: result.primaryPull,
+    signature: {
+      id: result.cosmicSignature.toLowerCase(),
+      name: copy[0],
+      subtitle: copy[1],
+      declaration: copy[2],
+    },
+    statement: result.personalStatement,
+    shareDescription: result.portraitModules.find((m) => m.moduleId === 'coreGravity')!.body,
+    closingQuote: result.portraitModules.find((m) => m.moduleId === 'nextTrajectory')!.title,
+    bound,
+    generated,
+    pullCards,
   }
 }
 
-/** Render an immutable 1080 × 1920 archive with the existing universe and poster renderers. */
+/**
+ * Render vertical A4 (1240 × 1754) Romantic Celestial Editorial Art Poster.
+ */
 export async function renderPersonalGravityPoster(
   source: PosterSource,
 ): Promise<HTMLCanvasElement> {
   await waitForFontsWithTimeout(FONT_READY_TIMEOUT_MS)
   const {
-    version, cosmicId, signature, statement, relationshipTitle, shareDescription,
-    closingQuote, bound, generated, pullCards, identityLabel,
+    cosmicId,
+    primaryPullCode,
+    signature,
+    statement,
+    shareDescription,
+    closingQuote,
+    bound,
+    generated,
+    pullCards,
   } = posterContent(source)
+
+  const palette = SOUL_PALETTE_BY_PULL[primaryPullCode] ?? SOUL_PALETTE_BY_PULL.MA
 
   const canvas = document.createElement('canvas')
   canvas.width = POSTER_WIDTH
@@ -423,87 +752,69 @@ export async function renderPersonalGravityPoster(
     throw new Error('Failed to create 2D canvas context for share card poster')
   }
 
-  // 1. Deep Obsidian Observatory Background + Vignette
-  ctx.fillStyle = '#06070A'
+  const serifEnFont = '"Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif'
+  const serifZhFont = '"Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
+  const monoFont = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
+
+  // 1. Romantic Deep-Indigo / Midnight-Purple Canvas Base (Zero pure black)
+  ctx.fillStyle = palette.canvasBg
   ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT)
 
-  const outerGrad = ctx.createRadialGradient(
+  // Subtle ambient center luminescence behind artwork
+  const ambientGrad = ctx.createRadialGradient(
     POSTER_WIDTH * 0.5,
-    POSTER_HEIGHT * 0.44,
-    80,
+    POSTER_HEIGHT * 0.38,
+    40,
     POSTER_WIDTH * 0.5,
-    POSTER_HEIGHT * 0.48,
-    POSTER_HEIGHT * 0.68,
+    POSTER_HEIGHT * 0.42,
+    POSTER_WIDTH * 0.72,
   )
-  outerGrad.addColorStop(0, 'rgba(20, 24, 32, 0.42)')
-  outerGrad.addColorStop(1, 'rgba(3, 4, 6, 0.85)')
-  ctx.fillStyle = outerGrad
+  ambientGrad.addColorStop(0, hexToRgba(palette.nebulaMid, 0.22))
+  ambientGrad.addColorStop(0.55, hexToRgba(palette.nebulaMid, 0.06))
+  ambientGrad.addColorStop(1, hexToRgba(palette.canvasBg, 0))
+  ctx.fillStyle = ambientGrad
   ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT)
 
-  const margin = 56
-  ctx.strokeStyle = 'rgba(234, 231, 224, 0.14)'
-  ctx.lineWidth = 1.25
-  ctx.strokeRect(margin, margin, POSTER_WIDTH - margin * 2, POSTER_HEIGHT - margin * 2)
-
-  // 2. Top Brand Header
   const padX = 96
   const contentW = POSTER_WIDTH - padX * 2
-  const displayFont = '"Space Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-  const monoFont = '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
-  const zhFont = '"Noto Sans SC", "PingFang SC", "Hiragino Sans GB", -apple-system, sans-serif'
 
-  ctx.fillStyle = '#EAE7E0'
-  ctx.font = `500 26px ${displayFont}`
+  // 2. Top Masthead (Minimalist single row, no heavy lines)
   ctx.textBaseline = 'alphabetic'
-  ctx.fillText('P E R S O N A L   G R A V I T Y', padX, 132)
+  ctx.fillStyle = BRAND_CREAM
+  ctx.font = `500 20px ${serifEnFont}`
+  ctx.fillText('P E R S O N A L   G R A V I T Y', padX, 82)
 
-  ctx.fillStyle = 'rgba(234, 231, 224, 0.48)'
-  ctx.font = `400 18px ${monoFont}`
+  ctx.fillStyle = BRAND_MUTED
+  ctx.font = `400 13px ${monoFont}`
   ctx.textAlign = 'right'
-  ctx.fillText(`ARCHIVE V${version} · SELF-EXPLORATION`, POSTER_WIDTH - padX, 130)
+  ctx.fillText('ATLAS IV · CELESTIAL EDITION', POSTER_WIDTH - padX, 80)
   ctx.textAlign = 'left'
 
-  ctx.strokeStyle = 'rgba(234, 231, 224, 0.12)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(padX, 158)
-  ctx.lineTo(POSTER_WIDTH - padX, 158)
-  ctx.stroke()
-
-  // 3. Cosmic Signature Title (dynamically fit so English titles never truncate), Subtitle & Declaration
-  ctx.fillStyle = '#E5B98A'
-  ctx.font = `500 18px ${monoFont}`
-  ctx.fillText(identityLabel, padX, 206)
-
-  let titleSize = 58
-  ctx.font = `500 ${titleSize}px ${displayFont}`
-  while (ctx.measureText(signature.name).width > contentW && titleSize > 34) {
+  // 3. Title Block (Contemporary Art Book / Poetry Chapter Opener)
+  let titleSize = 62
+  ctx.font = `500 ${titleSize}px ${serifEnFont}`
+  while (ctx.measureText(signature.name).width > contentW && titleSize > 38) {
     titleSize -= 2
-    ctx.font = `500 ${titleSize}px ${displayFont}`
+    ctx.font = `500 ${titleSize}px ${serifEnFont}`
   }
-  ctx.fillStyle = '#F4F1EA'
-  ctx.fillText(signature.name, padX, 272)
+  ctx.fillStyle = BRAND_CREAM
+  ctx.fillText(signature.name, padX, 174)
 
-  ctx.fillStyle = 'rgba(234, 231, 224, 0.78)'
-  ctx.font = `400 28px ${zhFont}`
-  ctx.fillText(signature.subtitle, padX, 320)
+  ctx.fillStyle = BRAND_SECONDARY
+  ctx.font = `400 28px ${serifZhFont}`
+  ctx.fillText(signature.subtitle, padX, 222)
 
-  ctx.fillStyle = 'rgba(234, 231, 224, 0.62)'
-  ctx.font = `300 23px ${displayFont}`
-  if (!statement) ctx.fillText(`“${signature.declaration}”`, padX, 366)
-
-  // 4. Canonical Exclusive Universe Visual Window
-  const boxX = padX
-  const boxY = statement ? 356 : 408
-  const boxW = contentW
-  const boxH = 820
+  // 4. Hero Cosmic Artwork (44.5% of A4 height, full-bleed width, 100% frameless)
+  const artX = 0
+  const artY = 248
+  const artW = POSTER_WIDTH
+  const artH = 780
 
   const bodies = generated.bodies
   const gOpts = {
     gravity: bound.signatureConfig.motionProfile.gravity,
     softening: bound.signatureConfig.motionProfile.softening,
   }
-
   computeAccelerations(bodies, gOpts, null)
   for (let s = 0; s < 500; s++) {
     stepVelocityVerlet(
@@ -516,181 +827,147 @@ export async function renderPersonalGravityPoster(
   }
 
   const camera = new CameraController()
-  camera.setViewport(boxW, boxH)
+  camera.setViewport(artW, artH)
   camera.fitToBodies(bodies, true, bound.signatureConfig.cameraComposition)
 
-  const primaryBody = bodies.find((b) => b.hierarchyRank === 0) ?? bodies[0]!
-
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(boxX, boxY, boxW, boxH)
-  ctx.clip()
-
-  renderPosterCosmicAtmosphere(
+  renderDreamyPosterCosmos(
     ctx,
-    boxX,
-    boxY,
-    boxW,
-    boxH,
+    artX,
+    artY,
+    artW,
+    artH,
+    bodies,
     camera,
     cosmicId,
     signature.id,
-    primaryBody.color,
+    palette,
+    serifZhFont,
   )
 
-  ctx.save()
-  ctx.translate(boxX, boxY)
+  // 5. Primary Pull Highlight (Frameless Editorial Anchor + Champagne Gold Star Dot)
+  const primaryPull = pullCards[0]!
+  const primaryY = 1072
 
-  if (signature.id === 'deep_well' || signature.id === 'double_gravity') {
-    renderGravitationalField(
-      ctx,
-      camera,
-      bodies,
-      gOpts,
-      4.2,
-      bound.signatureConfig.fieldParameters,
-    )
+  // Tiny glowing champagne-gold star dot
+  const starX = padX + 8
+  const starY = primaryY - 12
+  const starGlow = ctx.createRadialGradient(starX, starY, 0, starX, starY, 18)
+  starGlow.addColorStop(0, BRAND_GOLD)
+  starGlow.addColorStop(0.35, hexToRgba(BRAND_GOLD, 0.45))
+  starGlow.addColorStop(1, 'rgba(0, 0, 0, 0)')
+  ctx.fillStyle = starGlow
+  ctx.beginPath()
+  ctx.arc(starX, starY, 18, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.fillStyle = BRAND_CREAM
+  ctx.beginPath()
+  ctx.arc(starX, starY, 3.2, 0, Math.PI * 2)
+  ctx.fill()
+
+  ctx.fillStyle = BRAND_MUTED
+  ctx.font = `400 13px ${monoFont}`
+  ctx.fillText('PRIMARY PULL', padX + 28, primaryY - 8)
+
+  ctx.fillStyle = BRAND_CREAM
+  ctx.font = `500 38px ${serifZhFont}`
+  ctx.fillText(primaryPull.label.nameZh, padX, primaryY + 38)
+  const zhWidth = ctx.measureText(primaryPull.label.nameZh).width
+
+  ctx.fillStyle = BRAND_SECONDARY
+  ctx.font = `400 18px ${serifEnFont}`
+  ctx.fillText(primaryPull.label.nameEn, padX + zhWidth + 18, primaryY + 36)
+
+  if (primaryPull.scorePct !== null) {
+    ctx.fillStyle = BRAND_GOLD
+    ctx.font = `500 28px ${monoFont}`
+    ctx.textAlign = 'right'
+    ctx.fillText(`${primaryPull.scorePct.toFixed(1)}%`, POSTER_WIDTH - padX, primaryY + 36)
+    ctx.textAlign = 'left'
   }
 
-  renderCosmicTopologyAndOrbits(ctx, camera, {
-    signature: bound.signatureConfig.id,
-    signatureConfig: bound.signatureConfig,
-    bodies,
-    gravityOptions: gOpts,
-    timeSec: 4.2,
-    showTrails: true,
-    trailsAlpha: 1,
-    dustAlpha: 1,
-    reducedMotion: false,
-  })
+  // 6. Secondary & Third Pull (Frameless Two-Column Editorial Layout)
+  const secY = 1158
+  const colW = contentW * 0.5
+  const secPull = pullCards[1]!
+  const thirdPull = pullCards[2]!
 
-  renderOrbitTrails(ctx, camera, bodies, bound.signatureConfig.motionProfile.trailLength)
+  // Whisper-thin vertical hairline divider between columns
+  ctx.strokeStyle = BRAND_HAIRLINE
+  ctx.lineWidth = 1
+  ctx.beginPath()
+  ctx.moveTo(padX + colW, secY - 12)
+  ctx.lineTo(padX + colW, secY + 52)
+  ctx.stroke()
 
-  const drawOrder = [...bodies].sort((a, b) => a.mass - b.mass)
-  for (const body of drawOrder) {
-    renderCelestialBody(ctx, camera, body, 4.2, false)
-  }
+  const drawSecondaryPull = (pull: PosterPull, x0: number, width: number) => {
+    ctx.fillStyle = BRAND_MUTED
+    ctx.font = `400 12px ${monoFont}`
+    ctx.fillText(pull.role, x0, secY + 4)
 
-  // M6-03: Collision-free screen-space body labels with leader lines
-  renderPosterBodyLabels(ctx, camera, bodies, boxW, boxH)
+    ctx.fillStyle = BRAND_CREAM
+    ctx.font = `400 25px ${serifZhFont}`
+    ctx.fillText(pull.label.nameZh, x0, secY + 40)
+    const nameW = ctx.measureText(pull.label.nameZh).width
 
-  ctx.restore()
-  ctx.restore()
+    ctx.fillStyle = BRAND_SECONDARY
+    ctx.font = `400 13.5px ${serifEnFont}`
+    const maxEnW = Math.max(40, width - nameW - 108)
+    ctx.fillText(pull.label.nameEn, x0 + nameW + 14, secY + 39, maxEnW)
 
-  // Crisp hairline frame + brass corner ticks
-  ctx.strokeStyle = 'rgba(234, 231, 224, 0.16)'
-  ctx.lineWidth = 1.25
-  ctx.strokeRect(boxX, boxY, boxW, boxH)
-
-  const tick = 14
-  ctx.strokeStyle = 'rgba(229, 185, 138, 0.65)'
-  ctx.lineWidth = 2
-  const corners: [number, number, number, number][] = [
-    [boxX, boxY, 1, 1],
-    [boxX + boxW, boxY, -1, 1],
-    [boxX, boxY + boxH, 1, -1],
-    [boxX + boxW, boxY + boxH, -1, -1],
-  ]
-  for (const [cx, cy, dx, dy] of corners) {
-    ctx.beginPath()
-    ctx.moveTo(cx, cy + dy * tick)
-    ctx.lineTo(cx, cy)
-    ctx.lineTo(cx + dx * tick, cy)
-    ctx.stroke()
-  }
-
-  // 5. Three Personal Gravity Pull Tags
-  if (statement) {
-    const statementY = boxY + boxH + 37
-    ctx.fillStyle = '#E5B98A'
-    ctx.font = `500 15px ${monoFont}`
-    ctx.fillText('INNER GRAVITY STATEMENT', padX, statementY)
-    ctx.fillStyle = '#F4F1EA'
-    ctx.font = `500 29px ${zhFont}`
-    ctx.fillText(statement, padX, statementY + 42, boxW)
-  }
-  const pullsY = boxY + boxH + (statement ? 108 : 54)
-  const colGap = 20
-  const colW = (boxW - colGap * 2) / 3
-
-  for (const [i, item] of pullCards.entries()) {
-    const { dimId, label, scorePct } = item
-    const bodyCfg = bodies.find((b) => b.id === dimId)
-    const dotColor = bodyCfg?.color ?? '#EAE7E0'
-
-    const cardX = padX + i * (colW + colGap)
-    const cardH = 122
-
-    ctx.fillStyle = 'rgba(234, 231, 224, 0.032)'
-    ctx.fillRect(cardX, pullsY, colW, cardH)
-    ctx.strokeStyle = i === 0 ? 'rgba(229, 185, 138, 0.42)' : 'rgba(234, 231, 224, 0.12)'
-    ctx.lineWidth = 1
-    ctx.strokeRect(cardX, pullsY, colW, cardH)
-
-    ctx.fillStyle = dotColor
-    ctx.beginPath()
-    ctx.arc(cardX + 20, pullsY + 28, 5, 0, Math.PI * 2)
-    ctx.fill()
-
-    ctx.fillStyle = 'rgba(234, 231, 224, 0.6)'
-    ctx.font = `400 14px ${zhFont}`
-    ctx.fillText(item.role, cardX + 34, pullsY + 33)
-
-    ctx.fillStyle = '#F4F1EA'
-    ctx.font = `500 25px ${zhFont}`
-    ctx.fillText(label.nameZh, cardX + 18, pullsY + 74)
-
-    ctx.fillStyle = 'rgba(234, 231, 224, 0.56)'
-    ctx.font = `400 13.5px ${monoFont}`
-    const scoreText = scorePct === null ? '' : `${scorePct.toFixed(1)}%`
-    const scoreWidth = scoreText ? ctx.measureText(scoreText).width + 12 : 0
-    ctx.fillText(label.nameEn, cardX + 18, pullsY + 104, colW - 36 - scoreWidth)
-    if (scoreText) {
+    if (pull.scorePct !== null) {
+      ctx.fillStyle = BRAND_SECONDARY
+      ctx.font = `400 18px ${monoFont}`
       ctx.textAlign = 'right'
-      ctx.fillText(scoreText, cardX + colW - 18, pullsY + 104)
+      ctx.fillText(`${pull.scorePct.toFixed(1)}%`, x0 + width - 24, secY + 40)
       ctx.textAlign = 'left'
     }
   }
 
-  // 6. Personalized 50–90 Char Portrait with Kinsoku Punctuation Rules (M6-04)
-  const portraitY = pullsY + 178
-  ctx.fillStyle = '#E5B98A'
-  ctx.font = `500 15px ${monoFont}`
-  ctx.fillText(statement ? 'INNER PORTRAIT' : `INNER PORTRAIT · ${relationshipTitle}`, padX, portraitY)
+  drawSecondaryPull(secPull, padX, colW)
+  drawSecondaryPull(thirdPull, padX + colW + 28, colW - 28)
 
-  ctx.fillStyle = '#EAE7E0'
-  ctx.font = `400 26px ${zhFont}`
-  const lines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, shareDescription, boxW)
-  let lineY = portraitY + 46
-  for (const line of lines.slice(0, 4)) {
-    ctx.fillText(line, padX, lineY)
-    lineY += 42
+  // 7. Portrait Statement & Full Body (Literary Poetry + Generous Line Height, No Truncation)
+  const anchorStatement = (statement && statement.trim()) || signature.declaration
+  const stmtY = 1278
+
+  ctx.fillStyle = BRAND_CREAM
+  ctx.font = `500 29px ${serifZhFont}`
+  const stmtLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, `“${anchorStatement}”`, contentW)
+  let cursorY = stmtY
+  for (const line of stmtLines.slice(0, 2)) {
+    ctx.fillText(line, padX, cursorY)
+    cursorY += 46
   }
 
-  // 7. Exclusive Closing Quote
-  const closingY = statement ? 1748 : 1712
-  ctx.strokeStyle = 'rgba(234, 231, 224, 0.12)'
-  ctx.lineWidth = 1
-  ctx.beginPath()
-  ctx.moveTo(padX, closingY - 42)
-  ctx.lineTo(POSTER_WIDTH - padX, closingY - 42)
-  ctx.stroke()
+  // Full portrait description (100% intact, breathable 1.8x line height)
+  cursorY += 20
+  ctx.fillStyle = BRAND_SECONDARY
+  ctx.font = `400 20px ${serifZhFont}`
+  const bodyLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, shareDescription, contentW)
+  for (const line of bodyLines) {
+    if (cursorY > 1605) break
+    ctx.fillText(line, padX, cursorY)
+    cursorY += 36
+  }
 
-  ctx.fillStyle = 'rgba(234, 231, 224, 0.88)'
-  ctx.font = `400 24px ${displayFont}`
-  ctx.fillText(closingQuote, padX, closingY, boxW)
+  // 8. Poetic Footer & Cosmic ID
+  const footerQuoteY = 1656
+  ctx.fillStyle = 'rgba(243, 237, 226, 0.64)'
+  ctx.font = `400 17px ${serifZhFont}`
+  ctx.fillText(closingQuote, padX, footerQuoteY, contentW)
 
-  // 8. Unique Cosmic ID Footer
-  const footerY = 1802
-  ctx.fillStyle = '#E5B98A'
-  ctx.font = `500 22px ${monoFont}`
-  ctx.fillText(`COSMIC ID · ${cosmicId}`, padX, footerY)
+  const footerIdY = 1698
+  ctx.fillStyle = BRAND_MUTED
+  ctx.font = `400 13px ${monoFont}`
+  ctx.fillText(`COSMIC ID · ${cosmicId}`, padX, footerIdY)
 
-  ctx.fillStyle = 'rgba(234, 231, 224, 0.42)'
-  ctx.font = `400 15px ${zhFont}`
   ctx.textAlign = 'right'
-  ctx.fillText('原创自我探索艺术画像 · PERSONAL GRAVITY', POSTER_WIDTH - padX, footerY - 2)
+  ctx.fillText('PERSONAL GRAVITY · ATLAS IV', POSTER_WIDTH - padX, footerIdY)
   ctx.textAlign = 'left'
+
+  // 9. Fine Cotton Rag Paper & Art Print Grain Overlay (3.5% opacity)
+  applyCottonPaperGrain(ctx, POSTER_WIDTH, POSTER_HEIGHT)
 
   return canvas
 }
