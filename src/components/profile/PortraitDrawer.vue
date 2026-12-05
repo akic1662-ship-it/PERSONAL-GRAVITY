@@ -708,10 +708,6 @@ const profileLayers = computed(() =>
             {{ JOURNEY_COPY.report.retake }}
           </button>
         </section>
-
-        <p class="disclaimer">
-          本结果由固定规则与确定性算法生成，属于原创自我探索与生成式数字艺术画像，并非临床心理量表或人格诊断。
-        </p>
       </aside>
 
       <!-- Mobile Lightweight Fixed Bottom Action Bar (Safe-Area Aware) -->

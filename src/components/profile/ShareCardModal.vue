@@ -210,7 +210,7 @@ const showLongPressHint = computed(
 
         <footer class="modal-footer">
           <span class="footer-hint">
-            {{ saveFeedback || '以原始测试结果确定性生成 · 不含页面控制栏' }}
+            {{ saveFeedback || '' }}
           </span>
           <div class="footer-actions">
             <button type="button" class="btn-secondary" @click="emit('close')">CLOSE</button>

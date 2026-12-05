@@ -717,28 +717,6 @@ onBeforeUnmount(() => {
       @reset-view="resetView"
     />
 
-    <!-- Quiet Spatial Observation Hint -->
-    <p
-      v-if="showInteractivePanels && !isSplitPortraitActive && !prototypeLabOpen && !contemplationMode"
-      class="interaction-footnote desktop-only"
-      :style="{ opacity: uiRevealOpacity }"
-      aria-hidden="true"
-    >
-      PAN SPACE · SCROLL ZOOM · DRAG STAR · CLICK INSPECT
-    </p>
-
-    <!-- Subtle Contemplation Mode Toggle (✦ 纯粹凝视) in Result View -->
-    <button
-      v-if="mode === 'result' && !posterModalOpen"
-      id="btn-contemplation-mode"
-      type="button"
-      class="contemplation-pill"
-      :class="{ active: contemplationMode }"
-      @click.stop="contemplationMode = !contemplationMode"
-    >
-      <span>✦</span>
-      <span>{{ contemplationMode ? '轻触唤醒' : '纯粹凝视' }}</span>
-    </button>
   </main>
 </template>
 
