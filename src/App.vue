@@ -1,4 +1,7 @@
 <script setup lang="ts">
-import AtlasExperience from './views/AtlasExperience.vue'
+import UniversePlayground from './views/UniversePlayground.vue'
 </script>
-<template><AtlasExperience /></template>
+
+<template>
+  <UniversePlayground />
+</template>
