@@ -483,85 +483,111 @@ function startFinalSignalSynthesis(): void {
         ctx.clearRect(0, 0, w, h)
         const cx = w * 0.5
         const cy = h * 0.46
-        const maxR = Math.min(w, h) * 0.34
+        const maxR = Math.min(w, h) * 0.36
         const ease = 1 - Math.pow(1 - p, 3)
 
-        for (let i = 0; i < 42; i++) {
-          const a = i * 2.39996 + p * 0.12
-          const dist =
-            maxR * (0.45 + ((i * 73) % 100) / 110) * (1 - ease * 0.16)
-          const sx = cx + Math.cos(a) * dist
-          const sy = cy + Math.sin(a) * dist
-          const lum =
-            (0.14 + 0.4 * Math.sin(p * Math.PI)) * (0.6 + (i % 3) * 0.2)
-          ctx.fillStyle = `rgba(217, 220, 226, ${lum.toFixed(3)})`
+        ctx.save()
+        ctx.globalCompositeOperation = 'screen'
+
+        // 1. Soft atmospheric watercolor nebula bloom
+        const bloomR = maxR * (0.48 + 0.34 * ease)
+        const nebulaGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, bloomR)
+        nebulaGrad.addColorStop(0, `rgba(229, 206, 160, ${(0.18 * ease).toFixed(3)})`)
+        nebulaGrad.addColorStop(0.35, `rgba(226, 179, 188, ${(0.12 * (0.3 + 0.7 * ease)).toFixed(3)})`)
+        nebulaGrad.addColorStop(0.7, `rgba(146, 179, 221, ${(0.07 * (1 - p * 0.3)).toFixed(3)})`)
+        nebulaGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = nebulaGrad
+        ctx.beginPath()
+        ctx.arc(cx, cy, bloomR, 0, Math.PI * 2)
+        ctx.fill()
+
+        // 2. 210 organic golden-angle stardust motes condensing softly toward the core
+        const motePalette = [
+          '243, 237, 226', // pearl
+          '229, 206, 160', // champagne gold
+          '226, 179, 188', // dusty rose
+          '172, 166, 220', // lavender mist
+        ]
+        const moteCount = 210
+        for (let i = 0; i < moteCount; i++) {
+          const seedA = i * 2.399963
+          const radialSeed = 0.22 + ((i * 73) % 100) / 115
+          const driftAng = seedA + ease * (0.42 + (i % 5) * 0.08)
+          const r = maxR * radialSeed * (1 - ease * 0.68)
+          const sx = cx + Math.cos(driftAng) * r
+          const sy = cy + Math.sin(driftAng) * r * 0.86
+
+          const tailAng = driftAng - 0.16 * (1 - ease * 0.4)
+          const tailR = r * 1.07
+          const tx = cx + Math.cos(tailAng) * tailR
+          const ty = cy + Math.sin(tailAng) * tailR * 0.86
+
+          const rgb = motePalette[i % motePalette.length]!
+          const alpha = (0.12 + 0.44 * Math.sin(p * Math.PI * 0.92)) * (0.45 + (i % 4) * 0.16)
+
+          ctx.strokeStyle = `rgba(${rgb}, ${(alpha * 0.52).toFixed(3)})`
+          ctx.lineWidth = i % 7 === 0 ? 1.2 : 0.75
           ctx.beginPath()
-          ctx.arc(sx, sy, i % 5 === 0 ? 1.4 : 0.9, 0, Math.PI * 2)
+          ctx.moveTo(tx, ty)
+          ctx.lineTo(sx, sy)
+          ctx.stroke()
+
+          ctx.fillStyle = `rgba(${rgb}, ${alpha.toFixed(3)})`
+          ctx.beginPath()
+          ctx.arc(sx, sy, i % 9 === 0 ? 1.7 : 0.95, 0, Math.PI * 2)
           ctx.fill()
         }
 
-        for (let n = 0; n < totalQuestions; n++) {
-          const baseAng = (n / totalQuestions) * Math.PI * 2 - Math.PI * 0.5
-          const startR = maxR * (0.94 + (n % 2) * 0.14)
-          const curR = startR * Math.pow(1 - ease, 1.35)
-          const swirlAng = baseAng + ease * 1.15
-
-          ctx.beginPath()
-          for (let s = 0; s <= 16; s++) {
-            const frac = s / 16
-            const stepEase = Math.max(0, ease - (1 - frac) * 0.36)
-            const r = startR * Math.pow(1 - stepEase, 1.35)
-            const ang = baseAng + stepEase * 1.15
-            const px = cx + Math.cos(ang) * r
-            const py = cy + Math.sin(ang) * r
-            if (s === 0) ctx.moveTo(px, py)
-            else ctx.lineTo(px, py)
-          }
-          ctx.strokeStyle = `rgba(197, 169, 135, ${(0.28 * (1 - p * 0.35)).toFixed(3)})`
-          ctx.lineWidth = 0.85
-          ctx.stroke()
-
-          const ox = cx + Math.cos(swirlAng) * curR
-          const oy = cy + Math.sin(swirlAng) * curR
-          ctx.fillStyle = `rgba(228, 229, 232, ${(0.88 * (1 - p * 0.18)).toFixed(3)})`
-          ctx.beginPath()
-          ctx.arc(ox, oy, 2.2 - ease * 0.7, 0, Math.PI * 2)
-          ctx.fill()
+        // 3. Whisper-thin astrometric hairline arcs (no turbine spokes)
+        const arcFade = Math.sin(p * Math.PI) * 0.22
+        if (arcFade > 0.01) {
+          ;[0.34, 0.58].forEach((mul, idx) => {
+            const r = maxR * mul * (1.06 - 0.14 * ease)
+            const startAng = -Math.PI * 0.4 + ease * (idx === 0 ? 0.9 : -0.65)
+            ctx.beginPath()
+            ctx.arc(cx, cy, r, startAng, startAng + Math.PI * (idx === 0 ? 1.15 : 0.85))
+            ctx.strokeStyle = `rgba(229, 206, 160, ${(arcFade * (idx === 0 ? 1 : 0.65)).toFixed(3)})`
+            ctx.lineWidth = 0.75
+            ctx.stroke()
+          })
         }
 
-        const ringFade = Math.max(0, (p - 0.25) / 0.75)
-        const rings = [0.22, 0.42, 0.64]
-        rings.forEach((mul, idx) => {
-          const r = maxR * mul * (0.86 + 0.14 * ease)
-          const sweep = Math.min(Math.PI * 2, ringFade * Math.PI * 2.25)
-          ctx.beginPath()
-          ctx.arc(
-            cx,
-            cy,
-            r,
-            -Math.PI * 0.5 + idx * 0.7,
-            -Math.PI * 0.5 + idx * 0.7 + sweep,
-          )
-          ctx.strokeStyle = `rgba(197, 169, 135, ${(0.28 - idx * 0.06) * ringFade})`
-          ctx.lineWidth = idx === 0 ? 1.0 : 0.7
-          ctx.stroke()
-        })
-
-        const coreR = 8 + ease * 36
-        const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR)
-        grad.addColorStop(
-          0,
-          `rgba(228, 229, 232, ${(0.34 + 0.48 * ease).toFixed(3)})`,
-        )
-        grad.addColorStop(
-          0.45,
-          `rgba(197, 169, 135, ${(0.24 * ease).toFixed(3)})`,
-        )
-        grad.addColorStop(1, 'rgba(197, 169, 135, 0)')
-        ctx.fillStyle = grad
+        // 4. Luminous Star-Seed Core + Delicate 4-Point Glint
+        const coreR = 14 + ease * 42
+        const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR)
+        coreGrad.addColorStop(0, `rgba(255, 250, 240, ${(0.55 + 0.42 * ease).toFixed(3)})`)
+        coreGrad.addColorStop(0.22, `rgba(229, 206, 160, ${(0.34 * ease).toFixed(3)})`)
+        coreGrad.addColorStop(0.55, `rgba(226, 179, 188, ${(0.14 * ease).toFixed(3)})`)
+        coreGrad.addColorStop(1, 'rgba(0, 0, 0, 0)')
+        ctx.fillStyle = coreGrad
         ctx.beginPath()
         ctx.arc(cx, cy, coreR, 0, Math.PI * 2)
         ctx.fill()
+
+        const glintLen = 14 + ease * 36
+        const glintAlpha = 0.25 + 0.55 * ease
+        const gH = ctx.createLinearGradient(cx - glintLen, cy, cx + glintLen, cy)
+        gH.addColorStop(0, 'rgba(243, 237, 226, 0)')
+        gH.addColorStop(0.5, `rgba(243, 237, 226, ${glintAlpha.toFixed(3)})`)
+        gH.addColorStop(1, 'rgba(243, 237, 226, 0)')
+        ctx.strokeStyle = gH
+        ctx.lineWidth = 1.0
+        ctx.beginPath()
+        ctx.moveTo(cx - glintLen, cy)
+        ctx.lineTo(cx + glintLen, cy)
+        ctx.stroke()
+
+        const gV = ctx.createLinearGradient(cx, cy - glintLen, cx, cy + glintLen)
+        gV.addColorStop(0, 'rgba(243, 237, 226, 0)')
+        gV.addColorStop(0.5, `rgba(243, 237, 226, ${glintAlpha.toFixed(3)})`)
+        gV.addColorStop(1, 'rgba(243, 237, 226, 0)')
+        ctx.strokeStyle = gV
+        ctx.beginPath()
+        ctx.moveTo(cx, cy - glintLen)
+        ctx.lineTo(cx, cy + glintLen)
+        ctx.stroke()
+
+        ctx.restore()
       }
     }
 
