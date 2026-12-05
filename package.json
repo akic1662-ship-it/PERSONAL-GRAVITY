@@ -12,7 +12,8 @@
     "build:api": "vite build --ssr server/shareServer.ts --outDir dist-server",
     "start:api": "node dist-server/shareServer.js",
     "test:pairing": "npm run build:api && node scripts/runTs.mjs scripts/testPairingProduction.ts && node scripts/runTs.mjs scripts/testRenderDeployment.ts && node scripts/runTs.mjs scripts/testCloudbasePairing.ts",
-    "build:cloudbase": "node scripts/buildCloudbase.mjs"
+    "build:cloudbase": "node scripts/buildCloudbase.mjs",
+    "build:cloudbase:web": "node scripts/buildCloudbaseWeb.mjs"
   },
   "dependencies": {
     "@cloudbase/node-sdk": "^4.2.1",

@@ -41,11 +41,22 @@ function checkProductionConfiguration(): void {
   if (!origin || new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin) {
     throw new Error('Production requires a single exact HTTPS PAIRING_WEB_ORIGIN.')
   }
+  additionalWebOrigins()
   if (cloudbaseStorage) return
   const paths = ['SHARE_STORE_PATH', 'PAIRING_STORE_PATH', 'PAIRING_REMOVALS_PATH'].map((name) => process.env[name])
   if (paths.some((path) => !path || !isAbsolute(path)) || new Set(paths.map((path) => resolve(path ?? ''))).size !== paths.length) {
     throw new Error('Production requires separate absolute paths for the share store, pairing store and removal ledger.')
   }
+}
+
+function additionalWebOrigins(): string[] {
+  const values = (process.env.PAIRING_ADDITIONAL_WEB_ORIGINS || '').split(',').map(value => value.trim()).filter(Boolean)
+  for (const value of values) {
+    if (new URL(value).protocol !== 'https:' || new URL(value).origin !== value) {
+      throw new Error('Additional web origins must be exact HTTPS origins.')
+    }
+  }
+  return values
 }
 
 function requestLimiter() {
@@ -139,13 +150,13 @@ export function createShareHttpServer(pairStore: PairingApi = pairing) {
       }
       if (path === '/api/invitations' || path.startsWith('/api/invitations/')) {
         const origin = req.headers.origin
-        const allowed = process.env.PAIRING_WEB_ORIGIN
+        const allowed = new Set([process.env.PAIRING_WEB_ORIGIN, ...additionalWebOrigins()])
         res.setHeader('Vary', 'Origin')
-        if (origin && allowed && origin !== allowed) {
+        if (origin && process.env.PAIRING_WEB_ORIGIN && !allowed.has(origin)) {
           sendJson(res, 403, { error: '此来源无权调用配对服务。' })
           return
         }
-        if (origin && origin === allowed) {
+        if (origin && allowed.has(origin)) {
           res.setHeader('Access-Control-Allow-Origin', origin)
           res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type')
           res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS')

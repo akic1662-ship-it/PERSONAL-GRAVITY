@@ -45,6 +45,10 @@ console.log('PASS CloudBase optimistic concurrency: 48 submissions / 24 particip
 
 // Exercise the HTTP boundary with a genuinely asynchronous store, not a sync mock.
 const { createShareHttpServer } = await import('../server/shareServer')
+const originalOrigin = process.env.PAIRING_WEB_ORIGIN
+const originalExtraOrigins = process.env.PAIRING_ADDITIONAL_WEB_ORIGINS
+process.env.PAIRING_WEB_ORIGIN = 'https://personal-gravity-weld.vercel.app'
+process.env.PAIRING_ADDITIONAL_WEB_ORIGINS = 'https://eniaui-d3gnq236m526c2046-1308309903.tcloudbaseapp.com'
 const httpStore = new CloudbasePairingStore(repository)
 const api = createShareHttpServer(httpStore)
 await new Promise<void>(resolve => api.listen(0, '127.0.0.1', resolve))
@@ -59,5 +63,16 @@ try {
   assert.deepEqual(await read.json(), [])
   const forbidden = await fetch(`${root}/${owned.invitation.invitationId}/participants`, { headers: { Authorization: `Bearer ${newManageToken()}` } })
   assert.equal(forbidden.status, 403)
-  console.log('PASS async API response serialization and authorization errors')
-} finally { api.closeAllConnections(); await new Promise<void>(resolve => api.close(() => resolve())) }
+  for (const origin of [process.env.PAIRING_WEB_ORIGIN, process.env.PAIRING_ADDITIONAL_WEB_ORIGINS]) {
+    const response = await fetch(root, { method: 'OPTIONS', headers: { Origin: origin! } })
+    assert.equal(response.status, 204)
+    assert.equal(response.headers.get('access-control-allow-origin'), origin)
+  }
+  const badOrigin = await fetch(root, { method: 'OPTIONS', headers: { Origin: 'https://personal-gravity-weld.vercel.app.evil.example' } })
+  assert.equal(badOrigin.status, 403)
+  assert.equal(badOrigin.headers.get('access-control-allow-origin'), null)
+  console.log('PASS async API authorization and two exact CORS origins; lookalike origin denied')
+} finally {
+  if (originalOrigin === undefined) delete process.env.PAIRING_WEB_ORIGIN; else process.env.PAIRING_WEB_ORIGIN = originalOrigin
+  if (originalExtraOrigins === undefined) delete process.env.PAIRING_ADDITIONAL_WEB_ORIGINS; else process.env.PAIRING_ADDITIONAL_WEB_ORIGINS = originalExtraOrigins
+  api.closeAllConnections(); await new Promise<void>(resolve => api.close(() => resolve())) }

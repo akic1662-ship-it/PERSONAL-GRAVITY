@@ -29,3 +29,6 @@ dist-server/
 # Generated CloudBase deployment packages and private deployment configuration
 .cloudbase-build/
 cloudbaserc.*.local.json
+
+# CloudBase static-site build (separate from Vercel output)
+dist-cloudbase/

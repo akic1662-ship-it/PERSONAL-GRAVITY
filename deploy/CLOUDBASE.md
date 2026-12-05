@@ -73,3 +73,24 @@ tcb fn deploy personal-gravity-api --httpFn --runtime Nodejs20.19 \
 已完成云端：SDK 网关读取、HTTP 函数启动、HTTPS 健康检查、两位参与者同时提交、重复提交身份稳定、主动同意、私有列表权限、关闭邀请与撤销同步、精确 CORS；网关路由和限流已回读验证。
 
 仍需处理：单实例上限、云端备份恢复演练。不得将本地仓库恢复测试声称为真实云端备份恢复验证。
+
+## 双站并存：Vercel + CloudBase 静态托管
+
+保留 Vercel 正式网址 `https://personal-gravity-weld.vercel.app/` 及其 `/api` 同源代理。
+新增静态站点地址为 `https://eniaui-d3gnq236m526c2046-1308309903.tcloudbaseapp.com/`，上传完成并验证前不得声称已可使用。
+默认静态域名受平台开发测试用途限制，不能据此承诺国内所有网络均可访问或保证生产稳定性。
+
+构建命令：
+
+```sh
+npm run build:cloudbase:web
+# 上传前先检查已有文件，保留不属于本项目的内容，不批量清空桶
+ tcb hosting list -e eniaui-d3gnq236m526c2046 --json
+ tcb hosting deploy ./dist-cloudbase -e eniaui-d3gnq236m526c2046 --json
+```
+
+独立输出 `dist-cloudbase` 内的前端使用现有上海 HTTPS API 根域名，不依赖 Vercel 转发。Vercel 的正常构建未设置该变量，继续走同源 `/api`。
+后端主来源 `PAIRING_WEB_ORIGIN` 保留 Vercel，新增 `PAIRING_ADDITIONAL_WEB_ORIGINS` 为静态站点精确 HTTPS origin；可逗号分隔多个精确来源，不允许通配或路径。请求响应只返回当前匹配的单个 origin，伪造后缀来源会被拒绝。
+
+两个站点共用配对数据库，但浏览器本地答题、画像和能力凭证按 origin 隔离；在一个域名创建的邀请，默认分享链接仍使用那个域名。不要自动跨域传送管理凭证。
+CloudBase 静态托管目前采用 CLI 手动发布；Git 推送仍自动更新 Vercel，不能声称 CloudBase 前端也会同步自动部署。

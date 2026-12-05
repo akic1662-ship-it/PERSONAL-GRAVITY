@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { newManageToken } from '../server/pairingStore'
 import { calculateRelationship, PAIR_VERSIONS, type PairSnapshot } from '../src/engine/profile/pairing'
-const origin = 'https://personal-gravity-weld.vercel.app'
+const origin = process.env.PG_LIVE_WEB_ORIGIN || 'https://personal-gravity-weld.vercel.app'
 const root = process.env.PG_LIVE_API_ORIGIN
 if (!root?.startsWith('https://')) throw new Error('PG_LIVE_API_ORIGIN is required; this test writes only its own synthetic invitation.')
 const stateFile = '/tmp/pg-cloudbase-smoke.local.json'

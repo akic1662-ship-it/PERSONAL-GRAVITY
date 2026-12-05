@@ -1,24 +1,27 @@
 {
   "envId": "eniaui-d3gnq236m526c2046",
   "functionRoot": ".cloudbase-build",
-  "functions": [{
-    "name": "personal-gravity-api",
-    "runtime": "Nodejs20.19",
-    "handler": "shareServer.main",
-    "isHTTP": true,
-    "timeout": 30,
-    "memorySize": 256,
-    "installDependency": false,
-    "envVariables": {
-      "NODE_ENV": "production",
-      "SHARE_HOST": "0.0.0.0",
-      "SHARE_PORT": "9000",
-      "SHARE_TLS_TERMINATION": "cloudbase",
-      "PAIRING_STORAGE": "cloudbase",
-      "PAIRING_WEB_ORIGIN": "https://personal-gravity-weld.vercel.app",
-      "TCB_ENV": "eniaui-d3gnq236m526c2046",
-      "SHARE_RATE_LIMIT": "180",
-      "SHARE_GLOBAL_RATE_LIMIT": "2400"
+  "functions": [
+    {
+      "name": "personal-gravity-api",
+      "runtime": "Nodejs20.19",
+      "handler": "shareServer.main",
+      "isHTTP": true,
+      "timeout": 30,
+      "memorySize": 256,
+      "installDependency": false,
+      "envVariables": {
+        "NODE_ENV": "production",
+        "SHARE_HOST": "0.0.0.0",
+        "SHARE_PORT": "9000",
+        "SHARE_TLS_TERMINATION": "cloudbase",
+        "PAIRING_STORAGE": "cloudbase",
+        "PAIRING_WEB_ORIGIN": "https://personal-gravity-weld.vercel.app",
+        "TCB_ENV": "eniaui-d3gnq236m526c2046",
+        "SHARE_RATE_LIMIT": "180",
+        "SHARE_GLOBAL_RATE_LIMIT": "2400",
+        "PAIRING_ADDITIONAL_WEB_ORIGINS": "https://eniaui-d3gnq236m526c2046-1308309903.tcloudbaseapp.com"
+      }
     }
-  }]
+  ]
 }
