@@ -120,30 +120,18 @@ export class CameraController {
     let maxY = -Infinity
 
     for (const b of bodies) {
-      const pad = b.radius * 3.6 + 52
+      const pad = b.radius * 2.2 + 34
       if (b.position.x - pad < minX) minX = b.position.x - pad
       if (b.position.x + pad > maxX) maxX = b.position.x + pad
       if (b.position.y - pad < minY) minY = b.position.y - pad
       if (b.position.y + pad > maxY) maxY = b.position.y + pad
-
-      // Include recent physical trail envelope so key orbits are not clipped by viewport edges
-      if (b.trail.length > 4) {
-        const stride = Math.max(1, Math.floor(b.trail.length / 10))
-        for (let k = 0; k < b.trail.length; k += stride) {
-          const tp = b.trail[k]!
-          if (tp.x - 28 < minX) minX = tp.x - 28
-          if (tp.x + 28 > maxX) maxX = tp.x + 28
-          if (tp.y - 28 < minY) minY = tp.y - 28
-          if (tp.y + 28 > maxY) maxY = tp.y + 28
-        }
-      }
     }
 
-    const spanX = Math.max(360, maxX - minX)
-    const spanY = Math.max(360, maxY - minY)
+    const spanX = Math.max(340, maxX - minX)
+    const spanY = Math.max(340, maxY - minY)
     const isMobile = this.viewportWidth < 720
-    const usableW = this.viewportWidth * (isMobile ? 0.90 : 0.76)
-    const usableH = this.viewportHeight * (isMobile ? 0.62 : 0.76)
+    const usableW = this.viewportWidth * (isMobile ? 0.90 : 0.78)
+    const usableH = this.viewportHeight * (isMobile ? 0.64 : 0.78)
 
     const zoomMul = composition?.zoomMultiplier ?? 1.0
     const rawFit = Math.min(usableW / spanX, usableH / spanY, 1.24) * zoomMul
@@ -156,7 +144,7 @@ export class CameraController {
 
     this.state.targetX = centerX
     this.state.targetY = centerY
-    this.state.targetZoom = isMobile ? Math.max(0.4, fitZoom) : fitZoom
+    this.state.targetZoom = isMobile ? Math.max(0.48, fitZoom) : Math.max(0.56, fitZoom)
 
     if (immediate) {
       this.state.x = this.state.targetX

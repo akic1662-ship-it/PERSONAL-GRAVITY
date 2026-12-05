@@ -306,14 +306,14 @@ export function renderBodyLabels(
   ctx.globalAlpha = Math.max(0, Math.min(1, alphaScale))
 
   const zhFontPrimary = isCompactViewport
-    ? '500 13px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
-    : '500 14.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    ? '500 13.5px "Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
+    : '500 15px "Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
   const zhFontSecondary = isCompactViewport
-    ? '500 11.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
-    : '500 12.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    ? '400 11.5px "Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
+    : '400 12.5px "Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
   const zhFontPeripheral = isCompactViewport
-    ? '400 10.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
-    : '400 11.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    ? '400 10.5px "Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
+    : '400 11px "Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
 
   const anySelected = bodies.some((b) => b.selected)
   const isZoomFar = zoom < 0.56

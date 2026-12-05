@@ -44,7 +44,7 @@ void accumulateWell(vec2 local, vec4 well, inout vec2 totalShift, inout float ri
 
   float env = smoothstep(outerReach, rE * 0.28, dist);
   // Ultra-gentle spatial light deflection (eliminates rectangular smear artifacts)
-  float bend = (well.z * rE * rE) / (dist * dist + rE * rE * 0.65) * 0.18;
+  float bend = (well.z * rE * rE) / (dist * dist + rE * rE * 0.85) * 0.08;
   vec2 dir = dCorr / max(dist, 0.0004);
 
   vec2 shift = -dir * (bend * env);

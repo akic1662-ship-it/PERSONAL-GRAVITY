@@ -161,146 +161,153 @@ void main() {
   float pulseWave = 0.5 + 0.5 * sin(tPulse * pulseFreq * 2.4 + phase);
   float breathe = 0.90 + 0.16 * pulseWave;
 
-  // --- Richly saturated two-tier emotional core halo ---
-  float haloInner = exp(-max(0.0, r - 0.62) * 2.8) * (0.42 + 0.10 * pulseWave + activeBoost * 0.24);
-  float haloOuter = exp(-max(0.0, r - 0.75) * 1.35) * (0.22 + 0.06 * pulseWave + activeBoost * 0.16);
+  // --- Richly saturated two-tier celestial bloom + silk corona ---
+  float haloInner = exp(-max(0.0, r - 0.42) * 2.1) * (0.62 + 0.14 * pulseWave + activeBoost * 0.28);
+  float haloOuter = exp(-max(0.0, r - 0.55) * 1.15) * (0.30 + 0.08 * pulseWave + activeBoost * 0.18);
   float outerHalo = haloInner + haloOuter;
-  vec3 accumCol = mix(shellCol, coreCol, 0.24) * outerHalo;
-  float accumAlpha = clamp(outerHalo * 0.90, 0.0, 0.94);
+  vec3 accumCol = mix(shellCol, coreCol, 0.34) * outerHalo;
+  float accumAlpha = clamp(outerHalo * 0.94, 0.0, 0.95);
 
-  // Localized directed plasma micro-jets for CREATION (bodyType == 2)
-  if (abs(bodyType - 2.0) < 0.25 && r > 0.72 && r < 2.38) {
+  // Species-specific luminous silk corona & fine-art celestial petals (r: 0.45 .. 2.15)
+  float ang = atan(p.y, p.x);
+  if (abs(bodyType - 0.0) < 0.25) {
+    // AUTONOMY: 6-fold crystalline amethyst prism rays + delicate diamond glint
+    float rays = pow(0.5 + 0.5 * cos(ang * 6.0 + tFlow * 0.18 + phase), 4.0);
+    float rayEnv = exp(-max(0.0, r - 0.38) * 1.85) * smoothstep(0.18, 0.55, r);
+    float crown = rays * rayEnv * (0.58 + 0.16 * pulseWave);
+    accumCol += mix(coreCol, accentCol, 0.55) * crown;
+    accumAlpha = max(accumAlpha, clamp(crown * 0.85, 0.0, 0.90));
+  } else if (abs(bodyType - 1.0) < 0.25) {
+    // CONNECTION: Twin-spiral rose-petal embrace
+    float spiral = pow(0.5 + 0.5 * sin(ang * 2.0 - r * 3.4 + tFlow * 0.32 + phase), 3.0);
+    float petalEnv = exp(-max(0.0, r - 0.45) * 1.65) * smoothstep(0.22, 0.62, r);
+    float embrace = spiral * petalEnv * (0.56 + 0.18 * pulseWave);
+    accumCol += mix(shellCol, accentCol, 0.5) * embrace;
+    accumAlpha = max(accumAlpha, clamp(embrace * 0.86, 0.0, 0.92));
+  } else if (abs(bodyType - 2.0) < 0.25 && r > 0.45 && r < 2.38) {
+    // CREATION: Sweeping amber plasma wings + radiant corona
     vec2 pJet = rot2(p, -axialTilt);
     float jetAxis = abs(pJet.y);
-    float jetSpread = 0.085 + max(0.0, abs(pJet.x) - 0.85) * 0.22;
+    float jetSpread = 0.10 + max(0.0, abs(pJet.x) - 0.72) * 0.24;
     float jetBeam = exp(-pow(jetAxis / jetSpread, 2.0));
     float jetCore = exp(-pow(jetAxis / (jetSpread * 0.36), 2.0));
-    float jetRadial = smoothstep(0.84, 1.04, abs(pJet.x)) * smoothstep(2.36, 1.15, abs(pJet.x));
-    float jetNoise = 0.68 + 0.32 * sin(abs(pJet.x) * 11.0 - tFlow * 4.4 + phase);
-    float jetVal = (jetBeam * 0.65 + jetCore * 0.62) * jetRadial * jetNoise * (0.48 + 0.18 * pulseWave) * (0.45 + 0.55 * detail);
-    accumCol += mix(shellCol, accentCol, 0.42) * jetVal;
-    accumAlpha = max(accumAlpha, clamp(jetVal * 0.90, 0.0, 0.92));
+    float jetRadial = smoothstep(0.55, 0.95, abs(pJet.x)) * smoothstep(2.36, 1.05, abs(pJet.x));
+    float jetNoise = 0.72 + 0.28 * sin(abs(pJet.x) * 9.0 - tFlow * 3.2 + phase);
+    float jetVal = (jetBeam * 0.68 + jetCore * 0.65) * jetRadial * jetNoise * (0.55 + 0.20 * pulseWave) * (0.5 + 0.5 * detail);
+    accumCol += mix(coreCol, accentCol, 0.48) * jetVal;
+    accumAlpha = max(accumAlpha, clamp(jetVal * 0.92, 0.0, 0.94));
+  } else if (abs(bodyType - 3.0) < 0.25) {
+    // ACHIEVEMENT: 4-point champagne-gold celestial star flare
+    float cross4 = pow(0.5 + 0.5 * cos((ang - axialTilt) * 4.0), 6.0);
+    float flareEnv = exp(-max(0.0, r - 0.32) * 1.55) * smoothstep(0.14, 0.48, r);
+    float flare = cross4 * flareEnv * (0.68 + 0.18 * pulseWave);
+    accumCol += mix(coreCol, accentCol, 0.42) * flare;
+    accumAlpha = max(accumAlpha, clamp(flare * 0.88, 0.0, 0.92));
+  } else if (abs(bodyType - 4.0) < 0.25) {
+    // SECURITY: Serene emerald-mint cradling aurora veil
+    float veil = exp(-pow((r - 1.18) / 0.28, 2.0)) * (0.55 + 0.45 * sin(ang * 3.0 + tFlow * 0.22 + phase));
+    accumCol += mix(shellCol, coreCol, 0.45) * veil * 0.52;
+    accumAlpha = max(accumAlpha, clamp(veil * 0.46, 0.0, 0.85));
+  } else if (abs(bodyType - 5.0) < 0.25) {
+    // EXPLORATION: Asymmetric sapphire starburst rays
+    float rays = pow(0.5 + 0.5 * cos(ang * 5.0 - tFlow * 0.25 + phase), 4.5);
+    float rayEnv = exp(-max(0.0, r - 0.36) * 1.65) * smoothstep(0.16, 0.52, r);
+    float burst = rays * rayEnv * (0.62 + 0.18 * pulseWave);
+    accumCol += mix(coreCol, accentCol, 0.52) * burst;
+    accumAlpha = max(accumAlpha, clamp(burst * 0.86, 0.0, 0.92));
+  } else {
+    // MEANING: Iridescent coral-pearl lotus halo
+    float petals = pow(0.5 + 0.5 * cos(ang * 8.0 + tFlow * 0.20 + phase), 3.0);
+    float pEnv = exp(-max(0.0, r - 0.42) * 1.75) * smoothstep(0.20, 0.55, r);
+    float lotus = petals * pEnv * (0.54 + 0.16 * pulseWave);
+    accumCol += mix(coreCol, accentCol, 0.48) * lotus;
+    accumAlpha = max(accumAlpha, clamp(lotus * 0.86, 0.0, 0.92));
   }
 
-  // --- Analytic 3D Sphere Interior (r <= 1.03 for crisp anti-aliased silhouette) ---
-  float sphereMask = 1.0 - smoothstep(0.975, 1.018, r);
+  // --- Soft Organic Celestial Core Interior (melts smoothly into halo, no hard disc rim) ---
+  float sphereMask = 1.0 - smoothstep(0.76, 1.08, r);
   if (sphereMask > 0.001) {
     float rClamped = min(r, 0.9995);
     float nz = sqrt(max(0.0, 1.0 - rClamped * rClamped));
     vec3 N = vec3(p * (rClamped / max(r, 1e-5)), nz);
 
-    // 3D tilted + slowly rotating local sphere coordinates
     vec2 tiltedXY = rot2(N.xy, -axialTilt);
     vec3 pos3 = vec3(tiltedXY.x, tiltedXY.y, N.z);
 
-    // Slight forward pitch (-20 deg) so polar aperture cap & latitude rings read in 3D like reference!
     float pitch = 0.36;
     float cp = cos(pitch);
     float sp = sin(pitch);
     vec3 pitched = vec3(pos3.x, pos3.y * cp - pos3.z * sp, pos3.y * sp + pos3.z * cp);
 
-    // Rotate around tilted polar Y axis using independent Shell Rotation clock
     float spin = tShell * rotMul + phase * 0.6;
     vec2 xzRot = rot2(vec2(pitched.x, pitched.z), spin);
     vec3 sPos = vec3(xzRot.x, pitched.y, xzRot.y);
 
-    float lat = asin(clamp(sPos.y, -1.0, 1.0)); // [-PI/2, PI/2]
-    float lon = atan(sPos.z, sPos.x);           // [-PI, PI]
-
     // =========================================================================
-    // LAYER 1 · INTERNAL LUMINOUS ENERGY CORE (richly saturated, never washed out)
+    // LAYER 1 · LUMINOUS JEWEL HEART & SWIRLING INTERNAL NEBULA
     // =========================================================================
     vec3 innerCol = vec3(0.0);
-    float innerOpacity = 0.0;
+    vec3 chamberDark = shellCol * 0.22 + vec3(0.02, 0.018, 0.035);
 
-    vec3 chamberDark = shellCol * 0.16 + vec3(0.015, 0.018, 0.028);
-
-    // Core radial falloff + swirling internal energy flow
-    vec3 flowCoord = sPos * 3.1 + vec3(tFlow * 0.45, -tFlow * 0.28, tFlow * 0.35);
+    vec3 flowCoord = sPos * 2.8 + vec3(tFlow * 0.38, -tFlow * 0.24, tFlow * 0.30);
     float flowField = fbm3D(flowCoord);
-    float coreDist = r / max(coreR, 0.12);
-    float coreNucleus = exp(-coreDist * coreDist * 2.1) * breathe;
-    float coreCorona = exp(-coreDist * 1.35) * (0.52 + 0.35 * flowField) * breathe;
+    float coreDist = r / max(coreR, 0.14);
+    float coreNucleus = exp(-coreDist * coreDist * 2.4) * breathe;
+    float jewelPinpoint = exp(-r * r * 34.0) * (1.1 + activeBoost * 0.3);
+    float coreCorona = exp(-coreDist * 1.15) * (0.62 + 0.38 * flowField) * breathe;
 
-    innerCol = chamberDark * (0.64 + 0.25 * shellOpacity);
-    innerCol += mix(coreCol, shellCol, 0.28) * (coreNucleus * coreInt * (1.15 + activeBoost * 0.22));
-    innerCol += mix(shellCol, coreCol, 0.22) * (coreCorona * (1.05 + activeBoost * 0.20));
+    innerCol = chamberDark * (0.55 + 0.25 * shellOpacity);
+    innerCol += mix(coreCol, vec3(1.0, 0.97, 0.94), 0.38) * jewelPinpoint;
+    innerCol += mix(coreCol, shellCol, 0.22) * (coreNucleus * coreInt * (1.28 + activeBoost * 0.26));
+    innerCol += mix(shellCol, accentCol, 0.28) * (coreCorona * (1.18 + activeBoost * 0.22));
 
-    // Species-specific internal core architecture:
+    // Species-specific internal jewel architecture:
     if (abs(bodyType - 1.0) < 0.25) {
-      // CONNECTION: Dual interlocking harmonic energy lobes orbiting gently inside core
-      vec2 lobeA = rot2(vec2(0.24, 0.0), tFlow * 0.75 + phase);
+      vec2 lobeA = rot2(vec2(0.24, 0.0), tFlow * 0.65 + phase);
       vec2 lobeB = -lobeA;
       float dA = exp(-dot(p - lobeA, p - lobeA) * 18.0);
       float dB = exp(-dot(p - lobeB, p - lobeB) * 18.0);
-      float bridge = exp(-pow(abs(rot2(p, -(tFlow * 0.75 + phase)).y) * 9.5, 2.0)) * smoothstep(0.32, 0.0, abs(r - 0.16));
-      innerCol += accentCol * ((dA + dB) * 0.65 + bridge * 0.28) * breathe;
+      float bridge = exp(-pow(abs(rot2(p, -(tFlow * 0.65 + phase)).y) * 9.5, 2.0)) * smoothstep(0.32, 0.0, abs(r - 0.16));
+      innerCol += accentCol * ((dA + dB) * 0.72 + bridge * 0.34) * breathe;
     } else if (abs(bodyType - 6.0) < 0.25) {
-      // MEANING: Multi-layer nested concentric refractive chambers & precision internal iris
-      float chamber1 = exp(-pow((r - 0.36) / 0.018, 2.0));
-      float chamber2 = exp(-pow((r - 0.62) / 0.018, 2.0));
-      float chamber3 = exp(-pow((r - 0.84) / 0.018, 2.0));
-      float ang = atan(p.y, p.x);
-      float irisSeg = 0.52 + 0.48 * cos(ang * 12.0 - tFlow * 0.85);
-      float irisTicks = (1.0 - smoothstep(0.05, 0.14, abs(fract((ang / TAU + 0.5) * 24.0) - 0.5)))
-        * exp(-pow((r - 0.62) / 0.045, 2.0));
-      float nestedGlow = (chamber1 * 1.05 + chamber2 * 0.82 * irisSeg + chamber3 * 0.62 + irisTicks * 0.70) * breathe;
-      innerCol += mix(coreCol, accentCol, 0.45) * nestedGlow;
+      float chamber1 = exp(-pow((r - 0.34) / 0.032, 2.0));
+      float chamber2 = exp(-pow((r - 0.58) / 0.036, 2.0));
+      float irisSeg = 0.55 + 0.45 * cos(ang * 10.0 - tFlow * 0.72);
+      innerCol += mix(coreCol, accentCol, 0.45) * (chamber1 * 0.85 + chamber2 * 0.65 * irisSeg) * breathe;
     } else if (abs(bodyType - 4.0) < 0.25) {
-      // SECURITY: Denser, thicker grounded core with steady structural ring seat (keeps grid legible)
-      float solidSeat = smoothstep(0.66, 0.30, r) * 0.24;
-      float innerRing = exp(-pow((r - 0.58) / 0.022, 2.0)) * 0.46;
-      innerCol += mix(shellCol, coreCol, 0.32) * (solidSeat + innerRing);
+      float innerRing = exp(-pow((r - 0.54) / 0.045, 2.0)) * 0.52;
+      innerCol += mix(shellCol, coreCol, 0.35) * innerRing;
     } else if (abs(bodyType - 3.0) < 0.25) {
-      // ACHIEVEMENT: Intense disciplined core with concentric machined internal bezel
-      float bezel = exp(-pow((r - 0.56) / 0.022, 2.0)) * 0.62;
-      innerCol += accentCol * (coreNucleus * 0.38 + bezel);
+      float bezel = exp(-pow((r - 0.52) / 0.040, 2.0)) * 0.64;
+      innerCol += accentCol * (coreNucleus * 0.42 + bezel);
     }
 
-    // Inner glass refraction shell wall at r ≈ 0.86 (double-shell holographic depth)
-    float innerShellRim = exp(-pow((r - 0.86) / 0.032, 2.0)) * (0.28 + 0.16 * detail);
-    innerCol += shellCol * innerShellRim;
-
     // =========================================================================
-    // LAYER 2 · HOLOGRAPHIC TRANSLUCENT OUTER SHELL & FRESNEL REFRACTION
+    // LAYER 2 · VELVET ATMOSPHERIC SCATTERING (no hard outer ring!)
     // =========================================================================
     float fresnel = pow(1.0 - nz, fresnelPow);
-    // Subtle observatory directional key light (upper-left) + cool rim highlight
     vec3 lightDir = normalize(vec3(-0.48, -0.52, 0.70));
     float ndl = max(0.0, dot(N, lightDir));
-    float spec = pow(max(0.0, dot(reflect(-lightDir, N), vec3(0.0, 0.0, 1.0))), 18.0);
 
-    vec3 shellLight = shellCol * (0.14 + 0.34 * ndl) * shellOpacity;
-    shellLight += mix(shellCol, accentCol, 0.55) * (fresnel * (0.78 + activeBoost * 0.28));
-    shellLight += accentCol * (spec * 0.22 * shellOpacity);
-
-    // Soft misted outer silhouette glow at r ≈ 0.985
-    float rimLine = exp(-pow((r - 0.982) / 0.085, 2.0)) * 0.08;
-    shellLight += mix(shellCol, accentCol, 0.55) * rimLine;
+    vec3 shellLight = shellCol * (0.16 + 0.38 * ndl) * shellOpacity;
+    shellLight += mix(shellCol, accentCol, 0.55) * (fresnel * (0.64 + activeBoost * 0.25));
 
     // =========================================================================
-    // LAYER 3 · PAINTERLY POINTILLIST STIPPLE & LUMINOUS CORE TEXTURE
+    // LAYER 3 · LUMINOUS STARDUST TEXTURE INSIDE CORE
     // =========================================================================
-    float gridVal = 0.0;
-    float topoVal = 0.0;
+    float dab1 = pow(max(0.0, fbm3D(sPos * 9.5 + vec3(tFlow * 0.14, -tFlow * 0.10, 0.0))), 1.9);
+    float dab2 = pow(max(0.0, fbm3D(sPos * 17.5 - vec3(tFlow * 0.08, tFlow * 0.12, 1.4))), 2.3);
+    float stippleDabs = (dab1 * 0.68 + dab2 * 0.58) * smoothstep(0.0, 0.45, nz);
 
-    // Painterly impasto pointillist stipple dabs inside each body
-    float dab1 = pow(max(0.0, fbm3D(sPos * 10.5 + vec3(tFlow * 0.14, -tFlow * 0.10, 0.0))), 2.1);
-    float dab2 = pow(max(0.0, fbm3D(sPos * 19.0 - vec3(tFlow * 0.08, tFlow * 0.12, 1.4))), 2.6);
-    float stippleDabs = (dab1 * 0.65 + dab2 * 0.55) * smoothstep(0.0, 0.45, nz);
-
-    vec3 surfaceDigital = mix(shellCol, accentCol, 0.52) * stippleDabs * (0.48 + 0.32 * coreNucleus);
-
-    // Combine translucent interior + Fresnel shell + digital grid
+    vec3 surfaceDigital = mix(shellCol, accentCol, 0.52) * stippleDabs * (0.55 + 0.35 * coreNucleus);
     vec3 sphereRgb = innerCol + shellLight + surfaceDigital;
 
-    // Translucent alpha: higher on Fresnel rim, core, and impasto stipple dabs
     float sphereAlpha = clamp(
-      shellOpacity * 0.62 +
-      fresnel * 0.48 +
-      coreNucleus * 0.56 +
-      stippleDabs * 0.42 +
-      rimLine * 0.25,
+      shellOpacity * 0.56 +
+      fresnel * 0.38 +
+      coreNucleus * 0.65 +
+      jewelPinpoint * 0.45 +
+      stippleDabs * 0.42,
       0.0,
       0.98
     );

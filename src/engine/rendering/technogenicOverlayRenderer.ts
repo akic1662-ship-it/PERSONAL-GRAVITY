@@ -500,30 +500,42 @@ function renderMicroSatelliteLayer(
     ctx.translate(x, y)
     ctx.rotate(sat.tiltRad)
 
-    // Delicate trailing orbital wake arc behind micro-satellite
+    // Gossamer fading orbital wisp behind star-seed satellite
     const dir = sat.speed >= 0 ? 1 : -1
-    const tailStart = dir > 0 ? ang - sat.trailArc : ang
-    const tailEnd = dir > 0 ? ang : ang + sat.trailArc
+    const tailStart = dir > 0 ? ang - sat.trailArc * 1.15 : ang
+    const tailEnd = dir > 0 ? ang : ang + sat.trailArc * 1.15
     ctx.beginPath()
     ctx.ellipse(0, 0, rx, ry, 0, tailStart, tailEnd)
-    ctx.strokeStyle = hexToRgba(spec.signalHex, (0.26 + activeBoost * 0.14) * detail)
-    ctx.lineWidth = 0.7
+    ctx.strokeStyle = hexToRgba(spec.shellHex, (0.22 + activeBoost * 0.16) * detail)
+    ctx.lineWidth = 0.6
     ctx.stroke()
 
     const sx = Math.cos(ang) * rx
     const sy = Math.sin(ang) * ry
-    const satSize = Math.max(1.1, sat.size * Math.min(1.25, 0.65 + r / 26))
+    const satSize = Math.max(1.0, sat.size * Math.min(1.15, 0.55 + r / 30))
 
-    // Micro-satellite halo + crisp metallic core dot
-    ctx.fillStyle = hexToRgba(spec.shellHex, 0.34)
+    // Soft tinted aura + delicate 4-point star-seed glint
+    ctx.fillStyle = hexToRgba(spec.shellHex, 0.38)
     ctx.beginPath()
-    ctx.arc(sx, sy, satSize * 2.2, 0, TAU)
+    ctx.arc(sx, sy, satSize * 2.6, 0, TAU)
     ctx.fill()
 
-    ctx.fillStyle = hexToRgba(spec.coreHex, 0.92)
+    ctx.fillStyle = hexToRgba(spec.coreHex, 0.94)
     ctx.beginPath()
-    ctx.arc(sx, sy, satSize, 0, TAU)
+    ctx.arc(sx, sy, satSize * 0.85, 0, TAU)
     ctx.fill()
+
+    if (satSize > 1.3 && detail > 0.45) {
+      const glintLen = satSize * 2.4
+      ctx.strokeStyle = hexToRgba(spec.coreHex, 0.48 * detail)
+      ctx.lineWidth = 0.5
+      ctx.beginPath()
+      ctx.moveTo(sx - glintLen, sy)
+      ctx.lineTo(sx + glintLen, sy)
+      ctx.moveTo(sx, sy - glintLen)
+      ctx.lineTo(sx, sy + glintLen)
+      ctx.stroke()
+    }
 
     // Track twin coupled satellites in world-aligned offset coords
     if (sat.coupledTwin) {

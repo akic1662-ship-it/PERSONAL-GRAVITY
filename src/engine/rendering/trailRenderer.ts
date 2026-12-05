@@ -103,10 +103,10 @@ export function renderOrbitTrails(
         ctx.lineTo(ptsX[lastIdx]!, ptsY[lastIdx]!)
       }
 
-      // Subtle atmospheric aura along leading arc of primary / inspected orbits
-      if (progress > 0.42 && (isSelected || isHovered || isPrimary)) {
-        ctx.strokeStyle = hexToRgba(body.visual.midColor, alpha * 0.18)
-        ctx.lineWidth = width * 2.5
+      // Soft luminous silk ribbon glow along leading arc of bodies
+      if (progress > 0.25 && (isSelected || isHovered || isPrimary || isSecondary)) {
+        ctx.strokeStyle = hexToRgba(body.visual.midColor, alpha * 0.24)
+        ctx.lineWidth = width * 3.4
         ctx.stroke()
       }
 
