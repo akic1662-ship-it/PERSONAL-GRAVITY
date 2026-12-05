@@ -42,3 +42,36 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify public Atlas website
+        env:
+          ATLAS_SITE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          python3 - <<'PY'
+          import os, re, time, urllib.request, urllib.parse
+          site = os.environ["ATLAS_SITE_URL"]
+          last_error = None
+          for attempt in range(18):
+              try:
+                  req = urllib.request.Request(site + "?release=" + os.environ["GITHUB_SHA"], headers={"Cache-Control": "no-cache"})
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      assert response.status == 200
+                      html = response.read().decode("utf-8")
+                  paths = re.findall(r'<script[^>]+src="([^"]+)"', html)
+                  assert paths, "Missing application script"
+                  bundle_url = urllib.parse.urljoin(site, paths[0])
+                  with urllib.request.urlopen(bundle_url, timeout=20) as response:
+                      assert response.status == 200
+                      bundle = response.read().decode("utf-8")
+                  assert "personal-gravity-atlas-21" in bundle, "Waiting for Atlas deployment"
+                  assert "A4Q" in bundle, "Missing current question IDs"
+                  assert "3.0-candidate" not in bundle, "Obsolete questionnaire is bundled"
+                  print("PASS public HTTP 200 and current Atlas 21-question application")
+                  print("Public website:", site)
+                  print("Verified application:", bundle_url)
+                  break
+              except Exception as error:
+                  last_error = error
+                  if attempt == 17:
+                      raise
+                  time.sleep(5)
+          PY
