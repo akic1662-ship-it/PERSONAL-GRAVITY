@@ -306,8 +306,8 @@ const profileLayers = computed(() =>
       <section class="cosmos-stage-pane" aria-label="Interactive Personal Universe">
         <div ref="universeHost" class="universe-host-frame" />
 
-        <!-- Subtle Orbit Legend Overlay (Top-Left of Stage) -->
-        <div v-if="portraitV4" class="stage-legend">
+        <!-- Subtle Orbit Legend Overlay (Desktop Only — keeps mobile stage clean) -->
+        <div v-if="portraitV4" class="stage-legend desktop-only">
           <span class="legend-item">
             <span class="legend-glyph">◇</span>
             <span>理想 · {{ GRAVITY_DEFINITIONS_V4[visual.idealProfile.pull].name }}</span>

@@ -88,13 +88,13 @@ export function resolveCosmicQualityTier(width: number, height: number): CosmicQ
   if (isTouch || width < 720 || cores <= 2) {
     return {
       name: 'mobile',
-      maxDpr: 1.25,
-      deepSpaceCount: 480,
-      cosmicDustCount: 150,
-      flowFieldCount: 300,
-      orbitalRingCount: 200,
-      orbitalWakeCount: 90,
-      stellarEnergyCount: 80,
+      maxDpr: 2.0,
+      deepSpaceCount: 520,
+      cosmicDustCount: 170,
+      flowFieldCount: 340,
+      orbitalRingCount: 220,
+      orbitalWakeCount: 95,
+      stellarEnergyCount: 90,
       enableLensingShader: true,
     }
   }
@@ -102,7 +102,7 @@ export function resolveCosmicQualityTier(width: number, height: number): CosmicQ
   if (area < 900_000 || cores <= 4) {
     return {
       name: 'balanced',
-      maxDpr: 1.5,
+      maxDpr: 1.75,
       deepSpaceCount: 820,
       cosmicDustCount: 260,
       flowFieldCount: 520,
@@ -115,7 +115,7 @@ export function resolveCosmicQualityTier(width: number, height: number): CosmicQ
 
   return {
     name: 'high',
-    maxDpr: 1.5,
+    maxDpr: 2.0,
     deepSpaceCount: 1180,
     cosmicDustCount: 340,
     flowFieldCount: 680,

@@ -316,7 +316,7 @@ export function renderBodyLabels(
     : '400 11px "Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
 
   const anySelected = bodies.some((b) => b.selected)
-  const isZoomFar = zoom < 0.56
+  const isZoomFar = zoom < 0.22
   const isZoomNear = zoom >= 1.25
 
   for (let i = 0; i < bodies.length; i++) {

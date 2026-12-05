@@ -130,21 +130,22 @@ export class CameraController {
     const spanX = Math.max(340, maxX - minX)
     const spanY = Math.max(340, maxY - minY)
     const isMobile = this.viewportWidth < 720
-    const usableW = this.viewportWidth * (isMobile ? 0.90 : 0.78)
-    const usableH = this.viewportHeight * (isMobile ? 0.64 : 0.78)
+    const isFullscreenMobile = isMobile && this.viewportHeight >= 600
+    const usableW = this.viewportWidth * (isMobile ? 0.86 : 0.78)
+    const usableH = this.viewportHeight * (isMobile ? (isFullscreenMobile ? 0.64 : 0.74) : 0.78)
 
     const zoomMul = composition?.zoomMultiplier ?? 1.0
     const rawFit = Math.min(usableW / spanX, usableH / spanY, 1.24) * zoomMul
     const fitZoom = clampZoom(rawFit)
 
-    const offX = (composition?.offsetX ?? 0) * (isMobile ? 0.45 : 1.0)
-    const offY = (composition?.offsetY ?? 0) * (isMobile ? 0.45 : 1.0)
+    const offX = (composition?.offsetX ?? 0) * (isMobile ? 0.35 : 1.0)
+    const offY = (composition?.offsetY ?? 0) * (isMobile ? 0.35 : 1.0)
     const centerX = (minX + maxX) * 0.5 + offX
-    const centerY = (minY + maxY) * 0.5 + offY + (isMobile ? 75 : 0)
+    const centerY = (minY + maxY) * 0.5 + offY + (isFullscreenMobile ? 55 : isMobile ? 28 : 0)
 
     this.state.targetX = centerX
     this.state.targetY = centerY
-    this.state.targetZoom = isMobile ? Math.max(0.48, fitZoom) : Math.max(0.56, fitZoom)
+    this.state.targetZoom = isMobile ? Math.max(0.26, fitZoom) : Math.max(0.56, fitZoom)
 
     if (immediate) {
       this.state.x = this.state.targetX
