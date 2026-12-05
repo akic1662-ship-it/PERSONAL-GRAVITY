@@ -276,110 +276,32 @@ void main() {
     shellLight += accentCol * (spec * 0.22 * shellOpacity);
 
     // Soft misted outer silhouette glow at r ≈ 0.985
-    float rimLine = exp(-pow((r - 0.982) / 0.055, 2.0)) * 0.18;
+    float rimLine = exp(-pow((r - 0.982) / 0.085, 2.0)) * 0.08;
     shellLight += mix(shellCol, accentCol, 0.55) * rimLine;
 
     // =========================================================================
-    // LAYER 3 · DIGITAL SURFACE GRID, TOPOGRAPHY & SLOW SCAN WAVE
+    // LAYER 3 · PAINTERLY POINTILLIST STIPPLE & LUMINOUS CORE TEXTURE
     // =========================================================================
     float gridVal = 0.0;
     float topoVal = 0.0;
 
-    if (detail > 0.08) {
-      // Anti-aliased 3D spherical latitude & longitude wireframe
-      float latPhase = (lat / PI + 0.5) * latCount;
-      float lonPhase = (lon / TAU + 0.5) * lonCount;
-      float dLat = abs(fract(latPhase) - 0.5);
-      float dLon = abs(fract(lonPhase) - 0.5);
+    // Painterly impasto pointillist stipple dabs inside each body
+    float dab1 = pow(max(0.0, fbm3D(sPos * 10.5 + vec3(tFlow * 0.14, -tFlow * 0.10, 0.0))), 2.1);
+    float dab2 = pow(max(0.0, fbm3D(sPos * 19.0 - vec3(tFlow * 0.08, tFlow * 0.12, 1.4))), 2.6);
+    float stippleDabs = (dab1 * 0.65 + dab2 * 0.55) * smoothstep(0.0, 0.45, nz);
 
-      float lineThick = mix(0.055, 0.028, detail);
-      float latLine = 1.0 - smoothstep(lineThick * 0.45, lineThick, dLat);
-      float lonLine = (1.0 - smoothstep(lineThick * 0.45, lineThick, dLon)) * smoothstep(0.95, 0.76, abs(sPos.y));
-
-      // Polar telemetry aperture cap (signature motif from scientific holographic globes)
-      float polarCap = exp(-pow((abs(sPos.y) - 0.88) / 0.022, 2.0)) * 0.85;
-      float equator = exp(-pow(abs(sPos.y) / 0.022, 2.0)) * 0.75;
-
-      gridVal = max(max(latLine * 0.58, lonLine * 0.52), max(polarCap, equator * 0.65));
-
-      // Species-specific Digital Topography & Surface Structure
-      if (abs(bodyType - 0.0) < 0.25) {
-        // AUTONOMY: Open meridian holographic cuts + subtle geodesic nodes
-        float openBand = smoothstep(0.22, 0.55, abs(sin(lon * 2.0)));
-        gridVal *= (0.42 + 0.58 * openBand);
-        float nodeMask = latLine * lonLine * 1.4;
-        topoVal = nodeMask * 0.65;
-      } else if (abs(bodyType - 1.0) < 0.25) {
-        // CONNECTION: Flowing harmonic resonance contour waves
-        float wave = sin(lat * 8.0 + sin(lon * 3.0 + tFlow * 0.9) * 1.4 - tFlow * 0.6);
-        float contour = exp(-pow(abs(wave) / 0.16, 2.0));
-        topoVal = contour * 0.48;
-      } else if (abs(bodyType - 2.0) < 0.25) {
-        // CREATION: Irregular tectonic digital contours + glowing energy fissures
-        float n1 = fbm3D(sPos * 3.6 + vec3(tFlow * 0.18, 0.0, -tFlow * 0.14));
-        float n2 = fbm3D(sPos * 7.2 - vec3(0.0, tFlow * 0.22, tFlow * 0.16));
-        float contour = exp(-pow(abs(fract(n1 * 5.0) - 0.5) / 0.08, 2.0));
-        float fissure = smoothstep(0.60, 0.74, n1) * (0.55 + 0.45 * n2);
-        topoVal = contour * 0.55 + fissure * 0.95;
-        gridVal *= 0.62;
-      } else if (abs(bodyType - 3.0) < 0.25) {
-        // ACHIEVEMENT: Precision-machined azimuth graduation ticks & stepped concentric bands
-        float fineTicks = (1.0 - smoothstep(0.04, 0.12, abs(fract((lon / TAU + 0.5) * 48.0) - 0.5)))
-          * smoothstep(0.08, 0.02, abs(abs(sPos.y) - 0.36));
-        float stepBands = exp(-pow(abs(fract(lat * 4.2) - 0.5) / 0.06, 2.0)) * 0.55;
-        topoVal = fineTicks * 0.85 + stepBands * 0.55;
-      } else if (abs(bodyType - 4.0) < 0.25) {
-        // SECURITY: Armored dense structural tiling + reinforced equatorial shield band
-        float tileU = abs(fract((lon / TAU + 0.5) * 16.0 + floor(latPhase) * 0.5) - 0.5);
-        float tileV = abs(fract(latPhase * 1.5) - 0.5);
-        float armorGrid = 1.0 - smoothstep(0.04, 0.09, min(tileU, tileV));
-        float eqShield = smoothstep(0.24, 0.16, abs(sPos.y)) * 0.32;
-        topoVal = armorGrid * 0.52 + eqShield;
-      } else if (abs(bodyType - 5.0) < 0.25) {
-        // EXPLORATION: Stippled holographic cartographic landmasses & elevation contours (Reference tribute!)
-        float landField = fbm3D(sPos * 2.85 + vec3(1.4, -0.8, 2.1));
-        float landMask = smoothstep(0.47, 0.56, landField);
-        float coastLine = exp(-pow((landField - 0.51) / 0.028, 2.0));
-        // Fine digital stipple dot matrix inside landmasses
-        vec2 dotCell = fract(vec2(lon * 14.0, lat * 14.0));
-        float stipple = (1.0 - smoothstep(0.18, 0.34, length(dotCell - 0.5))) * landMask;
-        topoVal = coastLine * 0.92 + stipple * 0.65 + landMask * 0.16;
-      } else {
-        // MEANING: Delicate nested concentric radial-latitude harmonic filigree
-        float harmonic = sin(lat * 10.0 - tFlow * 0.45) * cos(lon * 6.0 + tFlow * 0.3);
-        float filigree = exp(-pow(abs(harmonic) / 0.14, 2.0));
-        topoVal = filigree * 0.48;
-      }
-
-      // Fade grid gently at extreme grazing edge for optical cleanliness
-      float frontFade = smoothstep(0.02, 0.32, nz);
-      gridVal *= frontFade * detail;
-      topoVal *= (0.35 + 0.65 * frontFade) * detail;
-    }
-
-    // Slow gentle luminance breath sweeping softly across latitude
-    float scanPos = sin(tScan * 0.75 + phase) * 0.85;
-    float scanBand = exp(-pow((sPos.y - scanPos) / max(scanWidth * 2.0, 0.10), 2.0));
-    float scanHighlight = scanBand * (0.12 + 0.24 * max(gridVal, topoVal)) * (0.45 + 0.55 * detail);
-
-    // Delicate pointillist sparkle highlights inside core & shell
-    float sparkle = pow(max(0.0, fbm3D(sPos * 11.5 + vec3(tFlow * 0.16, -tFlow * 0.12, 0.0))), 3.4) * 0.42;
-
-    vec3 surfaceDigital = gridCol * (gridVal * gridOpacity * 0.16 + topoVal * (0.14 + gridOpacity * 0.16));
-    surfaceDigital += mix(gridCol, accentCol, 0.65) * (scanHighlight * 0.18);
-    surfaceDigital += accentCol * sparkle * (0.45 + 0.55 * coreNucleus);
+    vec3 surfaceDigital = mix(shellCol, accentCol, 0.52) * stippleDabs * (0.48 + 0.32 * coreNucleus);
 
     // Combine translucent interior + Fresnel shell + digital grid
     vec3 sphereRgb = innerCol + shellLight + surfaceDigital;
 
-    // Translucent alpha: higher on Fresnel rim, core, and active digital grid; semi-transparent mid-shell
+    // Translucent alpha: higher on Fresnel rim, core, and impasto stipple dabs
     float sphereAlpha = clamp(
-      shellOpacity * 0.68 +
-      fresnel * 0.58 +
-      coreNucleus * 0.52 +
-      (gridVal + topoVal) * 0.32 +
-      scanHighlight * 0.28 +
-      rimLine * 0.40,
+      shellOpacity * 0.62 +
+      fresnel * 0.48 +
+      coreNucleus * 0.56 +
+      stippleDabs * 0.42 +
+      rimLine * 0.25,
       0.0,
       0.98
     );

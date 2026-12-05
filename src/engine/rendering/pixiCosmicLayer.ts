@@ -46,9 +46,9 @@ export interface CosmicPerfStats {
   reducedMotion: boolean
 }
 
-const STAR_PALETTE = [0xf6efea, 0xe6c58b, 0xd899ac, 0x8e7cb8, 0x7fa5d4, 0xa8d5cc] as const
-const DUST_PALETTE = [0x3b2859, 0x8e7cb8, 0xd899ac, 0x7fa5d4, 0xde9a86, 0xa8d5cc] as const
-const FLOW_PALETTE = [0x8e7cb8, 0xd899ac, 0x7fa5d4, 0xf6efea, 0xe6c58b, 0xde9a86, 0xa8d5cc] as const
+const STAR_PALETTE = [0xf7efe2, 0xf0a8be, 0xf0964e, 0x9ec9ae, 0x7fa8d9, 0xa99ce0] as const
+const DUST_PALETTE = [0x9ec9ae, 0xf0a8be, 0x7fa8d9, 0xa99ce0, 0xf0964e] as const
+const FLOW_PALETTE = [0xf0a8be, 0xf0964e, 0xf7efe2, 0x9ec9ae, 0x7fa8d9, 0xeb9a82, 0xa99ce0] as const
 
 function parseHexColor(hex: string): number {
   return parseInt(hex.replace('#', ''), 16) || 0xeae7e0
@@ -69,12 +69,12 @@ export function resolveCosmicQualityTier(width: number, height: number): CosmicQ
     return {
       name: 'mobile',
       maxDpr: 1.25,
-      deepSpaceCount: 520,
-      cosmicDustCount: 110,
-      flowFieldCount: 180,
-      orbitalRingCount: 140,
+      deepSpaceCount: 480,
+      cosmicDustCount: 150,
+      flowFieldCount: 300,
+      orbitalRingCount: 200,
       orbitalWakeCount: 90,
-      stellarEnergyCount: 65,
+      stellarEnergyCount: 80,
       enableLensingShader: true,
     }
   }
@@ -83,12 +83,12 @@ export function resolveCosmicQualityTier(width: number, height: number): CosmicQ
     return {
       name: 'balanced',
       maxDpr: 1.5,
-      deepSpaceCount: 920,
-      cosmicDustCount: 210,
-      flowFieldCount: 320,
-      orbitalRingCount: 240,
+      deepSpaceCount: 820,
+      cosmicDustCount: 260,
+      flowFieldCount: 520,
+      orbitalRingCount: 340,
       orbitalWakeCount: 150,
-      stellarEnergyCount: 110,
+      stellarEnergyCount: 130,
       enableLensingShader: true,
     }
   }
@@ -96,12 +96,12 @@ export function resolveCosmicQualityTier(width: number, height: number): CosmicQ
   return {
     name: 'high',
     maxDpr: 1.5,
-    deepSpaceCount: 1350,
-    cosmicDustCount: 290,
-    flowFieldCount: 440,
-    orbitalRingCount: 320,
+    deepSpaceCount: 1180,
+    cosmicDustCount: 340,
+    flowFieldCount: 680,
+    orbitalRingCount: 460,
     orbitalWakeCount: 200,
-    stellarEnergyCount: 150,
+    stellarEnergyCount: 170,
     enableLensingShader: true,
   }
 }
@@ -378,50 +378,56 @@ export class PixiCosmicLayer {
       [1, 'rgba(255,255,255,0)'],
     ])
 
-    // 2. Irregular multi-lobed painterly stardust cloud / bokeh puff (organic, non-uniform)
+    // 2. Painterly multi-speck impasto stipple stamp (6 crisp varied paint flecks, zero muddy haze)
     const dustCanvas = document.createElement('canvas')
-    dustCanvas.width = 72
-    dustCanvas.height = 72
+    dustCanvas.width = 80
+    dustCanvas.height = 80
     const dctx = dustCanvas.getContext('2d')!
-    const lobes = [
-      { x: 36, y: 36, r: 30, a: 0.34 },
-      { x: 26, y: 31, r: 22, a: 0.24 },
-      { x: 45, y: 40, r: 20, a: 0.22 },
-      { x: 38, y: 25, r: 17, a: 0.16 },
+    const specks = [
+      { x: 38, y: 38, rx: 11, ry: 7, rot: 0.4, a: 0.55 },
+      { x: 22, y: 28, rx: 7, ry: 5, rot: -0.6, a: 0.46 },
+      { x: 54, y: 30, rx: 8, ry: 4.5, rot: 1.1, a: 0.42 },
+      { x: 28, y: 54, rx: 6, ry: 4, rot: 0.2, a: 0.38 },
+      { x: 52, y: 52, rx: 9, ry: 5.5, rot: -0.3, a: 0.48 },
+      { x: 40, y: 18, rx: 5, ry: 3.5, rot: 0.8, a: 0.36 },
     ]
-    for (const l of lobes) {
-      const dg = dctx.createRadialGradient(l.x, l.y, 0, l.x, l.y, l.r)
-      dg.addColorStop(0, `rgba(255,255,255,${l.a})`)
-      dg.addColorStop(0.45, `rgba(255,255,255,${(l.a * 0.42).toFixed(3)})`)
+    for (const s of specks) {
+      dctx.save()
+      dctx.translate(s.x, s.y)
+      dctx.rotate(s.rot)
+      const dg = dctx.createRadialGradient(0, 0, s.rx * 0.25, 0, 0, s.rx)
+      dg.addColorStop(0, `rgba(255,255,255,${s.a})`)
+      dg.addColorStop(0.68, `rgba(255,255,255,${(s.a * 0.72).toFixed(3)})`)
       dg.addColorStop(1, 'rgba(255,255,255,0)')
       dctx.fillStyle = dg
       dctx.beginPath()
-      dctx.arc(l.x, l.y, l.r, 0, Math.PI * 2)
+      dctx.ellipse(0, 0, s.rx, s.ry, 0, 0, Math.PI * 2)
       dctx.fill()
+      dctx.restore()
     }
     this.dustTex = Texture.from(dustCanvas)
 
-    // 3. Soft painterly stardust droplet / pointillism petal (replaces straight white dashes)
+    // 3. Tactile impasto brush dab / pointillism fleck (firm pigment edge for Sevenverse texture)
     const streakCanvas = document.createElement('canvas')
-    streakCanvas.width = 24
-    streakCanvas.height = 24
+    streakCanvas.width = 22
+    streakCanvas.height = 22
     const sctx = streakCanvas.getContext('2d')!
-    const sg = sctx.createRadialGradient(12, 12, 0, 12, 12, 11)
-    sg.addColorStop(0, 'rgba(255,255,255,0.95)')
-    sg.addColorStop(0.32, 'rgba(255,255,255,0.52)')
-    sg.addColorStop(0.68, 'rgba(255,255,255,0.14)')
+    const sg = sctx.createRadialGradient(11, 11, 1.5, 11, 11, 9.5)
+    sg.addColorStop(0, 'rgba(255,255,255,0.98)')
+    sg.addColorStop(0.62, 'rgba(255,255,255,0.82)')
+    sg.addColorStop(0.88, 'rgba(255,255,255,0.22)')
     sg.addColorStop(1, 'rgba(255,255,255,0)')
     sctx.fillStyle = sg
     sctx.beginPath()
-    sctx.ellipse(12, 12, 10.5, 7.2, 0.35, 0, Math.PI * 2)
+    sctx.ellipse(11, 11, 9.2, 6.2, 0.38, 0, Math.PI * 2)
     sctx.fill()
     this.streakTex = Texture.from(streakCanvas)
 
-    // 4. Orbital dust grain / stellar ember
-    this.orbTex = this.bakeRadialTexture(20, [
+    // 4. Crisp pointillist orbital stardust speck
+    this.orbTex = this.bakeRadialTexture(18, [
       [0, 'rgba(255,255,255,1)'],
-      [0.32, 'rgba(255,255,255,0.68)'],
-      [0.68, 'rgba(255,255,255,0.16)'],
+      [0.52, 'rgba(255,255,255,0.84)'],
+      [0.84, 'rgba(255,255,255,0.20)'],
       [1, 'rgba(255,255,255,0)'],
     ])
   }
@@ -486,7 +492,7 @@ export class PixiCosmicLayer {
       boundsArea: screenRect,
       dynamicProperties: { position: true, color: true, vertex: false, rotation: true, uvs: false },
     })
-    this.flowContainer.blendMode = 'add'
+    this.flowContainer.blendMode = 'normal'
     this.initFlowFieldPool(bodies)
     this.lensedGroup.addChild(this.flowContainer)
 
@@ -948,10 +954,10 @@ export class PixiCosmicLayer {
       this.flowMaxLife[i] = maxL
       this.flowLife[i] = rng.range(0, maxL)
       this.flowBaseAlpha[i] =
-        (hostTint ? rng.range(0.32, 0.64) : rng.range(0.14, 0.30)) *
+        (hostTint ? rng.range(0.48, 0.88) : rng.range(0.24, 0.52)) *
         (distMode === 'spiral-arms' ? 1.1 : distMode === 'sparse-drift' ? 0.78 : 1.0)
 
-      const baseScale = rng.range(0.14, 0.54)
+      const baseScale = hostTint ? rng.range(0.18, 0.58) : rng.range(0.14, 0.42)
       const aspect = rng.range(0.65, 1.45)
       const tint =
         hostTint && rng.chance(0.65)
