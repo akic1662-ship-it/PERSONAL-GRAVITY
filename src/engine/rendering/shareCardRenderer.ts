@@ -362,7 +362,7 @@ function renderPosterBodyLabels(
 // FRAMELESS DREAMY POINTILLIST COSMOS ARTWORK (8 SIGNATURE TOPOLOGIES)
 // ============================================================================
 
-function renderDreamyPosterCosmos(
+function renderDreamyPosterNebula(
   ctx: CanvasRenderingContext2D,
   artX: number,
   artY: number,
@@ -375,7 +375,6 @@ function renderDreamyPosterCosmos(
   palette: SoulPalette,
 ): void {
   const rng = createSeededRandom(`${cosmicId}-${signatureId}-poster-art`)
-  const zoom = camera.state.zoom
   const primary = bodies.find((b) => b.hierarchyRank === 0) ?? bodies[0]!
   const secondary = bodies.find((b) => b.hierarchyRank === 1) ?? bodies[1] ?? primary
   const pScreen = camera.worldToScreen(primary.position.x, primary.position.y)
@@ -574,6 +573,32 @@ function renderDreamyPosterCosmos(
     ctx.fill()
   }
 
+  ctx.restore() // end screen blend
+  ctx.restore()
+}
+
+function renderDreamyPosterDynamicBodies(
+  ctx: CanvasRenderingContext2D,
+  artX: number,
+  artY: number,
+  artW: number,
+  artH: number,
+  bodies: CelestialBody[],
+  camera: CameraController,
+  palette: { nebulaMid: string; particleAccent: string; canvasBg: string },
+  elapsedSec = 0,
+): void {
+  const zoom = camera.state.zoom
+
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(artX, artY, artW, artH)
+  ctx.clip()
+  ctx.translate(artX, artY)
+
+  ctx.save()
+  ctx.globalCompositeOperation = 'screen'
+
   // 3. Gossamer Silk Trails
   for (const body of bodies) {
     if (body.trail.length < 4) continue
@@ -585,7 +610,7 @@ function renderDreamyPosterCosmos(
       const p0 = camera.worldToScreen(body.trail[k - 1]!.x, body.trail[k - 1]!.y)
       const p1 = camera.worldToScreen(body.trail[k]!.x, body.trail[k]!.y)
       const prog = k / len
-      ctx.strokeStyle = hexToRgba(color, prog * (isPrimary ? 0.34 : 0.16))
+      ctx.strokeStyle = hexToRgba(color, prog * (isPrimary ? 0.36 : 0.18))
       ctx.lineWidth = (isPrimary ? 1.8 : 1.0) * (0.4 + prog * 0.8)
       ctx.beginPath()
       ctx.moveTo(p0.x, p0.y)
@@ -596,10 +621,12 @@ function renderDreamyPosterCosmos(
 
   // 4. All 7 Gravitational Bodies
   const drawOrder = [...bodies].sort((a, b) => a.mass - b.mass)
-  for (const body of drawOrder) {
+  for (let idx = 0; idx < drawOrder.length; idx++) {
+    const body = drawOrder[idx]!
     const pos = camera.worldToScreen(body.position.x, body.position.y)
     const isPrimary = body.hierarchyRank === 0
-    const baseR = Math.max(8, body.radius * zoom * (isPrimary ? 1.18 : 0.92))
+    const pulse = elapsedSec > 0 ? 1 + 0.065 * Math.sin(elapsedSec * 1.45 + idx * 1.1) : 1
+    const baseR = Math.max(8, body.radius * zoom * (isPrimary ? 1.18 : 0.92)) * pulse
     const tint = isPrimary ? BRAND_GOLD : POSTER_BODY_PASTEL[body.id]
 
     const auraR = baseR * (isPrimary ? 4.4 : 3.2)
@@ -624,26 +651,32 @@ function renderDreamyPosterCosmos(
 
     if (body.hierarchyRank <= 2) {
       const glintLen = baseR * (isPrimary ? 2.5 : 1.7)
-      const glintGradH = ctx.createLinearGradient(pos.x - glintLen, pos.y, pos.x + glintLen, pos.y)
+      const glintAngle = elapsedSec > 0 ? Math.sin(elapsedSec * 0.4 + idx) * 0.12 : 0
+      ctx.save()
+      ctx.translate(pos.x, pos.y)
+      ctx.rotate(glintAngle)
+
+      const glintGradH = ctx.createLinearGradient(-glintLen, 0, glintLen, 0)
       glintGradH.addColorStop(0, 'rgba(243, 237, 226, 0)')
       glintGradH.addColorStop(0.5, hexToRgba(BRAND_CREAM, isPrimary ? 0.72 : 0.40))
       glintGradH.addColorStop(1, 'rgba(243, 237, 226, 0)')
       ctx.strokeStyle = glintGradH
       ctx.lineWidth = isPrimary ? 1.2 : 0.8
       ctx.beginPath()
-      ctx.moveTo(pos.x - glintLen, pos.y)
-      ctx.lineTo(pos.x + glintLen, pos.y)
+      ctx.moveTo(-glintLen, 0)
+      ctx.lineTo(glintLen, 0)
       ctx.stroke()
 
-      const glintGradV = ctx.createLinearGradient(pos.x, pos.y - glintLen, pos.x, pos.y + glintLen)
+      const glintGradV = ctx.createLinearGradient(0, -glintLen, 0, glintLen)
       glintGradV.addColorStop(0, 'rgba(243, 237, 226, 0)')
       glintGradV.addColorStop(0.5, hexToRgba(BRAND_CREAM, isPrimary ? 0.72 : 0.40))
       glintGradV.addColorStop(1, 'rgba(243, 237, 226, 0)')
       ctx.strokeStyle = glintGradV
       ctx.beginPath()
-      ctx.moveTo(pos.x, pos.y - glintLen)
-      ctx.lineTo(pos.x, pos.y + glintLen)
+      ctx.moveTo(0, -glintLen)
+      ctx.lineTo(0, glintLen)
       ctx.stroke()
+      ctx.restore()
     }
   }
 
@@ -768,51 +801,61 @@ function posterContent(source: PosterSource) {
  * Render Contemporary Romantic Editorial Poster (3:4 · 1200 × 1600).
  * Reading order: Personal Universe -> Signature Title -> Core Gravity -> Statement -> Lyric -> Concise Interpretation.
  */
-export async function renderPersonalGravityPoster(
-  source: PosterSource,
-): Promise<HTMLCanvasElement> {
-  await waitForFontsWithTimeout(FONT_READY_TIMEOUT_MS)
-  const {
-    cosmicId,
-    primaryPullCode,
-    signature,
-    statement,
-    coreInterpretationTitle,
-    coreInterpretationBody,
-    closingQuote,
-    track,
-    bound,
-    generated,
-    pullCards,
-    allSevenPulls,
-  } = posterContent(source)
+const POSTER_PAD_X = 88
+const POSTER_CONTENT_W = POSTER_WIDTH - POSTER_PAD_X * 2
+const POSTER_ART_Y = 74
+const POSTER_ART_H = 680
 
-  const palette = SOUL_PALETTE_BY_PULL[primaryPullCode] ?? SOUL_PALETTE_BY_PULL.MA
-
-  const canvas = document.createElement('canvas')
-  canvas.width = POSTER_WIDTH
-  canvas.height = POSTER_HEIGHT
-  const ctx = canvas.getContext('2d')
-  if (!ctx) {
-    throw new Error('Failed to create 2D canvas context for share card poster')
+function preparePosterSimulation(source: PosterSource) {
+  const content = posterContent(source)
+  const palette = SOUL_PALETTE_BY_PULL[content.primaryPullCode] ?? SOUL_PALETTE_BY_PULL.MA
+  const bodies = content.generated.bodies
+  const gOpts = {
+    gravity: content.bound.signatureConfig.motionProfile.gravity,
+    softening: content.bound.signatureConfig.motionProfile.softening,
+  }
+  computeAccelerations(bodies, gOpts, null)
+  for (let s = 0; s < 500; s++) {
+    stepVelocityVerlet(
+      bodies,
+      PHYSICS_LIMITS.FIXED_DT,
+      gOpts,
+      content.bound.signatureConfig.motionProfile.trailLength,
+      null,
+    )
   }
 
-  const padX = 88
-  const contentW = POSTER_WIDTH - padX * 2
+  const camera = new CameraController()
+  camera.setViewport(POSTER_WIDTH, POSTER_ART_H)
+  const comp = content.bound.signatureConfig.cameraComposition
+  camera.fitToBodies(bodies, true, {
+    offsetX: comp.offsetX,
+    offsetY: comp.offsetY,
+    zoomMultiplier: (comp.zoomMultiplier ?? 1.0) * 1.14,
+  })
+
+  return { content, palette, bodies, gOpts, camera }
+}
+
+function renderPosterBackdrop(
+  ctx: CanvasRenderingContext2D,
+  content: ReturnType<typeof posterContent>,
+  bodies: readonly CelestialBody[],
+  camera: CameraController,
+  palette: SoulPalette,
+): void {
+  const { cosmicId, signature } = content
 
   // 1. Deep Romantic Canvas Base + Ambient Glow + Edge Micro-Stars
   ctx.fillStyle = palette.canvasBg
   ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT)
 
-  const artY = 74
-  const artH = 680
-
   const ambientGrad = ctx.createRadialGradient(
     POSTER_WIDTH * 0.52,
-    artY + artH * 0.48,
+    POSTER_ART_Y + POSTER_ART_H * 0.48,
     40,
     POSTER_WIDTH * 0.5,
-    artY + artH * 0.5,
+    POSTER_ART_Y + POSTER_ART_H * 0.5,
     POSTER_WIDTH * 0.78,
   )
   ambientGrad.addColorStop(0, hexToRgba(palette.nebulaMid, 0.24))
@@ -832,6 +875,40 @@ export async function renderPersonalGravityPoster(
     ctx.fill()
   }
 
+  renderDreamyPosterNebula(
+    ctx,
+    0,
+    POSTER_ART_Y,
+    POSTER_WIDTH,
+    POSTER_ART_H,
+    bodies,
+    camera,
+    cosmicId,
+    signature.id,
+    palette,
+  )
+}
+
+function renderPosterEditorialOverlay(
+  ctx: CanvasRenderingContext2D,
+  content: ReturnType<typeof posterContent>,
+): void {
+  const {
+    cosmicId,
+    signature,
+    statement,
+    coreInterpretationTitle,
+    coreInterpretationBody,
+    closingQuote,
+    track,
+    pullCards,
+    allSevenPulls,
+  } = content
+  const padX = POSTER_PAD_X
+  const contentW = POSTER_CONTENT_W
+  const artY = POSTER_ART_Y
+  const artH = POSTER_ART_H
+
   // Minimalist Top Brand Masthead (Space Grotesk Medium + subtle Champagne Gold star)
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.88)
@@ -847,45 +924,6 @@ export async function renderPersonalGravityPoster(
   ctx.font = `500 11.5px ${FONT_DATA}`
   ctx.fillText(SIGNATURE_INDEX_TAG[signature.id] ?? 'ATLAS IV', POSTER_WIDTH - padX, 56)
   ctx.textAlign = 'left'
-
-  // 2. [PRIORITY 1] Personal Universe Hero Artwork (Top primary visual area)
-  const bodies = generated.bodies
-  const gOpts = {
-    gravity: bound.signatureConfig.motionProfile.gravity,
-    softening: bound.signatureConfig.motionProfile.softening,
-  }
-  computeAccelerations(bodies, gOpts, null)
-  for (let s = 0; s < 500; s++) {
-    stepVelocityVerlet(
-      bodies,
-      PHYSICS_LIMITS.FIXED_DT,
-      gOpts,
-      bound.signatureConfig.motionProfile.trailLength,
-      null,
-    )
-  }
-
-  const camera = new CameraController()
-  camera.setViewport(POSTER_WIDTH, artH)
-  const comp = bound.signatureConfig.cameraComposition
-  camera.fitToBodies(bodies, true, {
-    offsetX: comp.offsetX,
-    offsetY: comp.offsetY,
-    zoomMultiplier: (comp.zoomMultiplier ?? 1.0) * 1.14,
-  })
-
-  renderDreamyPosterCosmos(
-    ctx,
-    0,
-    artY,
-    POSTER_WIDTH,
-    artH,
-    bodies,
-    camera,
-    cosmicId,
-    signature.id,
-    palette,
-  )
 
   // 3. [PRIORITY 2] Signature Title (Upright Canela Medium + Independent Noto Serif SC Medium)
   const titleY = artY + artH + 22 // ~776
@@ -1058,6 +1096,115 @@ export async function renderPersonalGravityPoster(
 
   // 9. Fine Cotton Rag Paper Grain
   applyCottonPaperGrain(ctx, POSTER_WIDTH, POSTER_HEIGHT)
+}
+
+export async function renderPersonalGravityPoster(
+  source: PosterSource,
+): Promise<HTMLCanvasElement> {
+  await waitForFontsWithTimeout(FONT_READY_TIMEOUT_MS)
+  const { content, palette, bodies, camera } = preparePosterSimulation(source)
+
+  const canvas = document.createElement('canvas')
+  canvas.width = POSTER_WIDTH
+  canvas.height = POSTER_HEIGHT
+  const ctx = canvas.getContext('2d')
+  if (!ctx) {
+    throw new Error('Failed to create 2D canvas context for share card poster')
+  }
+
+  renderPosterBackdrop(ctx, content, bodies, camera, palette)
+  renderDreamyPosterDynamicBodies(ctx, 0, POSTER_ART_Y, POSTER_WIDTH, POSTER_ART_H, bodies, camera, palette, 0)
+  renderPosterEditorialOverlay(ctx, content)
 
   return canvas
+}
+
+export interface AnimatedPosterHandle {
+  stop: () => void
+}
+
+export async function startAnimatedPosterPreview(
+  source: PosterSource,
+  targetCanvas: HTMLCanvasElement,
+): Promise<AnimatedPosterHandle> {
+  await waitForFontsWithTimeout(FONT_READY_TIMEOUT_MS)
+  const { content, palette, bodies, gOpts, camera } = preparePosterSimulation(source)
+
+  targetCanvas.width = POSTER_WIDTH
+  targetCanvas.height = POSTER_HEIGHT
+  const targetCtx = targetCanvas.getContext('2d')
+  if (!targetCtx) {
+    throw new Error('Failed to create 2D canvas context for animated poster preview')
+  }
+
+  // Pre-render static backdrop (nebula + stars) and static editorial overlay (typography + paper grain)
+  const backdropCanvas = document.createElement('canvas')
+  backdropCanvas.width = POSTER_WIDTH
+  backdropCanvas.height = POSTER_HEIGHT
+  const backdropCtx = backdropCanvas.getContext('2d')!
+  renderPosterBackdrop(backdropCtx, content, bodies, camera, palette)
+
+  const editorialCanvas = document.createElement('canvas')
+  editorialCanvas.width = POSTER_WIDTH
+  editorialCanvas.height = POSTER_HEIGHT
+  const editorialCtx = editorialCanvas.getContext('2d')!
+  renderPosterEditorialOverlay(editorialCtx, content)
+
+  const trailLength = content.bound.signatureConfig.motionProfile.trailLength
+
+  const drawFrame = (elapsedSec: number) => {
+    targetCtx.clearRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT)
+    targetCtx.drawImage(backdropCanvas, 0, 0)
+    renderDreamyPosterDynamicBodies(
+      targetCtx,
+      0,
+      POSTER_ART_Y,
+      POSTER_WIDTH,
+      POSTER_ART_H,
+      bodies,
+      camera,
+      palette,
+      elapsedSec,
+    )
+    targetCtx.drawImage(editorialCanvas, 0, 0)
+  }
+
+  drawFrame(0)
+
+  const prefersReducedMotion =
+    typeof window !== 'undefined' &&
+    window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+  if (prefersReducedMotion) {
+    return { stop: () => {} }
+  }
+
+  let rafId = 0
+  let stopped = false
+  const startTime = performance.now()
+  let lastTime = startTime
+
+  const tick = (now: number) => {
+    if (stopped) return
+    const dtSec = Math.min(0.033, Math.max(0.004, (now - lastTime) / 1000))
+    lastTime = now
+
+    computeAccelerations(bodies, gOpts, null)
+    stepVelocityVerlet(bodies, dtSec * 0.65, gOpts, trailLength, null)
+
+    drawFrame((now - startTime) / 1000)
+    rafId = window.requestAnimationFrame(tick)
+  }
+
+  rafId = window.requestAnimationFrame(tick)
+
+  return {
+    stop: () => {
+      stopped = true
+      if (rafId) {
+        window.cancelAnimationFrame(rafId)
+        rafId = 0
+      }
+    },
+  }
 }
