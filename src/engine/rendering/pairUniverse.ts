@@ -1,9 +1,9 @@
 import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
-import { GRAVITY_ORDER_V3 } from '../../data/gravityScoringMatrixV3'
-import { fundamentalPulls, type GravityId } from '../../data/questionBankV3'
+import { GRAVITY_ORDER as GRAVITY_ORDER, type GravityId } from '../../data/gravityTypes'
+import { GRAVITY_DEFINITIONS as fundamentalPulls } from '../../data/gravityDefinitions'
 import type { Connection, Invitation, PairSnapshot, PairStyle } from '../profile/pairing'
 import { matchRelationshipCopyV4 } from '../profile/gravityRelationshipMatcher'
-import { V3_BODY_FOR_PULL } from '../profile/universeBindingV3'
+import { BODY_FOR_PULL } from '../../data/assetSlots'
 import { createSeededRandom } from '../generator/seedRandom'
 import { hexToRgba } from './fieldRenderer'
 
@@ -15,7 +15,7 @@ export const PAIR_METRICS = [
 ] as const
 
 function dominantPullOf(snapshot: PairSnapshot): GravityId {
-  return [...GRAVITY_ORDER_V3].sort((a, b) => snapshot.distribution[b] - snapshot.distribution[a])[0]!
+  return [...GRAVITY_ORDER].sort((a, b) => snapshot.distribution[b] - snapshot.distribution[a])[0]!
 }
 
 function drawMicroGrid(ctx: CanvasRenderingContext2D, width: number, height: number, step: number): void {
@@ -100,8 +100,8 @@ export function drawPairUniverse(
   const { resonance, complement, tension, sharedOrbit } = connection.relationship.metrics
   const pullA = dominantPullOf(invitation.snapshot)
   const pullB = dominantPullOf(connection.snapshot)
-  const colorA = CELESTIAL_BODY_MAP[V3_BODY_FOR_PULL[pullA]].color
-  const colorB = CELESTIAL_BODY_MAP[V3_BODY_FOR_PULL[pullB]].color
+  const colorA = CELESTIAL_BODY_MAP[BODY_FOR_PULL[pullA]].color
+  const colorB = CELESTIAL_BODY_MAP[BODY_FOR_PULL[pullB]].color
 
   // Keep both cores balanced and cleanly inside frame on both wide desktop and narrow mobile
   const aspect = width / Math.max(1, height)
@@ -219,12 +219,12 @@ export function drawPairUniverse(
     ctx.fill()
 
     // 7 gravitational orbits & satellite bodies per person
-    for (const [i, pull] of GRAVITY_ORDER_V3.entries()) {
+    for (const [i, pull] of GRAVITY_ORDER.entries()) {
       const score = snapshot.distribution[pull]
       const rx = (28 + i * 12.5) * s
       const ry = rx * 0.58
       const phase = i * 2.35 + side * 1.85 + time * (side === 0 ? 1 : -1) * (0.18 / (1 + i * 0.35))
-      const bodyColor = CELESTIAL_BODY_MAP[V3_BODY_FOR_PULL[pull]].color
+      const bodyColor = CELESTIAL_BODY_MAP[BODY_FOR_PULL[pull]].color
 
       ctx.strokeStyle = hexToRgba(coreColor, i === 0 ? 0.28 : 0.11 + (score / 100) * 0.12)
       ctx.lineWidth = Math.max(0.5, (i === 0 ? 0.9 : 0.6) * s)

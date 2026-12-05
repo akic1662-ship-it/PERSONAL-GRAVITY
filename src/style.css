@@ -62,13 +62,13 @@
   --ink-cold: #d9dce2;
 
   /* 7 Fundamental Gravity Identity Colors (Preserved Across All Views) */
-  --gravity-au: #e4e5e8; /* 自主选择 · Warm White */
-  --gravity-co: #e5b98a; /* 亲密联结 · Amber Orange */
-  --gravity-ma: #d7c07d; /* 能力掌控 · Gold */
-  --gravity-se: #9ab2ac; /* 安全稳定 · Grey-Teal / Celadon */
-  --gravity-ex: #a5c1d0; /* 未知探索 · Ice Blue */
-  --gravity-re: #df8a58; /* 价值认可 · Red-Orange */
-  --gravity-ct: #c8b0ba; /* 意义贡献 · Pale Rose */
+  --gravity-au: #e4e5e8; /* Warm White */
+  --gravity-co: #e5b98a; /* Amber Orange */
+  --gravity-ma: #d7c07d; /* Gold */
+  --gravity-se: #9ab2ac; /* Grey-Teal / Celadon */
+  --gravity-ex: #a5c1d0; /* Ice Blue */
+  --gravity-re: #df8a58; /* Red-Orange */
+  --gravity-ct: #c8b0ba; /* Pale Rose */
 
   /* Telemetry Status */
   --status-live: #9ab2ac;

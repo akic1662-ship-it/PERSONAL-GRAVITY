@@ -1,10 +1,15 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
+import { GRAVITY_DEFINITIONS } from '../../data/gravityDefinitions'
+import { PULL_FOR_BODY } from '../../data/assetSlots'
 import type { BodyTelemetryItem } from '../../types/universe'
 
 const props = defineProps<{
   body: BodyTelemetryItem | null
+  gravityScore?: number | null
+  interpretation?: string
+  modernGravity?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -26,7 +31,12 @@ const currentStateLabel = computed(() => {
 
 const dominantAttractorLabel = computed(() => {
   if (!props.body?.dominantAttractorId) return null
-  const cfg = CELESTIAL_BODY_MAP[props.body.dominantAttractorId]
+  const id = props.body.dominantAttractorId
+  if (props.modernGravity) {
+    const pull = PULL_FOR_BODY[id]
+    return `${GRAVITY_DEFINITIONS[pull].nameZh} (${pull})`
+  }
+  const cfg = CELESTIAL_BODY_MAP[id]
   return `${cfg.nameZh} (${cfg.displayCode})`
 })
 
@@ -69,7 +79,9 @@ const influencePercent = computed(() => {
         </button>
       </header>
 
+      <p v-if="gravityScore != null" class="metric-label">引力分数 · {{ gravityScore.toFixed(1) }}%</p>
       <p class="meaning-text">{{ body.meaning }}</p>
+      <p v-if="interpretation" class="meaning-text">{{ interpretation }}</p>
 
       <div class="telemetry-grid">
         <div class="metric">

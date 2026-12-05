@@ -1,3 +1,5 @@
+> 历史设计记录。当前产品统一使用 [Atlas V4 的 21 题系统](atlas/README.md)。
+
 # PERSONAL GRAVITY · 专属邀请与双人配对
 
 ## 完整流程

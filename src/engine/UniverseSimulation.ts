@@ -1,4 +1,5 @@
-import type { PortraitResultV4 } from './profile/innerPortraitMatcher'
+import type { NarrativeFocus } from './rendering/atlasNarrativeRenderer'
+import type { VisualProfileV4 } from './profile/universeBindingV4'
 import { bindPortraitV4ToUniverse, presentV4UniverseBodies } from './profile/universeBindingV4'
 import {
   DEFAULT_SIMULATION_PARAMS,
@@ -6,9 +7,6 @@ import {
   PHYSICS_LIMITS,
 } from '../data/celestialBodies'
 import { COSMIC_SIGNATURE_MAP } from '../data/cosmicSignatures'
-import type { PortraitResult } from '../types/portraitV3'
-import type { PersonalGravityResult } from '../types/profile'
-import type { PublicShareSnapshot } from '../types/share'
 import type {
   BodyTelemetryItem,
   CelestialBody,
@@ -37,12 +35,7 @@ import {
 } from './motion/motionConfig'
 import { computeAccelerations } from './physics/gravity'
 import { stepVelocityVerlet } from './physics/integrator'
-import {
-  bindPublicShareSnapshotToUniverseConfig,
-  bindResultToUniverseConfig,
-  type BoundUniverseConfig,
-} from './profile/universeBinding'
-import { bindPortraitV3ToUniverse, presentV3UniverseBodies } from './profile/universeBindingV3'
+import type { BoundUniverseConfig } from './profile/universeBindingV4'
 import { ParticleSystem } from './rendering/particleSystem'
 import { PixiCosmicLayer, type CosmicPerfStats } from './rendering/pixiCosmicLayer'
 import { UniverseRenderer } from './rendering/renderer'
@@ -79,8 +72,8 @@ export class UniverseSimulation {
   private params: SimulationParams
   private layers: VisualLayersConfig
   private profile?: GravityProfileInput
-  private portraitV4?: PortraitResultV4
-  private portraitV3?: PortraitResult
+  private narrativeFocus?: NarrativeFocus
+  private portraitV4?: VisualProfileV4
   private activeSignatureConfig: SignatureConfig
   private motionConfig: MotionConfig = { ...DEFAULT_MOTION_CONFIG }
   private technogenicClocks: TechnogenicClocks = createTechnogenicClocks()
@@ -124,7 +117,6 @@ export class UniverseSimulation {
       },
     }
     this.layers = { ...DEFAULT_VISUAL_LAYERS, ...initialLayers }
-    this.portraitV3 = undefined
     this.portraitV4 = undefined
     this.profile = profile
     this.activeSignatureConfig = COSMIC_SIGNATURE_MAP[this.params.signature]
@@ -165,7 +157,14 @@ export class UniverseSimulation {
         this.reducedMotion,
         this.activeSignatureConfig,
       )
-      void this.cosmicLayer.init(this.bodies)
+      const cosmicLayer = this.cosmicLayer
+      void cosmicLayer.init(this.bodies).then(() => {
+        // The responsive stage may resize while WebGL initializes.
+        if (this.cosmicLayer === cosmicLayer) {
+          const viewport = this.camera.getViewport()
+          cosmicLayer.resize(viewport.width, viewport.height)
+        }
+      })
     }
 
     this.resizeObserver = new ResizeObserver((entries) => {
@@ -243,6 +242,8 @@ export class UniverseSimulation {
     this.emitTelemetry(true)
   }
 
+  public setNarrative(focus: NarrativeFocus): void { this.narrativeFocus = focus }
+
   public updateLayers(patch: Partial<VisualLayersConfig>): void {
     this.layers = { ...this.layers, ...patch }
     this.emitTelemetry(true)
@@ -271,8 +272,7 @@ export class UniverseSimulation {
    * 7D gravity scores, or seed using the exact same shared engine and GPU pools.
    */
   public applySignaturePreview(req: SignaturePreviewRequest): void {
-    if (this.portraitV3 || this.portraitV4) {
-      this.portraitV3 = undefined
+    if (this.portraitV4) {
       this.portraitV4 = undefined
       this.profile = undefined
     }
@@ -296,36 +296,13 @@ export class UniverseSimulation {
   }
 
   /**
-   * V1 Personal Gravity Result Binding:
-   * Applies a deterministic PersonalGravityResult directly into the unified engine
+   * Atlas V4 Result Binding:
+   * Applies a deterministic Atlas visual profile directly into the unified engine
    * while keeping observation state (pan/zoom/inspect) strictly isolated from the result data.
    */
-  public applyPersonalResult(
-    result: PersonalGravityResult,
-    reveal: RevealMode = 'full',
-  ): void {
-    this.portraitV3 = undefined
-    this.portraitV4 = undefined
-    this.applyBoundUniverse(bindResultToUniverseConfig(result), reveal)
-  }
-
-  public applyPortraitV3(result: PortraitResult, reveal: RevealMode = 'full'): void {
-    this.portraitV4 = undefined
-    this.portraitV3 = result
-    this.applyBoundUniverse(bindPortraitV3ToUniverse(result), reveal)
-  }
-
-  public applyPortraitV4(result: PortraitResultV4, reveal: RevealMode = 'full'): void {
-    this.portraitV3 = undefined
+  public applyPortraitV4(result: VisualProfileV4, reveal: RevealMode = 'full'): void {
     this.portraitV4 = result
     this.applyBoundUniverse(bindPortraitV4ToUniverse(result), reveal)
-  }
-
-  /** Renders public archives from sanitized snapshot data. */
-  public applyPublicShareSnapshot(snapshot: PublicShareSnapshot, reveal: RevealMode = 'quick'): void {
-    this.portraitV3 = undefined
-    this.portraitV4 = undefined
-    this.applyBoundUniverse(bindPublicShareSnapshotToUniverseConfig(snapshot), reveal)
   }
 
   private applyBoundUniverse(bound: BoundUniverseConfig, reveal: RevealMode): void {
@@ -393,7 +370,6 @@ export class UniverseSimulation {
     this.params.bodyCount = generated.bodies.length
 
     this.bodies = generated.bodies
-    if (this.portraitV3) presentV3UniverseBodies(this.bodies, this.portraitV3)
     if (this.portraitV4) presentV4UniverseBodies(this.bodies, this.portraitV4)
     this.labelLayoutEpoch += 1
     this.elapsedTime = 0
@@ -596,6 +572,7 @@ export class UniverseSimulation {
         reveal: this.revealEnvelope,
         hasWebGLBackdrop: webglReady,
         reducedMotion: this.reducedMotion,
+        narrative: this.narrativeFocus,
         fieldParameters: this.activeSignatureConfig.fieldParameters,
       })
 

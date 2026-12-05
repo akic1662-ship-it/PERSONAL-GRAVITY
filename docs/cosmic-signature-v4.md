@@ -1,3 +1,5 @@
+> 历史设计记录。当前产品统一使用 [Atlas V4 的 21 题系统](atlas/README.md)。
+
 # Cosmic Signature V4.0 判定规则
 
 ## 判定顺序和严格触发条件

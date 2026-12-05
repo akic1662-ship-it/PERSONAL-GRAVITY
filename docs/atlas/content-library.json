@@ -1,0 +1,3472 @@
+{
+  "schema": "personal-gravity-atlas-21",
+  "version": "4.0",
+  "gravities": {
+    "AU": {
+      "nameZh": "自由意志",
+      "nameEn": "FREE WILL",
+      "color": "#EDE9DF",
+      "meaning": "我希望人生按照自己的意愿运行，而不是成为别人期待的样子。",
+      "id": "AU",
+      "theories": [
+        "自我决定理论 · autonomy",
+        "Schwartz · self-direction"
+      ]
+    },
+    "CO": {
+      "nameZh": "灵魂共鸣",
+      "nameEn": "SOUL RESONANCE",
+      "color": "#E5B98A",
+      "meaning": "我渴望被真正理解，找到能够看见真实自己的灵魂。",
+      "id": "CO",
+      "theories": [
+        "自我决定理论 · relatedness",
+        "归属需求理论",
+        "社会计量器理论"
+      ]
+    },
+    "MA": {
+      "nameZh": "自我超越",
+      "nameEn": "MASTERY",
+      "color": "#D7C07D",
+      "meaning": "我想不断突破自己的边界，亲眼看看自己能够抵达哪里。",
+      "id": "MA",
+      "theories": [
+        "自我决定理论 · competence",
+        "自我效能研究"
+      ]
+    },
+    "SE": {
+      "nameZh": "安全锚点",
+      "nameEn": "SAFE ANCHOR",
+      "color": "#9AB2AC",
+      "meaning": "我希望拥有一个可以安心停留、始终有所依靠的世界。",
+      "id": "SE",
+      "theories": [
+        "Schwartz · security",
+        "归属需求理论 · 关系连续性"
+      ]
+    },
+    "EX": {
+      "nameZh": "无限可能",
+      "nameEn": "INFINITE POSSIBILITIES",
+      "color": "#A5C1D0",
+      "meaning": "我始终被未知吸引，不愿过早为自己的人生设定边界。",
+      "id": "EX",
+      "theories": [
+        "Schwartz · stimulation / self-direction"
+      ]
+    },
+    "RE": {
+      "nameZh": "存在证明",
+      "nameEn": "PROOF OF EXISTENCE",
+      "color": "#DF8A58",
+      "meaning": "我希望自己的努力、价值与存在，能够被真实地看见。",
+      "id": "RE",
+      "theories": [
+        "社会计量器理论",
+        "Schwartz · achievement"
+      ]
+    },
+    "CT": {
+      "nameZh": "世界回响",
+      "nameEn": "ECHOES OF IMPACT",
+      "color": "#D2B3A8",
+      "meaning": "我希望因为自己的存在，让周围的世界发生一些改变。",
+      "id": "CT",
+      "theories": [
+        "生命意义研究",
+        "Schwartz · benevolence / universalism"
+      ]
+    }
+  },
+  "theoryMapping": {
+    "AU": [
+      "自我决定理论 · autonomy",
+      "Schwartz · self-direction"
+    ],
+    "CO": [
+      "自我决定理论 · relatedness",
+      "归属需求理论",
+      "社会计量器理论"
+    ],
+    "MA": [
+      "自我决定理论 · competence",
+      "自我效能研究"
+    ],
+    "SE": [
+      "Schwartz · security",
+      "归属需求理论 · 关系连续性"
+    ],
+    "EX": [
+      "Schwartz · stimulation / self-direction"
+    ],
+    "RE": [
+      "社会计量器理论",
+      "Schwartz · achievement"
+    ],
+    "CT": [
+      "生命意义研究",
+      "Schwartz · benevolence / universalism"
+    ]
+  },
+  "questionnaire": {
+    "schema": "personal-gravity-atlas-21",
+    "version": "4.0",
+    "estimatedMinutes": "5–7",
+    "instructions": "没有正确答案。请选择最接近你真实感受或通常反应的一项，不需要选择看起来更好的答案。",
+    "questions": [
+      {
+        "questionId": "A4Q01",
+        "title": "突然空出的下午",
+        "scenario": "原定的安排取消了，你多出一个不用交代去向的下午。什么安排最让你期待？",
+        "category": "desire",
+        "selfReferenceType": "none",
+        "evidenceSource": "time-allocation",
+        "act": 1,
+        "options": [
+          {
+            "optionId": "A4Q01_A",
+            "optionText": "自己决定去哪里，不必配合别人的安排",
+            "psychologicalSignals": [
+              {
+                "id": "desire.AU",
+                "gravityId": "AU",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "AU": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q01_B",
+            "optionText": "找一个聊得来的人，好好说说最近的事",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CO",
+                "gravityId": "CO",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q01_C",
+            "optionText": "把一直想学的东西拿出来认真试一试",
+            "psychologicalSignals": [
+              {
+                "id": "desire.MA",
+                "gravityId": "MA",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q01_D",
+            "optionText": "沿着没走过的路逛逛，看看会遇到什么",
+            "psychologicalSignals": [
+              {
+                "id": "desire.EX",
+                "gravityId": "EX",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "EX": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q02",
+        "title": "一天结束以后",
+        "scenario": "你回想今天做过的事。哪一种小事最容易让你觉得，这一天过得值得？",
+        "category": "desire",
+        "selfReferenceType": "none",
+        "evidenceSource": "achievement",
+        "act": 1,
+        "options": [
+          {
+            "optionId": "A4Q02_A",
+            "optionText": "原本混乱的事情理顺了，明天心里有底",
+            "psychologicalSignals": [
+              {
+                "id": "desire.SE",
+                "gravityId": "SE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q02_B",
+            "optionText": "自己的努力被注意到，有人认真说了谢谢",
+            "psychologicalSignals": [
+              {
+                "id": "desire.RE",
+                "gravityId": "RE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q02_C",
+            "optionText": "帮一个人解决了麻烦，对方轻松了不少",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CT",
+                "gravityId": "CT",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CT": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q02_D",
+            "optionText": "一件原本不会做的事，终于独立做成了",
+            "psychologicalSignals": [
+              {
+                "id": "desire.MA",
+                "gravityId": "MA",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q03",
+        "title": "收到一条消息",
+        "scenario": "手机亮起，你看见一条意料之外的消息。哪种内容会让你最想立刻点开？",
+        "category": "desire",
+        "selfReferenceType": "none",
+        "evidenceSource": "attention",
+        "act": 1,
+        "options": [
+          {
+            "optionId": "A4Q03_A",
+            "optionText": "熟悉的人说，有件心事只想和你聊聊",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CO",
+                "gravityId": "CO",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q03_B",
+            "optionText": "有人邀请你去试一个从没接触过的活动",
+            "psychologicalSignals": [
+              {
+                "id": "desire.EX",
+                "gravityId": "EX",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "EX": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q03_C",
+            "optionText": "你之前做的东西被认可，想听听你的想法",
+            "psychologicalSignals": [
+              {
+                "id": "desire.RE",
+                "gravityId": "RE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q03_D",
+            "optionText": "有人说，你上次的建议真的帮到了他",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CT",
+                "gravityId": "CT",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CT": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q04",
+        "title": "一起安排周末",
+        "scenario": "几个人正在讨论周末怎么过。你最希望最后的安排保留什么？",
+        "category": "desire",
+        "selfReferenceType": "none",
+        "evidenceSource": "time-allocation",
+        "act": 1,
+        "options": [
+          {
+            "optionId": "A4Q04_A",
+            "optionText": "留一段可以自由安排、不用解释的时间",
+            "psychologicalSignals": [
+              {
+                "id": "desire.AU",
+                "gravityId": "AU",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "AU": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q04_B",
+            "optionText": "把时间地点定清楚，不必临时反复改动",
+            "psychologicalSignals": [
+              {
+                "id": "desire.SE",
+                "gravityId": "SE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q04_C",
+            "optionText": "大家有机会认真相处，聊到彼此在意的事",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CO",
+                "gravityId": "CO",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q04_D",
+            "optionText": "至少尝试一件和以往周末不一样的事情",
+            "psychologicalSignals": [
+              {
+                "id": "desire.EX",
+                "gravityId": "EX",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "EX": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q05",
+        "title": "完成一件难事",
+        "scenario": "一件准备很久的事情终于结束。回想过程，你最想保留哪种感受？",
+        "category": "desire",
+        "selfReferenceType": "none",
+        "evidenceSource": "achievement",
+        "act": 1,
+        "options": [
+          {
+            "optionId": "A4Q05_A",
+            "optionText": "原来我能做到，比开始时更有把握了",
+            "psychologicalSignals": [
+              {
+                "id": "desire.MA",
+                "gravityId": "MA",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q05_B",
+            "optionText": "按自己认可的方法完成，没有丢掉初衷",
+            "psychologicalSignals": [
+              {
+                "id": "desire.AU",
+                "gravityId": "AU",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "AU": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q05_C",
+            "optionText": "投入得到了认真的反馈，有人看见我的价值",
+            "psychologicalSignals": [
+              {
+                "id": "desire.RE",
+                "gravityId": "RE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q05_D",
+            "optionText": "事情确实带来帮助，付出的时间有了去处",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CT",
+                "gravityId": "CT",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CT": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q06",
+        "title": "重新整理房间",
+        "scenario": "你整理房间，决定留出一个每天都能使用的小角落。你会最想拿它做什么？",
+        "category": "desire",
+        "selfReferenceType": "none",
+        "evidenceSource": "home",
+        "act": 1,
+        "options": [
+          {
+            "optionId": "A4Q06_A",
+            "optionText": "放下固定用品，让日常可以安稳有序地进行",
+            "psychologicalSignals": [
+              {
+                "id": "desire.SE",
+                "gravityId": "SE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q06_B",
+            "optionText": "练习一项技能，慢慢看见自己的进步",
+            "psychologicalSignals": [
+              {
+                "id": "desire.MA",
+                "gravityId": "MA",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q06_C",
+            "optionText": "摆上新鲜材料，随时试试突然想到的点子",
+            "psychologicalSignals": [
+              {
+                "id": "desire.EX",
+                "gravityId": "EX",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "EX": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q06_D",
+            "optionText": "让朋友坐得舒服，可以自然地待在一起",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CO",
+                "gravityId": "CO",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q07",
+        "title": "一段无人安排的时间",
+        "scenario": "如果接下来一周每天都能留出半小时，你更愿意把它留给哪件事？",
+        "category": "desire",
+        "selfReferenceType": "none",
+        "evidenceSource": "time-allocation",
+        "act": 1,
+        "options": [
+          {
+            "optionId": "A4Q07_A",
+            "optionText": "推进一个由自己决定、暂时不用解释的计划",
+            "psychologicalSignals": [
+              {
+                "id": "desire.AU",
+                "gravityId": "AU",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "AU": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q07_B",
+            "optionText": "把最近积累的杂事处理好，让生活轻一些",
+            "psychologicalSignals": [
+              {
+                "id": "desire.SE",
+                "gravityId": "SE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q07_C",
+            "optionText": "整理一个想展示的成果，听听认真的反馈",
+            "psychologicalSignals": [
+              {
+                "id": "desire.RE",
+                "gravityId": "RE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q07_D",
+            "optionText": "持续帮助一个人，把说过的支持落到实处",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CT",
+                "gravityId": "CT",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CT": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q08",
+        "title": "解释没有被听见",
+        "scenario": "你认真解释了一件事，对方仍按自己的理解评价你。哪一点最让你介意？",
+        "category": "sensitivity",
+        "selfReferenceType": "none",
+        "evidenceSource": "misunderstanding",
+        "act": 2,
+        "options": [
+          {
+            "optionId": "A4Q08_A",
+            "optionText": "没有问过我的意见，就替我决定了我是谁",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.AU",
+                "gravityId": "AU",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "AU": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q08_B",
+            "optionText": "已经说得很认真，却仍然没被真正理解",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.CO",
+                "gravityId": "CO",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q08_C",
+            "optionText": "我的付出好像被轻轻带过，没有被当回事",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.RE",
+                "gravityId": "RE",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q08_D",
+            "optionText": "事情一直说不清楚，也找不到解决的办法",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.MA",
+                "gravityId": "MA",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q09",
+        "title": "好意打乱安排",
+        "scenario": "你答应帮忙后，对方又加了不少事情，原来的计划被打乱了。你通常先做什么？",
+        "category": "protection",
+        "selfReferenceType": "none",
+        "evidenceSource": "requests",
+        "act": 2,
+        "options": [
+          {
+            "optionId": "A4Q09_A",
+            "optionText": "重新说明能帮到哪里，把自己的时间留出来",
+            "psychologicalSignals": [
+              {
+                "id": "protection.AU",
+                "gravityId": "AU",
+                "observation": "protection",
+                "weight": 2
+              },
+              {
+                "id": "protection.SE",
+                "gravityId": "SE",
+                "observation": "protection",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "AU": 2,
+              "SE": 1
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q09_B",
+            "optionText": "和对方谈谈难处，希望一起商量如何安排",
+            "psychologicalSignals": [
+              {
+                "id": "protection.CO",
+                "gravityId": "CO",
+                "observation": "protection",
+                "weight": 2
+              },
+              {
+                "id": "protection.AU",
+                "gravityId": "AU",
+                "observation": "protection",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "CO": 2,
+              "AU": 1
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q09_C",
+            "optionText": "把任务拆开，先解决最关键的那部分",
+            "psychologicalSignals": [
+              {
+                "id": "protection.MA",
+                "gravityId": "MA",
+                "observation": "protection",
+                "weight": 2
+              },
+              {
+                "id": "protection.CT",
+                "gravityId": "CT",
+                "observation": "protection",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "MA": 2,
+              "CT": 1
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q09_D",
+            "optionText": "重新排好顺序，先让接下来几天有个着落",
+            "psychologicalSignals": [
+              {
+                "id": "protection.SE",
+                "gravityId": "SE",
+                "observation": "protection",
+                "weight": 2
+              },
+              {
+                "id": "protection.MA",
+                "gravityId": "MA",
+                "observation": "protection",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "SE": 2,
+              "MA": 1
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q10",
+        "title": "认真准备却落空",
+        "scenario": "你为一件事准备了很久，结果没有达到预期。什么最容易在脑中停留？",
+        "category": "sensitivity",
+        "selfReferenceType": "none",
+        "evidenceSource": "setback",
+        "act": 2,
+        "options": [
+          {
+            "optionId": "A4Q10_A",
+            "optionText": "不知道哪里出了问题，担心自己还做不到",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.MA",
+                "gravityId": "MA",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q10_B",
+            "optionText": "别人会不会因此低估我之前付出的努力",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.RE",
+                "gravityId": "RE",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q10_C",
+            "optionText": "接下来的安排受影响，原有节奏也被打乱",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.SE",
+                "gravityId": "SE",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q10_D",
+            "optionText": "那次难得的尝试机会，就这样错过了",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.EX",
+                "gravityId": "EX",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "EX": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q11",
+        "title": "联系慢慢变少",
+        "scenario": "一个重要的人最近联系少了，几次聊天也很短。你更可能先怎么做？",
+        "category": "protection",
+        "selfReferenceType": "none",
+        "evidenceSource": "distance",
+        "act": 2,
+        "options": [
+          {
+            "optionId": "A4Q11_A",
+            "optionText": "找个合适的时机问问，想知道彼此怎么了",
+            "psychologicalSignals": [
+              {
+                "id": "protection.CO",
+                "gravityId": "CO",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q11_B",
+            "optionText": "先守住自己的安排，给彼此一些独立空间",
+            "psychologicalSignals": [
+              {
+                "id": "protection.AU",
+                "gravityId": "AU",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "AU": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q11_C",
+            "optionText": "约一个确定的时间见面，让联系有个着落",
+            "psychologicalSignals": [
+              {
+                "id": "protection.SE",
+                "gravityId": "SE",
+                "observation": "protection",
+                "weight": 2
+              },
+              {
+                "id": "protection.CO",
+                "gravityId": "CO",
+                "observation": "protection",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "SE": 2,
+              "CO": 1
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q11_D",
+            "optionText": "问问对方有没有困难，看看能帮上什么",
+            "psychologicalSignals": [
+              {
+                "id": "protection.CT",
+                "gravityId": "CT",
+                "observation": "protection",
+                "weight": 2
+              },
+              {
+                "id": "protection.CO",
+                "gravityId": "CO",
+                "observation": "protection",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "CT": 2,
+              "CO": 1
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q12",
+        "title": "做过的事被略过",
+        "scenario": "大家回顾一件合作完成的事，你承担的部分没有被提到。你最介意什么？",
+        "category": "sensitivity",
+        "selfReferenceType": "none",
+        "evidenceSource": "visibility",
+        "act": 2,
+        "options": [
+          {
+            "optionId": "A4Q12_A",
+            "optionText": "别人不知道我付出了什么，也没有认真回应",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.RE",
+                "gravityId": "RE",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q12_B",
+            "optionText": "大家之间的理解似乎少了一点，我有些疏远",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.CO",
+                "gravityId": "CO",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q12_C",
+            "optionText": "实际效果不清楚，不知道这件事到底帮了谁",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.CT",
+                "gravityId": "CT",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CT": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q12_D",
+            "optionText": "自己真正想做的部分，一直没机会按想法完成",
+            "psychologicalSignals": [
+              {
+                "id": "sensitivity.AU",
+                "gravityId": "AU",
+                "observation": "sensitivity",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "AU": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q13",
+        "title": "变化来得太快",
+        "scenario": "熟悉的安排突然要改变，很多细节还没确定。你会先用哪种方式应对？",
+        "category": "protection",
+        "selfReferenceType": "none",
+        "evidenceSource": "uncertainty",
+        "act": 2,
+        "options": [
+          {
+            "optionId": "A4Q13_A",
+            "optionText": "问清底线和时间，先建立一个可靠的安排",
+            "psychologicalSignals": [
+              {
+                "id": "protection.SE",
+                "gravityId": "SE",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q13_B",
+            "optionText": "先试一条新路，看看变化能打开什么机会",
+            "psychologicalSignals": [
+              {
+                "id": "protection.EX",
+                "gravityId": "EX",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "EX": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q13_C",
+            "optionText": "找信任的人交流，不想独自消化所有变化",
+            "psychologicalSignals": [
+              {
+                "id": "protection.CO",
+                "gravityId": "CO",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q13_D",
+            "optionText": "给自己留出选择空间，再决定接下来怎么走",
+            "psychologicalSignals": [
+              {
+                "id": "protection.AU",
+                "gravityId": "AU",
+                "observation": "protection",
+                "weight": 2
+              },
+              {
+                "id": "protection.EX",
+                "gravityId": "EX",
+                "observation": "protection",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "AU": 2,
+              "EX": 1
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q14",
+        "title": "意见被否定以后",
+        "scenario": "你提出一个认真想过的建议，被很快否定了。之后你更可能做什么？",
+        "category": "protection",
+        "selfReferenceType": "none",
+        "evidenceSource": "rejection",
+        "act": 2,
+        "options": [
+          {
+            "optionId": "A4Q14_A",
+            "optionText": "再做一轮尝试，用具体结果弄清是否可行",
+            "psychologicalSignals": [
+              {
+                "id": "protection.MA",
+                "gravityId": "MA",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q14_B",
+            "optionText": "找机会说明投入，争取一次认真的评价",
+            "psychologicalSignals": [
+              {
+                "id": "protection.RE",
+                "gravityId": "RE",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q14_C",
+            "optionText": "换一种办法，寻找原方案之外的可能",
+            "psychologicalSignals": [
+              {
+                "id": "protection.EX",
+                "gravityId": "EX",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "EX": 3
+            },
+            "selfReferenceType": "none"
+          },
+          {
+            "optionId": "A4Q14_D",
+            "optionText": "问清大家真正需要什么，重新调整帮助的方式",
+            "psychologicalSignals": [
+              {
+                "id": "protection.CT",
+                "gravityId": "CT",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CT": 3
+            },
+            "selfReferenceType": "none"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q15",
+        "title": "最近三十天",
+        "scenario": "除去必须完成的工作和责任，你最近主动投入最多空闲时间的事情更接近哪一种？",
+        "category": "action",
+        "selfReferenceType": "actual",
+        "evidenceSource": "recent-time",
+        "act": 3,
+        "options": [
+          {
+            "optionId": "A4Q15_A",
+            "optionText": "独自推进个人计划，安排真正属于自己的时间",
+            "psychologicalSignals": [
+              {
+                "id": "action.AU",
+                "gravityId": "AU",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "AU": 3
+            },
+            "selfReferenceType": "actual"
+          },
+          {
+            "optionId": "A4Q15_B",
+            "optionText": "主动聊天和见面，维系自己重要的关系",
+            "psychologicalSignals": [
+              {
+                "id": "action.CO",
+                "gravityId": "CO",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "actual"
+          },
+          {
+            "optionId": "A4Q15_C",
+            "optionText": "学习、练习和解决问题，打磨一项具体能力",
+            "psychologicalSignals": [
+              {
+                "id": "action.MA",
+                "gravityId": "MA",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "actual"
+          },
+          {
+            "optionId": "A4Q15_D",
+            "optionText": "整理积累的事情，让日常重新变得有序",
+            "psychologicalSignals": [
+              {
+                "id": "action.SE",
+                "gravityId": "SE",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "actual"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q16",
+        "title": "最近一次主动选择",
+        "scenario": "回想最近一个月，下面哪件事最接近你实际主动做过的选择？",
+        "category": "action",
+        "selfReferenceType": "actual",
+        "evidenceSource": "recent-choice",
+        "act": 3,
+        "options": [
+          {
+            "optionId": "A4Q16_A",
+            "optionText": "试了一个新地方、新兴趣或从没用过的方法",
+            "psychologicalSignals": [
+              {
+                "id": "action.EX",
+                "gravityId": "EX",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "EX": 3
+            },
+            "selfReferenceType": "actual"
+          },
+          {
+            "optionId": "A4Q16_B",
+            "optionText": "展示或改进自己的成果，主动征求了反馈",
+            "psychologicalSignals": [
+              {
+                "id": "action.RE",
+                "gravityId": "RE",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "actual"
+          },
+          {
+            "optionId": "A4Q16_C",
+            "optionText": "腾出时间帮别人处理问题，持续提供支持",
+            "psychologicalSignals": [
+              {
+                "id": "action.CT",
+                "gravityId": "CT",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CT": 3
+            },
+            "selfReferenceType": "actual"
+          },
+          {
+            "optionId": "A4Q16_D",
+            "optionText": "以上都不适用，最近没有类似的主动选择",
+            "psychologicalSignals": [],
+            "signalWeights": {},
+            "selfReferenceType": "actual",
+            "specialType": "NONE_APPLICABLE"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q17",
+        "title": "可以调整的日常",
+        "scenario": "设想你正在安排几年后的普通一天。你最希望今天的哪一部分发生改变？",
+        "category": "desire",
+        "selfReferenceType": "ideal",
+        "evidenceSource": "future-day",
+        "act": 3,
+        "options": [
+          {
+            "optionId": "A4Q17_A",
+            "optionText": "重要安排能由自己决定，按认可的节奏生活",
+            "psychologicalSignals": [
+              {
+                "id": "desire.AU",
+                "gravityId": "AU",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "AU": 3
+            },
+            "selfReferenceType": "ideal"
+          },
+          {
+            "optionId": "A4Q17_B",
+            "optionText": "身边有人理解真实的我，相处时不用伪装",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CO",
+                "gravityId": "CO",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "ideal"
+          },
+          {
+            "optionId": "A4Q17_C",
+            "optionText": "每天能接触新的事物，仍然有想尝试的方向",
+            "psychologicalSignals": [
+              {
+                "id": "desire.EX",
+                "gravityId": "EX",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "EX": 3
+            },
+            "selfReferenceType": "ideal"
+          },
+          {
+            "optionId": "A4Q17_D",
+            "optionText": "做的事情能帮助到别人，留下具体的影响",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CT",
+                "gravityId": "CT",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CT": 3
+            },
+            "selfReferenceType": "ideal"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q18",
+        "title": "想再拥有的片刻",
+        "scenario": "回想过去几年，你最希望未来能再次拥有哪一种普通时刻？",
+        "category": "desire",
+        "selfReferenceType": "ideal",
+        "evidenceSource": "valued-memory",
+        "act": 3,
+        "options": [
+          {
+            "optionId": "A4Q18_A",
+            "optionText": "一件原本不会的事终于做成，发现自己进步了",
+            "psychologicalSignals": [
+              {
+                "id": "desire.MA",
+                "gravityId": "MA",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "ideal"
+          },
+          {
+            "optionId": "A4Q18_B",
+            "optionText": "日常安稳可靠，可以放心投入眼前的事情",
+            "psychologicalSignals": [
+              {
+                "id": "desire.SE",
+                "gravityId": "SE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "ideal"
+          },
+          {
+            "optionId": "A4Q18_C",
+            "optionText": "努力被认真对待，不必反复证明自己的价值",
+            "psychologicalSignals": [
+              {
+                "id": "desire.RE",
+                "gravityId": "RE",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "ideal"
+          },
+          {
+            "optionId": "A4Q18_D",
+            "optionText": "一次真诚的交流，让我感到彼此靠得很近",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CO",
+                "gravityId": "CO",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "ideal"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q19",
+        "title": "别人眼中的可靠",
+        "scenario": "有人对你说，希望你以后成为一个更可靠的人。你最容易觉得自己应该做到什么？",
+        "category": "protection",
+        "selfReferenceType": "ought",
+        "evidenceSource": "social-expectation",
+        "act": 3,
+        "options": [
+          {
+            "optionId": "A4Q19_A",
+            "optionText": "少让别人担心，把生活和承诺安排得稳妥",
+            "psychologicalSignals": [
+              {
+                "id": "protection.SE",
+                "gravityId": "SE",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "ought"
+          },
+          {
+            "optionId": "A4Q19_B",
+            "optionText": "把事情做到位，有能力独立处理遇到的难题",
+            "psychologicalSignals": [
+              {
+                "id": "protection.MA",
+                "gravityId": "MA",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "ought"
+          },
+          {
+            "optionId": "A4Q19_C",
+            "optionText": "照顾重要的人的感受，及时回应他们的需要",
+            "psychologicalSignals": [
+              {
+                "id": "protection.CO",
+                "gravityId": "CO",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "ought"
+          },
+          {
+            "optionId": "A4Q19_D",
+            "optionText": "做出让人认可的成果，不辜负别人对我的期待",
+            "psychologicalSignals": [
+              {
+                "id": "protection.RE",
+                "gravityId": "RE",
+                "observation": "protection",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "RE": 3
+            },
+            "selfReferenceType": "ought"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q20",
+        "title": "总被挪走的时间",
+        "scenario": "最近一个月，你曾想为自己留出一段时间，最后却做了别的事。更接近哪种情况？",
+        "category": "action",
+        "selfReferenceType": "actual",
+        "evidenceSource": "recent-tradeoff",
+        "act": 3,
+        "options": [
+          {
+            "optionId": "A4Q20_A",
+            "optionText": "个人计划暂缓了，先回应重要的人的需要",
+            "psychologicalSignals": [
+              {
+                "id": "action.CO",
+                "gravityId": "CO",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CO": 3
+            },
+            "selfReferenceType": "actual"
+          },
+          {
+            "optionId": "A4Q20_B",
+            "optionText": "新尝试暂缓了，先把生活的基础安排稳妥",
+            "psychologicalSignals": [
+              {
+                "id": "action.SE",
+                "gravityId": "SE",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "SE": 3
+            },
+            "selfReferenceType": "actual"
+          },
+          {
+            "optionId": "A4Q20_C",
+            "optionText": "休息和整理暂缓了，先把想练习的事情做完",
+            "psychologicalSignals": [
+              {
+                "id": "action.MA",
+                "gravityId": "MA",
+                "observation": "action",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "MA": 3
+            },
+            "selfReferenceType": "actual"
+          },
+          {
+            "optionId": "A4Q20_D",
+            "optionText": "以上都不适用，最近没有这样的时间取舍",
+            "psychologicalSignals": [],
+            "signalWeights": {},
+            "selfReferenceType": "actual",
+            "specialType": "NONE_APPLICABLE"
+          }
+        ]
+      },
+      {
+        "questionId": "A4Q21",
+        "title": "下一步的选择",
+        "scenario": "接下来几个月，你有机会为一种变化持续留出时间。哪一种最值得你开始？",
+        "category": "desire",
+        "selfReferenceType": "ideal",
+        "evidenceSource": "next-step",
+        "act": 3,
+        "options": [
+          {
+            "optionId": "A4Q21_A",
+            "optionText": "重新安排生活，给自主选择和新尝试更多空间",
+            "psychologicalSignals": [
+              {
+                "id": "desire.AU",
+                "gravityId": "AU",
+                "observation": "desire",
+                "weight": 2
+              },
+              {
+                "id": "desire.EX",
+                "gravityId": "EX",
+                "observation": "desire",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "AU": 2,
+              "EX": 1
+            },
+            "selfReferenceType": "ideal"
+          },
+          {
+            "optionId": "A4Q21_B",
+            "optionText": "建立更稳定的联系，也把日常基础照顾好",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CO",
+                "gravityId": "CO",
+                "observation": "desire",
+                "weight": 2
+              },
+              {
+                "id": "desire.SE",
+                "gravityId": "SE",
+                "observation": "desire",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "CO": 2,
+              "SE": 1
+            },
+            "selfReferenceType": "ideal"
+          },
+          {
+            "optionId": "A4Q21_C",
+            "optionText": "完成一个有挑战的成果，让能力得到认真回应",
+            "psychologicalSignals": [
+              {
+                "id": "desire.MA",
+                "gravityId": "MA",
+                "observation": "desire",
+                "weight": 2
+              },
+              {
+                "id": "desire.RE",
+                "gravityId": "RE",
+                "observation": "desire",
+                "weight": 1
+              }
+            ],
+            "signalWeights": {
+              "MA": 2,
+              "RE": 1
+            },
+            "selfReferenceType": "ideal"
+          },
+          {
+            "optionId": "A4Q21_D",
+            "optionText": "参与有实际帮助的事情，持续看见它的影响",
+            "psychologicalSignals": [
+              {
+                "id": "desire.CT",
+                "gravityId": "CT",
+                "observation": "desire",
+                "weight": 3
+              }
+            ],
+            "signalWeights": {
+              "CT": 3
+            },
+            "selfReferenceType": "ideal"
+          }
+        ]
+      }
+    ]
+  },
+  "signatures": {
+    "ONE_TRUE_CENTER": {
+      "id": "ONE_TRUE_CENTER",
+      "chineseName": "唯一核心",
+      "englishName": "ONE TRUE CENTER",
+      "coreDeclaration": "你的世界有一个无法轻易撼动的中心。",
+      "description": "你的内在有一个相对清晰的优先级。当不同事情发生冲突时，你通常知道什么更值得坚持。你并不是没有其他渴望，只是有些东西在你心里拥有更明确的位置。",
+      "motivation": "你希望生活中的选择能够围绕真正认可的价值展开，而不是被不断变化的外界期待带走。",
+      "overlooked": "你有时会过于相信自己的核心判断，以至于忽略其他同样重要的需求。",
+      "relationship": "你希望别人理解自己的核心原则，而不是不断要求你改变立场。",
+      "growth": "保持坚定，也给自己留下重新认识世界的空间。",
+      "shareStatement": "我的宇宙有自己的中心，不需要围绕所有人的期待运行。",
+      "primaryStructure": "一个得到重复支持的中心明显领先",
+      "secondaryStructure": "外围引力保留存在空间",
+      "tensionFeature": "取舍围绕核心优先级展开",
+      "ruleId": "atlas.ONE_TRUE_CENTER",
+      "visualComposition": "centered-hierarchy",
+      "motionRules": {
+        "gravity": 2550,
+        "softening": 32,
+        "simulationSpeed": 1,
+        "trailLength": 480
+      }
+    },
+    "DOUBLE_GRAVITY": {
+      "id": "DOUBLE_GRAVITY",
+      "chineseName": "双核引力",
+      "englishName": "DOUBLE GRAVITY",
+      "coreDeclaration": "你的内心，有两种同样强大的力量。",
+      "description": "你不是只有一个明确的追求。两种重要需求同时占据着你的内心，它们都不是可以轻易放弃的东西。",
+      "motivation": "你希望不同的内在需求都能得到承认，而不是为了满足其中一种，就必须否定另一种。",
+      "overlooked": "你有时会把人生理解成一道必须二选一的题目。",
+      "relationship": "你希望拥有既能亲近、又能保持自我的关系。",
+      "growth": "不要急着消灭内心的矛盾，学会让两种力量同时拥有空间。",
+      "shareStatement": "我不是只有一个中心，我的世界由两种力量共同牵引。",
+      "primaryStructure": "两股引力共同突出",
+      "secondaryStructure": "第三股引力与双核有明显距离",
+      "tensionFeature": "两个需要都获得独立支持",
+      "ruleId": "atlas.DOUBLE_GRAVITY",
+      "visualComposition": "binary-barycenter",
+      "motionRules": {
+        "gravity": 2620,
+        "softening": 34,
+        "simulationSpeed": 1.04,
+        "trailLength": 480
+      }
+    },
+    "MANY_BODY_THEORY": {
+      "id": "MANY_BODY_THEORY",
+      "chineseName": "多体交织",
+      "englishName": "MANY-BODY THEORY",
+      "coreDeclaration": "你从来不是由一种力量定义的人。",
+      "description": "你的内心由多个彼此影响的引力中心组成。关系、成长、探索、自我价值和人生意义，都可能成为你生活中的重要部分。",
+      "motivation": "你希望保留自己身上不同的可能性，不愿意因为某个标签而放弃其他重要的部分。",
+      "overlooked": "你可能很难接受自己只能专注于一种生活。",
+      "relationship": "你欣赏能够理解自己复杂性的人，不希望被一个标签概括。",
+      "growth": "不需要消灭多样性，但要知道不同的力量在什么阶段应该拥有怎样的位置。",
+      "shareStatement": "我的宇宙从来不止一种答案。",
+      "primaryStructure": "至少三个有证据的重要方向",
+      "secondaryStructure": "多个中心共同参与组织",
+      "tensionFeature": "阶段性的排序仍可发生变化",
+      "ruleId": "atlas.MANY_BODY_THEORY",
+      "visualComposition": "polycentric-clusters",
+      "motionRules": {
+        "gravity": 2280,
+        "softening": 36,
+        "simulationSpeed": 1.05,
+        "trailLength": 510
+      }
+    },
+    "DEEP_WELL": {
+      "id": "DEEP_WELL",
+      "chineseName": "深井引力",
+      "englishName": "DEEP WELL",
+      "coreDeclaration": "有些东西一旦进入你的内心，就很难轻易离开。",
+      "description": "同一种需要在多个生活场景和观察来源中反复出现。不同回答向相近的位置聚集，形成这次观测中的深层引力井。",
+      "motivation": "你希望获得真正深入的体验，而不是不断接触事物的表面。",
+      "overlooked": "你可能会在某些事情上停留太久。",
+      "relationship": "真正重要的人和事，会在你的内心留下很深的痕迹。",
+      "growth": "深入是一种能力，但放下、转向和重新开始同样是能力。",
+      "shareStatement": "有些引力没有声音，却足以改变整个世界的方向。",
+      "primaryStructure": "同一需要跨不同情境重复集中",
+      "secondaryStructure": "多个来源共同支持深层聚集",
+      "tensionFeature": "持续聚集以本次跨情境信号为依据",
+      "ruleId": "atlas.DEEP_WELL",
+      "visualComposition": "deep-well-lens",
+      "motionRules": {
+        "gravity": 3500,
+        "softening": 28,
+        "simulationSpeed": 1.1,
+        "trailLength": 460
+      }
+    },
+    "OFF_AXIS": {
+      "id": "OFF_AXIS",
+      "chineseName": "偏轴运行",
+      "englishName": "OFF-AXIS",
+      "coreDeclaration": "你内心向往的方向，不总是现实生活正在运行的方向。",
+      "description": "你为未来选择的方向，与过去三十天的实际投入呈现出不同分布。两侧都有不同题目的支持，可以先辨认这段距离里有哪些安排和期待。",
+      "motivation": "你希望重新获得对人生方向的认同感，不想永远按照已经形成的惯性继续运行。",
+      "overlooked": "你可能逐渐习惯把某些愿望放在心里，甚至开始怀疑自己是否还真正想要它们。",
+      "relationship": "你可能会在自己的真实意愿和外界期待之间反复调整位置。",
+      "growth": "重新确认哪些选择是自己主动接受的。",
+      "shareStatement": "我正在寻找自己的轨道，而不是继续沿着别人画好的方向运行。",
+      "primaryStructure": "真实行动与明确理想存在方向差",
+      "secondaryStructure": "两侧各有多题和独立来源",
+      "tensionFeature": "保留行动条件与未来期待的差异",
+      "ruleId": "atlas.OFF_AXIS",
+      "visualComposition": "off-axis-eccentric",
+      "motionRules": {
+        "gravity": 2480,
+        "softening": 32,
+        "simulationSpeed": 1.02,
+        "trailLength": 540
+      }
+    },
+    "SPIRAL_FIELD": {
+      "id": "SPIRAL_FIELD",
+      "chineseName": "螺旋场",
+      "englishName": "SPIRAL FIELD",
+      "coreDeclaration": "你的人生不是直线，而是一场不断回返的探索。",
+      "description": "在这次回答里，有一组重要需要反复出现在渴望、敏感点和保护方式中。相似的牵引在不同场景里重新相遇，为你的星图形成交织的纹路。",
+      "motivation": "你希望通过经历不断获得新的理解。",
+      "overlooked": "你可能误以为自己又回到了原点，却忽略了自己已经发生的变化。",
+      "relationship": "你需要允许彼此成长和变化的关系。",
+      "growth": "不要把重复出现的问题都当成失败。",
+      "shareStatement": "我走过相似的轨迹，却不再是最初的自己。",
+      "primaryStructure": "一组需要在不同观察层中重复出现",
+      "secondaryStructure": "渴望、敏感与保护共同参与",
+      "tensionFeature": "静态问卷中的重复主题形成交织",
+      "ruleId": "atlas.SPIRAL_FIELD",
+      "visualComposition": "spiral-arms",
+      "motionRules": {
+        "gravity": 2420,
+        "softening": 32,
+        "simulationSpeed": 1.02,
+        "trailLength": 580
+      }
+    },
+    "DEEP_DRIFT": {
+      "id": "DEEP_DRIFT",
+      "chineseName": "深空漂移",
+      "englishName": "DEEP DRIFT",
+      "coreDeclaration": "你还没有必要把自己固定在某一条轨道上。",
+      "description": "你的七种引力相对分散，没有某一种力量完全占据中心。",
+      "motivation": "你希望保留探索和改变的空间，不想过早将自己限定在一种生活方式中。",
+      "overlooked": "当选择太多时，你也可能很难判断什么值得长期投入。",
+      "relationship": "你可能更需要能够尊重个人空间、允许关系自然发展的相处方式。",
+      "growth": "不必急着找到唯一答案，但可以辨认哪些事情值得主动靠近。",
+      "shareStatement": "我不急着抵达，我的宇宙仍然向未知开放。",
+      "primaryStructure": "分布较为分散",
+      "secondaryStructure": "没有明显占主导的中心",
+      "tensionFeature": "保留开放与继续辨认的空间",
+      "ruleId": "atlas.DEEP_DRIFT",
+      "visualComposition": "open-drift",
+      "motionRules": {
+        "gravity": 1180,
+        "softening": 44,
+        "simulationSpeed": 0.72,
+        "trailLength": 680
+      }
+    },
+    "CHAOTIC_ATTRACTOR": {
+      "id": "CHAOTIC_ATTRACTOR",
+      "chineseName": "混沌吸引子",
+      "englishName": "CHAOTIC ATTRACTOR",
+      "coreDeclaration": "你身上有太多力量，不愿意按照同一个方向运行。",
+      "description": "你的不同心理需求之间存在明显的动态变化。你可能同时渴望稳定和变化、独立和亲密、掌控和未知。",
+      "motivation": "你希望生活能够容纳自己不同的需要，不愿意为了维持表面一致而否定真实感受。",
+      "overlooked": "你有时会在不同方向之间消耗大量精力。",
+      "relationship": "你希望有人理解自己的复杂性，也希望对方能够在变化中保持可靠。",
+      "growth": "学会区分当下最重要的事情，让不同的力量拥有合适的位置。",
+      "shareStatement": "我的混乱不是空白，而是多种力量同时发生的地方。",
+      "primaryStructure": "有支持的保护方向与理想方向相互竞争",
+      "secondaryStructure": "多股需要都具有相对重要性",
+      "tensionFeature": "方向冲突需独立证据而非仅靠分数接近",
+      "ruleId": "atlas.CHAOTIC_ATTRACTOR",
+      "visualComposition": "chaotic-multi-well",
+      "motionRules": {
+        "gravity": 3000,
+        "softening": 32,
+        "simulationSpeed": 1.24,
+        "trailLength": 560
+      }
+    }
+  },
+  "coreCopy": {
+    "AU": {
+      "title": "自由意志是你的坐标原点",
+      "body": "当重要的选择仍握在自己手里，你更容易确认投入的理由。清楚的边界让你能够靠近别人，也能保留自己的方向。外界的建议需要经过你的认可，才会进入你的轨道。",
+      "summary": "选择权与个人边界构成中心。",
+      "escape": "为一个具体决定留出自己作主的空间，先说明能承担的范围，再决定如何回应外界的牵引。",
+      "next": "下一条轨道，给自己的意愿一个可以落地的位置。",
+      "statement": "我愿意靠近世界，也保留决定方向的权利。"
+    },
+    "CO": {
+      "title": "灵魂共鸣让你的宇宙有了回应",
+      "body": "真正让你愿意靠近的，是感受能被接住、想法能被认真听见的交流。关系里的理解会改变一件事的分量。稳定的回应为你提供连接，也让你有余地表达差异。",
+      "summary": "真实理解与相互回应形成牵引。",
+      "escape": "选择一个可以认真交流的时刻，说出你希望被理解的具体事情，也给对方表达差异的空间。",
+      "next": "下一条轨道，驶向可以真实表达的相处。",
+      "statement": "我想抵达的地方，有人听得见真实的我。"
+    },
+    "MA": {
+      "title": "自我超越推动你拓宽边界",
+      "body": "一个问题从陌生变得可以掌握，会让你感觉自己的世界正在扩大。你重视能力带来的行动空间。可见的进步为投入提供回馈，也让下一次尝试有了更稳的起点。",
+      "summary": "能力积累和亲手完成带来满足。",
+      "escape": "把眼前的难题拆成可以练习的一步，给过程一个可观察的标准，为尝试留出反馈和休息。",
+      "next": "下一条轨道，通向你愿意一步步练成的能力。",
+      "statement": "我想用亲手走过的路，看看自己还能抵达哪里。"
+    },
+    "SE": {
+      "title": "安全锚点给你安心前行的基础",
+      "body": "可靠的安排让注意力从悬而未决的事情上收回。你重视生活的连续性，也在意承诺能否兑现。有了可以依靠的基础，你才更容易把精力放到真正想投入的方向。",
+      "summary": "可靠基础与清晰安排提供支点。",
+      "escape": "先辨认一项可以建立的小秩序，写清已知条件和可以调整的部分，让变化有一个可靠的起点。",
+      "next": "下一条轨道，保留能够安心停留的支点。",
+      "statement": "我的宇宙需要支点，也为新的航线留出空间。"
+    },
+    "EX": {
+      "title": "无限可能把你的目光引向边界之外",
+      "body": "新经验让原本固定的日常多出一种解释。你愿意为尚未了解的事情保留注意力。探索可以从很小的变化开始，每次接触都会增加你能够作出选择的坐标。",
+      "summary": "新的经验与尚未展开的方向吸引你。",
+      "escape": "选择一次代价可控的新尝试，约定回看体验的时间，让好奇心得到一次真实的行动机会。",
+      "next": "下一条轨道，延伸到仍想亲自看看的地方。",
+      "statement": "我为尚未发生的可能，留着一条开放的轨道。"
+    },
+    "RE": {
+      "title": "存在证明让付出的光有了回声",
+      "body": "你在意努力是否得到认真的回应，也重视别人是否理解其中投入的时间。具体而诚实的反馈帮助你确认自己的价值。当回应清晰时，你更容易知道怎样继续表达和投入。",
+      "summary": "被认真看见与有分量的反馈很重要。",
+      "escape": "为一项成果寻找具体反馈，说明你希望别人评价哪一部分，同时记录自己能够确认的进步。",
+      "next": "下一条轨道，让付出得到清晰而真实的回应。",
+      "statement": "我希望自己的光，有被认真看见的位置。"
+    },
+    "CT": {
+      "title": "世界回响让你的行动连向更远处",
+      "body": "当投入确实改善了某个处境，你更容易确认事情值得继续。你关注行动落在谁的生活里，也在意帮助能否持续。实际影响把个人选择和周围的世界连接起来。",
+      "summary": "能带来实际帮助的行动吸引你投入。",
+      "escape": "找到一个具体、可持续的帮助范围，确认对方真正需要什么，也确认自己能够长期承担多少。",
+      "next": "下一条轨道，把在意的价值变成可见的行动。",
+      "statement": "我想留下的回响，能够落进真实的生活。"
+    }
+  },
+  "conditionalCopy": [
+    {
+      "copyId": "atlas.darkMatter.quiet-understanding",
+      "moduleId": "darkMatter",
+      "title": "靠近背后的回应",
+      "body": "你在关系受到误解时在意理解，也会主动维系联系。灵魂共鸣在不同场景里留下同一条暗线，值得被你更清楚地看见。",
+      "summary": "你在关系受到误解时在意理解，也会主动维系联系。",
+      "requiredSignals": [
+        {
+          "observation": "sensitivity",
+          "gravity": "CO"
+        },
+        {
+          "observation": "action",
+          "gravity": "CO"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 100,
+      "visualEffectId": "darkMatter"
+    },
+    {
+      "copyId": "atlas.darkMatter.quiet-recognition",
+      "moduleId": "darkMatter",
+      "title": "被看见的暗线",
+      "body": "你在付出被略过时在意回应，也会主动展示或打磨成果。存在证明在情绪与行动中相互呼应，构成一股可以辨认的牵引。",
+      "summary": "你在付出被略过时在意回应，也会主动展示或打磨成果。",
+      "requiredSignals": [
+        {
+          "observation": "sensitivity",
+          "gravity": "RE"
+        },
+        {
+          "observation": "action",
+          "gravity": "RE"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 99,
+      "visualEffectId": "darkMatter"
+    },
+    {
+      "copyId": "atlas.darkMatter.quiet-contribution",
+      "moduleId": "darkMatter",
+      "title": "帮助留下的微光",
+      "body": "你在事情的实际价值上停留，也会用行动提供支持。世界回响在不同情境里反复出现，为你的选择留下一条安静的线索。",
+      "summary": "你在事情的实际价值上停留，也会用行动提供支持。",
+      "requiredSignals": [
+        {
+          "observation": "desire",
+          "gravity": "CT"
+        },
+        {
+          "observation": "action",
+          "gravity": "CT"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 98,
+      "visualEffectId": "darkMatter"
+    },
+    {
+      "copyId": "atlas.gravitationalLensing.choice-lens",
+      "moduleId": "gravitationalLensing",
+      "title": "选择权的透镜",
+      "body": "你向往自己作主，也容易被未经商量的判断触动。自由意志像一片透镜，让你更早注意到一段互动是否尊重自己的位置。",
+      "summary": "你向往自己作主，也容易被未经商量的判断触动。",
+      "requiredSignals": [
+        {
+          "observation": "desire",
+          "gravity": "AU"
+        },
+        {
+          "observation": "sensitivity",
+          "gravity": "AU"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 95,
+      "visualEffectId": "gravitationalLensing"
+    },
+    {
+      "copyId": "atlas.gravitationalLensing.response-lens",
+      "moduleId": "gravitationalLensing",
+      "title": "理解的透镜",
+      "body": "你期待真诚的交流，也在被误解时感到介意。灵魂共鸣影响着你如何读懂回应，认真倾听会改变一段相处的分量。",
+      "summary": "你期待真诚的交流，也在被误解时感到介意。",
+      "requiredSignals": [
+        {
+          "observation": "desire",
+          "gravity": "CO"
+        },
+        {
+          "observation": "sensitivity",
+          "gravity": "CO"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 94,
+      "visualEffectId": "gravitationalLensing"
+    },
+    {
+      "copyId": "atlas.gravitationalLensing.ability-lens",
+      "moduleId": "gravitationalLensing",
+      "title": "能力的透镜",
+      "body": "完成难事给你满足，无法解决的问题也容易停留在心里。自我超越让你习惯从可学习、可改进的部分观察事情。",
+      "summary": "完成难事给你满足，无法解决的问题也容易停留在心里。",
+      "requiredSignals": [
+        {
+          "observation": "desire",
+          "gravity": "MA"
+        },
+        {
+          "observation": "sensitivity",
+          "gravity": "MA"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 93,
+      "visualEffectId": "gravitationalLensing"
+    },
+    {
+      "copyId": "atlas.accretionDisk.unfinished-skill",
+      "moduleId": "accretionDisk",
+      "title": "围绕难题旋转",
+      "body": "你容易回到未解的问题，也会在遭到否定后继续尝试。不同场景里的注意力向能力积累聚集，形成围绕自我超越的吸积盘。",
+      "summary": "你容易回到未解的问题，也会在遭到否定后继续尝试。",
+      "requiredSignals": [
+        {
+          "observation": "sensitivity",
+          "gravity": "MA"
+        },
+        {
+          "observation": "protection",
+          "gravity": "MA"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 90,
+      "visualEffectId": "accretionDisk"
+    },
+    {
+      "copyId": "atlas.accretionDisk.unfinished-response",
+      "moduleId": "accretionDisk",
+      "title": "等待回应的光带",
+      "body": "付出是否被认真对待会触动你，面对否定时你也会争取评价。存在证明聚集了反复出现的注意力，清晰的反馈能给它一个落点。",
+      "summary": "付出是否被认真对待会触动你，面对否定时你也会争取评价。",
+      "requiredSignals": [
+        {
+          "observation": "sensitivity",
+          "gravity": "RE"
+        },
+        {
+          "observation": "protection",
+          "gravity": "RE"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 89,
+      "visualEffectId": "accretionDisk"
+    },
+    {
+      "copyId": "atlas.accretionDisk.unfinished-order",
+      "moduleId": "accretionDisk",
+      "title": "重新归位的环",
+      "body": "结果落空时你在意安排受到影响，变化来时也会建立秩序。安全锚点把散开的事情重新聚拢，提醒你先辨认能够确定的部分。",
+      "summary": "结果落空时你在意安排受到影响，变化来时也会建立秩序。",
+      "requiredSignals": [
+        {
+          "observation": "sensitivity",
+          "gravity": "SE"
+        },
+        {
+          "observation": "protection",
+          "gravity": "SE"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 88,
+      "visualEffectId": "accretionDisk"
+    },
+    {
+      "copyId": "atlas.eventHorizon.choice-boundary",
+      "moduleId": "eventHorizon",
+      "title": "自己的决定仍有边界",
+      "body": "你会被未经询问的判断触动，也会在额外请求出现时说明范围。自由意志的事件视界落在可协商的边界上，让靠近有一个明确的位置。",
+      "summary": "你会被未经询问的判断触动，也会在额外请求出现时说明范围。",
+      "requiredSignals": [
+        {
+          "observation": "sensitivity",
+          "gravity": "AU"
+        },
+        {
+          "observation": "protection",
+          "gravity": "AU"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 85,
+      "visualEffectId": "eventHorizon"
+    },
+    {
+      "copyId": "atlas.eventHorizon.response-boundary",
+      "moduleId": "eventHorizon",
+      "title": "理解需要双向发生",
+      "body": "被误解和关系中的回应对你有分量，你也会通过交流了解距离。灵魂共鸣的边界需要真实对话，彼此能表达才有继续靠近的空间。",
+      "summary": "被误解和关系中的回应对你有分量，你也会通过交流了解距离。",
+      "requiredSignals": [
+        {
+          "observation": "sensitivity",
+          "gravity": "CO"
+        },
+        {
+          "observation": "protection",
+          "gravity": "CO"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 84,
+      "visualEffectId": "eventHorizon"
+    },
+    {
+      "copyId": "atlas.eventHorizon.stable-boundary",
+      "moduleId": "eventHorizon",
+      "title": "变化需要可以依靠的底线",
+      "body": "安排落空会触动你，面对变化时你也会先确认条件。安全锚点的边界是可靠基础，让你知道哪些承诺和节奏需要被照顾。",
+      "summary": "安排落空会触动你，面对变化时你也会先确认条件。",
+      "requiredSignals": [
+        {
+          "observation": "sensitivity",
+          "gravity": "SE"
+        },
+        {
+          "observation": "protection",
+          "gravity": "SE"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 83,
+      "visualEffectId": "eventHorizon"
+    },
+    {
+      "copyId": "atlas.tidalTension.freedom-connection",
+      "moduleId": "tidalTension",
+      "title": "亲近与自定方向的潮汐",
+      "body": "你向往自主，也会在关系变远时主动回应。自由意志与灵魂共鸣分别得到支持，为自己留空间和为彼此留时间都在牵引你。",
+      "summary": "你向往自主，也会在关系变远时主动回应。",
+      "requiredSignals": [
+        {
+          "observation": "desire",
+          "gravity": "AU"
+        },
+        {
+          "observation": "protection",
+          "gravity": "CO"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 80,
+      "visualEffectId": "tidalTension"
+    },
+    {
+      "copyId": "atlas.tidalTension.exploration-safety",
+      "moduleId": "tidalTension",
+      "title": "远方与支点的潮汐",
+      "body": "你会被新经验吸引，也会在变化面前建立可靠安排。无限可能与安全锚点同时有位置，可以先寻找让尝试有托底的方式。",
+      "summary": "你会被新经验吸引，也会在变化面前建立可靠安排。",
+      "requiredSignals": [
+        {
+          "observation": "desire",
+          "gravity": "EX"
+        },
+        {
+          "observation": "protection",
+          "gravity": "SE"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 79,
+      "visualEffectId": "tidalTension"
+    },
+    {
+      "copyId": "atlas.tidalTension.ability-recognition",
+      "moduleId": "tidalTension",
+      "title": "能力与回应的潮汐",
+      "body": "你从亲手完成中获得满足，付出被忽略也会触动你。自我超越和存在证明分别提供不同的回馈，两种需要可以一起被辨认。",
+      "summary": "你从亲手完成中获得满足，付出被忽略也会触动你。",
+      "requiredSignals": [
+        {
+          "observation": "desire",
+          "gravity": "MA"
+        },
+        {
+          "observation": "sensitivity",
+          "gravity": "RE"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 78,
+      "visualEffectId": "tidalTension"
+    },
+    {
+      "copyId": "atlas.gravitationalCollapse.choice-reframe",
+      "moduleId": "gravitationalCollapse",
+      "title": "重新调整自己的坐标",
+      "body": "你愿意让自己的选择进入日常，也在额外请求中重新说明范围。两组行动线索显示边界正在被调整，可以从下一次具体决定继续建立位置。",
+      "summary": "你愿意让自己的选择进入日常，也在额外请求中重新说明范围。",
+      "requiredSignals": [
+        {
+          "observation": "action",
+          "gravity": "AU"
+        },
+        {
+          "observation": "protection",
+          "gravity": "AU"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 75,
+      "visualEffectId": "gravitationalCollapse"
+    },
+    {
+      "copyId": "atlas.gravitationalCollapse.method-reframe",
+      "moduleId": "gravitationalCollapse",
+      "title": "让旧方法重新聚集",
+      "body": "你在实际行动中练习能力，面对否定也会尝试不同方案。自我超越与无限可能形成重组的条件，可以把既有积累带进新的方法。",
+      "summary": "你在实际行动中练习能力，面对否定也会尝试不同方案。",
+      "requiredSignals": [
+        {
+          "observation": "action",
+          "gravity": "MA"
+        },
+        {
+          "observation": "protection",
+          "gravity": "EX"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 74,
+      "visualEffectId": "gravitationalCollapse"
+    },
+    {
+      "copyId": "atlas.gravitationalCollapse.help-reframe",
+      "moduleId": "gravitationalCollapse",
+      "title": "把帮助重新放到需要的地方",
+      "body": "你在日常中帮助别人，也会在方案被否定后询问真正的需要。世界回响提供重新调整行动的依据，让投入聚向能落地的方向。",
+      "summary": "你在日常中帮助别人，也会在方案被否定后询问真正的需要。",
+      "requiredSignals": [
+        {
+          "observation": "action",
+          "gravity": "CT"
+        },
+        {
+          "observation": "protection",
+          "gravity": "CT"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 73,
+      "visualEffectId": "gravitationalCollapse"
+    },
+    {
+      "copyId": "atlas.gravityAssist.people-assist",
+      "moduleId": "gravityAssist",
+      "title": "关系可以成为助推",
+      "body": "你愿意主动维系联系，面对变化也会和信任的人交流。灵魂共鸣提供可用的外部资源，一次具体的求助可以为下一步补充力量。",
+      "summary": "你愿意主动维系联系，面对变化也会和信任的人交流。",
+      "requiredSignals": [
+        {
+          "observation": "action",
+          "gravity": "CO"
+        },
+        {
+          "observation": "protection",
+          "gravity": "CO"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 70,
+      "visualEffectId": "gravityAssist"
+    },
+    {
+      "copyId": "atlas.gravityAssist.practice-assist",
+      "moduleId": "gravityAssist",
+      "title": "练习可以成为助推",
+      "body": "你已经把时间用于能力积累，也会在受阻时拆解问题。自我超越给改变提供现有资源，下一步可以从已经练过的部分借力。",
+      "summary": "你已经把时间用于能力积累，也会在受阻时拆解问题。",
+      "requiredSignals": [
+        {
+          "observation": "action",
+          "gravity": "MA"
+        },
+        {
+          "observation": "protection",
+          "gravity": "MA"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 69,
+      "visualEffectId": "gravityAssist"
+    },
+    {
+      "copyId": "atlas.gravityAssist.order-assist",
+      "moduleId": "gravityAssist",
+      "title": "秩序可以成为助推",
+      "body": "你在实际生活里恢复秩序，面对变化时也会寻找可靠安排。安全锚点给新的尝试提供起点，清楚的边界能让你更安心地行动。",
+      "summary": "你在实际生活里恢复秩序，面对变化时也会寻找可靠安排。",
+      "requiredSignals": [
+        {
+          "observation": "action",
+          "gravity": "SE"
+        },
+        {
+          "observation": "protection",
+          "gravity": "SE"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 68,
+      "visualEffectId": "gravityAssist"
+    },
+    {
+      "copyId": "atlas.stellarNursery.possible-growth",
+      "moduleId": "stellarNursery",
+      "title": "新方向正在获得材料",
+      "body": "你在日常里学习，也会把注意力交给陌生的方法。能力积累和新体验已经提供材料，可以为一个尚小的计划留出试验空间。",
+      "summary": "你在日常里学习，也会把注意力交给陌生的方法。",
+      "requiredSignals": [
+        {
+          "observation": "action",
+          "gravity": "MA"
+        },
+        {
+          "observation": "desire",
+          "gravity": "EX"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 65,
+      "visualEffectId": "stellarNursery"
+    },
+    {
+      "copyId": "atlas.stellarNursery.shared-growth",
+      "moduleId": "stellarNursery",
+      "title": "一起生长的空间",
+      "body": "你愿意把时间留给重要的人，也期待真诚交流。灵魂共鸣在渴望与行动里形成呼应，为一段更能表达自己的关系提供起点。",
+      "summary": "你愿意把时间留给重要的人，也期待真诚交流。",
+      "requiredSignals": [
+        {
+          "observation": "action",
+          "gravity": "CO"
+        },
+        {
+          "observation": "desire",
+          "gravity": "CO"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 64,
+      "visualEffectId": "stellarNursery"
+    },
+    {
+      "copyId": "atlas.stellarNursery.impact-growth",
+      "moduleId": "stellarNursery",
+      "title": "新的回响从行动开始",
+      "body": "你期待事情产生帮助，也已经在实际生活中提供支持。世界回响有了可用的行动基础，可以从具体需要中寻找新的方向。",
+      "summary": "你期待事情产生帮助，也已经在实际生活中提供支持。",
+      "requiredSignals": [
+        {
+          "observation": "action",
+          "gravity": "CT"
+        },
+        {
+          "observation": "desire",
+          "gravity": "CT"
+        }
+      ],
+      "requiredQuestionIds": [],
+      "triggerRules": [
+        "每种指定信号至少一道题",
+        "合计至少两道不同题、两个来源"
+      ],
+      "exclusionRules": [
+        "相同需求的发现仅选一条",
+        "不把单题线索写成持续行为"
+      ],
+      "evidenceLevel": "strong",
+      "priority": 63,
+      "visualEffectId": "stellarNursery"
+    }
+  ],
+  "reportSupplement": [
+    "单题信号只作为线索",
+    "轨道有了相互呼应的部分",
+    "你选择的理想方向，在过去三十天的行动里也获得重复支持。已有投入提供一个可以继续观察的起点。",
+    "理想与行动之间留有距离",
+    "理想方向在不同回答里得到支持，近期行动呈现出另一种分布。你可以同时保留这两种坐标，辨认下一步愿意调整的地方。",
+    "三种坐标仍在展开",
+    "现实投入、理想期待和应该承担的责任各自记录在下方。部分方向只有一道题支持，可以先把它们作为一次观察。",
+    "这是与你本次回答最接近的宇宙组织结构。更具体的线索见下面各章。",
+    "引力中心仍在形成",
+    "你的回答呈现出多种牵引，目前排名靠前的方向仍需要更多不同情境的支持。可以先从各层分布中辨认哪些体验更接近自己。",
+    "七种引力，四个观察窗口",
+    "渴望、敏感点、保护方式和现实行动分别记录。下面的分布保留每一种来源，让相同的需要在不同处境中的位置都能被看见。",
+    "为下一步积累逃逸速度",
+    "你在不同的未来场景中选择了相同的牵引。先为它安排一个可以执行的小动作，再观察它如何进入日常。",
+    "这是本次未来选择中靠前的一条线索。给它一个小的尝试机会，再看看它是否仍然值得继续。"
+  ],
+  "concepts": {
+    "cosmicSignature": {
+      "id": "cosmicSignature",
+      "englishName": "COSMIC SIGNATURE",
+      "chineseName": "宇宙签名",
+      "scientificDefinition": "引力系统可呈现不同的组织形态。",
+      "psychologicalMetaphor": "七种引力在本次回答中的组织结构。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.cosmicSignature"
+      ],
+      "visualMapping": "topology",
+      "animationMapping": "topology"
+    },
+    "coreGravity": {
+      "id": "coreGravity",
+      "englishName": "CORE GRAVITY",
+      "chineseName": "核心引力",
+      "scientificDefinition": "引力中心描述系统质量的集中位置。",
+      "psychologicalMetaphor": "多情境重复出现的重要需要。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.coreGravity"
+      ],
+      "visualMapping": "focus",
+      "animationMapping": "focus"
+    },
+    "gravityProfile": {
+      "id": "gravityProfile",
+      "englishName": "GRAVITY PROFILE",
+      "chineseName": "引力分布",
+      "scientificDefinition": "质量分布影响系统的引力场。",
+      "psychologicalMetaphor": "七种需要在不同观察维度中的相对信号。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.gravityProfile"
+      ],
+      "visualMapping": "mass",
+      "animationMapping": "mass"
+    },
+    "darkMatter": {
+      "id": "darkMatter",
+      "englishName": "DARK MATTER",
+      "chineseName": "暗物质",
+      "scientificDefinition": "通过引力效应推断的非发光物质。",
+      "psychologicalMetaphor": "不同线索共同指向、值得进一步觉察的需要。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.darkMatter"
+      ],
+      "visualMapping": "field",
+      "animationMapping": "field"
+    },
+    "gravitationalLensing": {
+      "id": "gravitationalLensing",
+      "englishName": "GRAVITATIONAL LENSING",
+      "chineseName": "引力透镜",
+      "scientificDefinition": "时空弯曲改变光线的传播路径。",
+      "psychologicalMetaphor": "需求如何影响对事件的关注。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.gravitationalLensing"
+      ],
+      "visualMapping": "lensing",
+      "animationMapping": "lensing"
+    },
+    "accretionDisk": {
+      "id": "accretionDisk",
+      "englishName": "ACCRETION DISK",
+      "chineseName": "吸积盘",
+      "scientificDefinition": "物质绕中心天体旋转并逐渐聚集。",
+      "psychologicalMetaphor": "多个情境里反复获得注意力的主题。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.accretionDisk"
+      ],
+      "visualMapping": "trails",
+      "animationMapping": "trails"
+    },
+    "eventHorizon": {
+      "id": "eventHorizon",
+      "englishName": "EVENT HORIZON",
+      "chineseName": "事件视界",
+      "scientificDefinition": "光无法从其内部抵达远方观察者的因果边界。",
+      "psychologicalMetaphor": "个人重视的边界，以明确选择为依据。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.eventHorizon"
+      ],
+      "visualMapping": "field",
+      "animationMapping": "field"
+    },
+    "tidalTension": {
+      "id": "tidalTension",
+      "englishName": "TIDAL TENSION",
+      "chineseName": "潮汐张力",
+      "scientificDefinition": "引力梯度使不同位置承受不同作用。",
+      "psychologicalMetaphor": "分别有证据的两种需要产生取舍。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.tidalTension"
+      ],
+      "visualMapping": "trails",
+      "animationMapping": "trails"
+    },
+    "gravitationalCollapse": {
+      "id": "gravitationalCollapse",
+      "englishName": "GRAVITATIONAL COLLAPSE",
+      "chineseName": "引力坍缩",
+      "scientificDefinition": "物质在自身引力作用下收缩。",
+      "psychologicalMetaphor": "现有行动与应对方式提供重新组织的条件。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.gravitationalCollapse"
+      ],
+      "visualMapping": "focus",
+      "animationMapping": "focus"
+    },
+    "escapeVelocity": {
+      "id": "escapeVelocity",
+      "englishName": "ESCAPE VELOCITY",
+      "chineseName": "逃逸速度",
+      "scientificDefinition": "理想条件下逃离引力束缚所需的初速度。",
+      "psychologicalMetaphor": "改变方向需要的可实行条件。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.escapeVelocity"
+      ],
+      "visualMapping": "trajectory",
+      "animationMapping": "trajectory"
+    },
+    "gravityAssist": {
+      "id": "gravityAssist",
+      "englishName": "GRAVITY ASSIST",
+      "chineseName": "引力助推",
+      "scientificDefinition": "飞行器借助天体运动改变速度和方向。",
+      "psychologicalMetaphor": "现有资源、关系和实践提供支持。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.gravityAssist"
+      ],
+      "visualMapping": "focus",
+      "animationMapping": "focus"
+    },
+    "stellarNursery": {
+      "id": "stellarNursery",
+      "englishName": "STELLAR NURSERY",
+      "chineseName": "恒星诞生区",
+      "scientificDefinition": "新恒星在分子云中形成的区域。",
+      "psychologicalMetaphor": "愿望与行动共同支持的新方向。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.stellarNursery"
+      ],
+      "visualMapping": "field",
+      "animationMapping": "field"
+    },
+    "darkEnergy": {
+      "id": "darkEnergy",
+      "englishName": "DARK ENERGY",
+      "chineseName": "暗能量",
+      "scientificDefinition": "宇宙加速膨胀的理论描述所涉及的成分。",
+      "psychologicalMetaphor": "向未知延展的艺术化隐喻。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.darkEnergy"
+      ],
+      "visualMapping": "trajectory",
+      "animationMapping": "trajectory"
+    },
+    "nextTrajectory": {
+      "id": "nextTrajectory",
+      "englishName": "NEXT TRAJECTORY",
+      "chineseName": "下一轨道",
+      "scientificDefinition": "天体或飞行器随时间经历的路径。",
+      "psychologicalMetaphor": "用户明确选择的未来方向。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.nextTrajectory"
+      ],
+      "visualMapping": "trajectory",
+      "animationMapping": "trajectory"
+    },
+    "gravityDistortion": {
+      "id": "gravityDistortion",
+      "englishName": "GRAVITY DISTORTION",
+      "chineseName": "引力偏移",
+      "scientificDefinition": "物质分布改变附近的时空几何。",
+      "psychologicalMetaphor": "现实、理想和应该自我的差异。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.gravityDistortion"
+      ],
+      "visualMapping": "field",
+      "animationMapping": "field"
+    },
+    "personalStatement": {
+      "id": "personalStatement",
+      "englishName": "PERSONAL STATEMENT",
+      "chineseName": "个人宣言",
+      "scientificDefinition": "用于产品表达的艺术概念。",
+      "psychologicalMetaphor": "用户可认领、可分享的一句表达。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.personalStatement"
+      ],
+      "visualMapping": "focus",
+      "animationMapping": "focus"
+    },
+    "barycenter": {
+      "id": "barycenter",
+      "englishName": "BARYCENTER",
+      "chineseName": "共同质心",
+      "scientificDefinition": "系统内各物体质量加权的位置。",
+      "psychologicalMetaphor": "两人共同重视的方向。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.barycenter"
+      ],
+      "visualMapping": "pair",
+      "animationMapping": "pair"
+    },
+    "orbitalResonance": {
+      "id": "orbitalResonance",
+      "englishName": "ORBITAL RESONANCE",
+      "chineseName": "轨道共振",
+      "scientificDefinition": "轨道周期接近简单整数比的现象。",
+      "psychologicalMetaphor": "双方需要与行动的呼应。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.orbitalResonance"
+      ],
+      "visualMapping": "pair",
+      "animationMapping": "pair"
+    },
+    "tidalForces": {
+      "id": "tidalForces",
+      "englishName": "TIDAL FORCES",
+      "chineseName": "潮汐力",
+      "scientificDefinition": "引力作用随位置发生的差异。",
+      "psychologicalMetaphor": "不同需要之间的相互影响。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.tidalForces"
+      ],
+      "visualMapping": "pair",
+      "animationMapping": "pair"
+    },
+    "rocheLimit": {
+      "id": "rocheLimit",
+      "englishName": "ROCHE LIMIT",
+      "chineseName": "洛希极限",
+      "scientificDefinition": "天体自引力不足以抵抗潮汐作用的距离尺度。",
+      "psychologicalMetaphor": "关系边界承压的艺术隐喻。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.rocheLimit"
+      ],
+      "visualMapping": "pair",
+      "animationMapping": "pair"
+    },
+    "lagrangePoints": {
+      "id": "lagrangePoints",
+      "englishName": "LAGRANGE POINTS",
+      "chineseName": "拉格朗日点",
+      "scientificDefinition": "旋转参考系中引力和惯性作用平衡的位置。",
+      "psychologicalMetaphor": "双方愿意共同维持的安排。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.lagrangePoints"
+      ],
+      "visualMapping": "pair",
+      "animationMapping": "pair"
+    },
+    "orbitalInclination": {
+      "id": "orbitalInclination",
+      "englishName": "ORBITAL INCLINATION",
+      "chineseName": "轨道倾角",
+      "scientificDefinition": "轨道平面与参考平面之间的夹角。",
+      "psychologicalMetaphor": "双方未来方向的差异。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.orbitalInclination"
+      ],
+      "visualMapping": "pair",
+      "animationMapping": "pair"
+    },
+    "gravitationalClustering": {
+      "id": "gravitationalClustering",
+      "englishName": "GRAVITATIONAL CLUSTERING",
+      "chineseName": "引力聚集",
+      "scientificDefinition": "物质在引力下形成较密集结构。",
+      "psychologicalMetaphor": "多个独立关系记录中的共同方向。",
+      "triggerRules": [
+        "核心模块始终展示，发现模块通过对应文案规则"
+      ],
+      "evidenceRequirements": [
+        "具体题目 ID",
+        "独立来源",
+        "排除条件"
+      ],
+      "copyLibraryIds": [
+        "atlas.gravitationalClustering"
+      ],
+      "visualMapping": "pair",
+      "animationMapping": "pair"
+    }
+  },
+  "relationships": {
+    "types": {
+      "BINARY_RESONANCE": [
+        "双核共振",
+        "你们拥有不同的世界，却被相似的东西吸引。",
+        "你们在一些根本问题上有着相近的优先级。你们未必喜欢相同的事情，却容易理解对方为什么在意某些东西。"
+      ],
+      "COMPLEMENTARY_ORBITS": [
+        "互补双星",
+        "你们拥有不同的力量，却可能让彼此看到更大的世界。",
+        "一个人带来新的视角，另一个人提供不同的力量。你们有机会从彼此身上看到自己原本没有抵达的地方。"
+      ],
+      "CROSSING_ORBITS": [
+        "交错轨道",
+        "你们的轨道会相遇，却不总是朝同一个方向延伸。",
+        "你们可能拥有明显的吸引力，但对于亲密、独立、稳定、变化或未来方向，可能有不同的期待。"
+      ],
+      "PARALLEL_UNIVERSES": [
+        "平行宇宙",
+        "你们拥有各自完整的世界，却仍然能够在某些地方相遇。",
+        "你们不一定有很多相同的需求，也不一定需要互相改变。彼此可以保留自己的运行方式，在需要的时候建立联系。"
+      ]
+    },
+    "contexts": {
+      "ROMANTIC": "你走过自己的轨道，而我恰好经过你的星海。",
+      "FRIENDSHIP": "我们有各自的世界，却总能在某些地方相遇。",
+      "CREATIVE": "你看见我没有抵达的地方，我看见你尚未发现的方向。"
+    },
+    "metrics": {
+      "resonance": "你们的宇宙存在相似的引力中心。有些事情，你们甚至不需要解释太多，就能理解彼此为什么在意。",
+      "complement": "你们并不需要追逐同样的东西。一个人带来新的视角，另一个人提供不同的力量。你们有机会从彼此身上看到自己原本没有抵达的地方。",
+      "tension": "你们可能在某些事情上彼此吸引，却在真正重要的选择上拥有不同的答案。一个人想要靠近，另一个人可能更需要空间。",
+      "sharedOrbit": "你们的经历和性格不必完全相同，但在某些未来期待上，正在朝相似的方向靠近。"
+    }
+  },
+  "personalTracks": {
+    "ONE_TRUE_CENTER": [
+      {
+        "lyricId": "personal.center.faye",
+        "songTitle": "执迷不悔",
+        "artist": "王菲",
+        "language": "zh",
+        "lyricExcerpt": "就算是執迷，我也執迷不悔",
+        "sourceCredit": "王菲 · 执迷不悔",
+        "rightsStatus": "licensed",
+        "originalNote": "我把决定权留给内心最清楚的那个声音。"
+      },
+      {
+        "lyricId": "personal.center.sinatra",
+        "songTitle": "My Way",
+        "artist": "Frank Sinatra",
+        "language": "en",
+        "lyricExcerpt": "I did it my way",
+        "sourceCredit": "Frank Sinatra · My Way",
+        "rightsStatus": "licensed",
+        "originalNote": "走过的每个弯道，都有我亲自作出的选择。"
+      }
+    ],
+    "DOUBLE_GRAVITY": [
+      {
+        "lyricId": "personal.double.mitchell",
+        "songTitle": "Both Sides Now",
+        "artist": "Joni Mitchell",
+        "language": "en",
+        "lyricExcerpt": "I’ve looked at clouds from both sides now",
+        "sourceCredit": "Joni Mitchell · Both Sides Now",
+        "rightsStatus": "licensed",
+        "originalNote": "两股牵引同时存在，也可以各有位置。"
+      },
+      {
+        "lyricId": "personal.double.bowie",
+        "songTitle": "Changes",
+        "artist": "David Bowie",
+        "language": "en",
+        "lyricExcerpt": "Turn and face the strange",
+        "sourceCredit": "David Bowie · Changes",
+        "rightsStatus": "licensed",
+        "originalNote": "改变发生时，我让内心的两种答案都留下来。"
+      }
+    ],
+    "MANY_BODY_THEORY": [
+      {
+        "lyricId": "personal.many.dylan",
+        "songTitle": "I Contain Multitudes",
+        "artist": "Bob Dylan",
+        "language": "en",
+        "lyricExcerpt": "I contain multitudes",
+        "sourceCredit": "Bob Dylan · I Contain Multitudes",
+        "rightsStatus": "licensed",
+        "originalNote": "那些彼此不同的我，共用同一个宇宙。"
+      },
+      {
+        "lyricId": "personal.many.moby",
+        "songTitle": "We Are All Made of Stars",
+        "artist": "Moby",
+        "language": "en",
+        "lyricExcerpt": "We are all made of stars",
+        "sourceCredit": "Moby · We Are All Made of Stars",
+        "rightsStatus": "licensed",
+        "originalNote": "每一种微小的牵引，都能改变整体的路径。"
+      }
+    ],
+    "DEEP_WELL": [
+      {
+        "lyricId": "personal.well.mayer",
+        "songTitle": "Gravity",
+        "artist": "John Mayer",
+        "language": "en",
+        "lyricExcerpt": "Gravity is working against me",
+        "sourceCredit": "John Mayer · Gravity",
+        "rightsStatus": "licensed",
+        "originalNote": "越值得停留的地方，越能改变我离开时的方向。"
+      },
+      {
+        "lyricId": "personal.well.radiohead",
+        "songTitle": "How to Disappear Completely",
+        "artist": "Radiohead",
+        "language": "en",
+        "lyricExcerpt": "I’m not here, this isn’t happening",
+        "sourceCredit": "Radiohead · How to Disappear Completely",
+        "rightsStatus": "licensed",
+        "originalNote": "在外界安静下来之后，我才听见自己为何停留。"
+      }
+    ],
+    "OFF_AXIS": [
+      {
+        "lyricId": "personal.axis.radiohead",
+        "songTitle": "Creep",
+        "artist": "Radiohead",
+        "language": "en",
+        "lyricExcerpt": "I want you to notice when I’m not around",
+        "sourceCredit": "Radiohead · Creep",
+        "rightsStatus": "licensed",
+        "originalNote": "偏离熟悉的路线之后，我开始看见自己的方向。"
+      },
+      {
+        "lyricId": "personal.axis.bowie",
+        "songTitle": "Space Oddity",
+        "artist": "David Bowie",
+        "language": "en",
+        "lyricExcerpt": "Ground Control to Major Tom",
+        "sourceCredit": "David Bowie · Space Oddity",
+        "rightsStatus": "licensed",
+        "originalNote": "断开旧坐标的那一刻，我重新辨认自己的位置。"
+      }
+    ],
+    "SPIRAL_FIELD": [
+      {
+        "lyricId": "personal.spiral.mitchell",
+        "songTitle": "The Circle Game",
+        "artist": "Joni Mitchell",
+        "language": "en",
+        "lyricExcerpt": "And the seasons, they go round and round",
+        "sourceCredit": "Joni Mitchell · The Circle Game",
+        "rightsStatus": "licensed",
+        "originalNote": "再到同一个路口时，我已经知道了上次不知道的事。"
+      },
+      {
+        "lyricId": "personal.spiral.floyd",
+        "songTitle": "Time",
+        "artist": "Pink Floyd",
+        "language": "en",
+        "lyricExcerpt": "And then one day you find ten years have got behind you",
+        "sourceCredit": "Pink Floyd · Time",
+        "rightsStatus": "licensed",
+        "originalNote": "相似的轨迹经过不同的时间，也经过不同的我。"
+      }
+    ],
+    "DEEP_DRIFT": [
+      {
+        "lyricId": "personal.drift.beatles",
+        "songTitle": "Across the Universe",
+        "artist": "The Beatles",
+        "language": "en",
+        "lyricExcerpt": "Nothing’s gonna change my world",
+        "sourceCredit": "The Beatles · Across the Universe",
+        "rightsStatus": "licensed",
+        "originalNote": "我愿意让还没回答的问题陪我走一段。"
+      },
+      {
+        "lyricId": "personal.drift.beachhouse",
+        "songTitle": "Space Song",
+        "artist": "Beach House",
+        "language": "en",
+        "lyricExcerpt": "Fall back into place",
+        "sourceCredit": "Beach House · Space Song",
+        "rightsStatus": "licensed",
+        "originalNote": "有些方向会在留出空白以后才慢慢显现。"
+      }
+    ],
+    "CHAOTIC_ATTRACTOR": [
+      {
+        "lyricId": "personal.chaos.chenli",
+        "songTitle": "易燃易爆炸",
+        "artist": "陈粒",
+        "language": "zh",
+        "lyricExcerpt": "盼我瘋魔還盼我孑孓不獨活",
+        "sourceCredit": "陈粒 · 易燃易爆炸",
+        "rightsStatus": "licensed",
+        "originalNote": "不同的愿望一起发声，我开始听出各自的位置。"
+      },
+      {
+        "lyricId": "personal.chaos.florence",
+        "songTitle": "Shake It Out",
+        "artist": "Florence + The Machine",
+        "language": "en",
+        "lyricExcerpt": "It’s always darkest before the dawn",
+        "sourceCredit": "Florence + The Machine · Shake It Out",
+        "rightsStatus": "licensed",
+        "originalNote": "我给每一股牵引留了出口，下一步终于能动起来。"
+      }
+    ]
+  },
+  "relationshipTracks": {
+    "ROMANTIC": [
+      {
+        "lyricId": "pair.romantic.faye-eason",
+        "songTitle": "因为爱情",
+        "artist": "王菲、陈奕迅",
+        "language": "zh",
+        "lyricExcerpt": "因為愛情，不會輕易悲傷",
+        "sourceCredit": "王菲、陈奕迅 · 因为爱情",
+        "rightsStatus": "licensed",
+        "originalNote": "我还记得，我们是什么时候开始向彼此靠近的。"
+      },
+      {
+        "lyricId": "pair.romantic.u2",
+        "songTitle": "Two Hearts Beat as One",
+        "artist": "U2",
+        "language": "en",
+        "lyricExcerpt": "Two hearts beat as one",
+        "sourceCredit": "U2 · Two Hearts Beat as One",
+        "rightsStatus": "licensed",
+        "originalNote": "我们有各自的节奏，也有同时想向前的时刻。"
+      },
+      {
+        "lyricId": "pair.romantic.elvis",
+        "songTitle": "Can't Help Falling in Love",
+        "artist": "Elvis Presley",
+        "language": "en",
+        "lyricExcerpt": "I can’t help falling in love with you",
+        "sourceCredit": "Elvis Presley · Can't Help Falling in Love",
+        "rightsStatus": "licensed",
+        "originalNote": "和你相遇以后，我在原来的方向之外多了一种期待。"
+      }
+    ],
+    "FRIENDSHIP": [
+      {
+        "lyricId": "pair.friendship.lauper",
+        "songTitle": "Time After Time",
+        "artist": "Cyndi Lauper",
+        "language": "en",
+        "lyricExcerpt": "If you fall, I will catch you, I’ll be waiting",
+        "sourceCredit": "Cyndi Lauper · Time After Time",
+        "rightsStatus": "licensed",
+        "originalNote": "即使日常各有方向，我也找得到和你说话的路。"
+      },
+      {
+        "lyricId": "pair.friendship.beatles",
+        "songTitle": "With a Little Help from My Friends",
+        "artist": "The Beatles",
+        "language": "en",
+        "lyricExcerpt": "I get by with a little help from my friends",
+        "sourceCredit": "The Beatles · With a Little Help from My Friends",
+        "rightsStatus": "licensed",
+        "originalNote": "你帮我走过的一小段路，我已经记了很久。"
+      }
+    ],
+    "CREATIVE": [
+      {
+        "lyricId": "pair.creative.bowie",
+        "songTitle": "Heroes",
+        "artist": "David Bowie",
+        "language": "en",
+        "lyricExcerpt": "We can be heroes, just for one day",
+        "sourceCredit": "David Bowie · Heroes",
+        "rightsStatus": "licensed",
+        "originalNote": "有些大胆的事，是我们一起开始才变得可能。"
+      },
+      {
+        "lyricId": "pair.creative.beatles",
+        "songTitle": "With a Little Help from My Friends",
+        "artist": "The Beatles",
+        "language": "en",
+        "lyricExcerpt": "I get by with a little help from my friends",
+        "sourceCredit": "The Beatles · With a Little Help from My Friends",
+        "rightsStatus": "licensed",
+        "originalNote": "我的草稿到了你手里，得到了我意想不到的下一步。"
+      },
+      {
+        "lyricId": "pair.creative.moby",
+        "songTitle": "We Are All Made of Stars",
+        "artist": "Moby",
+        "language": "en",
+        "lyricExcerpt": "We are all made of stars",
+        "sourceCredit": "Moby · We Are All Made of Stars",
+        "rightsStatus": "licensed",
+        "originalNote": "两种不同的视角，让我们看见了原先看不见的部分。"
+      }
+    ]
+  }
+}

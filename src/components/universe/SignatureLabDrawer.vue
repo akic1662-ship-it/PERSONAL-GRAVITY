@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GRAVITY_DEFINITIONS } from '../../data/gravityDefinitions'
 import { ref, watch } from 'vue'
 import { CELESTIAL_BODY_CONFIGS } from '../../data/celestialBodies'
 import { COSMIC_SIGNATURES, DEFAULT_DIMENSION_SCORES } from '../../data/cosmicSignatures'
@@ -49,17 +50,17 @@ const SCORE_PRESETS: readonly ScorePreset[] = [
   },
   {
     id: 'meaning-peak',
-    label: '意义贡献主峰',
+    label: `${GRAVITY_DEFINITIONS.CT.nameZh}主峰`,
     scores: { AU: 52, CO: 60, CR: 55, AC: 48, SE: 64, EX: 58, ME: 98 },
   },
   {
     id: 'creation-peak',
-    label: '能力掌控主峰',
+    label: `${GRAVITY_DEFINITIONS.MA.nameZh}主峰`,
     scores: { AU: 68, CO: 54, CR: 99, AC: 62, SE: 44, EX: 86, ME: 58 },
   },
   {
     id: 'binary-twin',
-    label: '联结×探索双核',
+    label: `${GRAVITY_DEFINITIONS.CO.nameZh} × ${GRAVITY_DEFINITIONS.EX.nameZh}双核`,
     scores: { AU: 56, CO: 94, CR: 52, AC: 49, SE: 54, EX: 91, ME: 60 },
   },
 ]

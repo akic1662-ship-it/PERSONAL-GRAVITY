@@ -1,3 +1,4 @@
+import { renderAtlasNarrative, type NarrativeFocus } from './atlasNarrativeRenderer'
 import type { CameraController } from '../interaction/cameraController'
 import type { RevealEnvelope, TechnogenicClocks } from '../motion/motionConfig'
 import type { GravityOptions } from '../physics/gravity'
@@ -20,6 +21,7 @@ import type { ParticleSystem } from './particleSystem'
 import { renderOrbitTrails } from './trailRenderer'
 
 export interface RenderFrameState {
+  narrative?: NarrativeFocus
   signature: CosmicSignatureId
   signatureConfig: SignatureConfig
   bodies: readonly CelestialBody[]
@@ -140,6 +142,8 @@ export class UniverseRenderer {
     if (frame.layers.showTrails && rev.trailsAlpha > 0.01) {
       renderOrbitTrails(ctx, camera, frame.bodies, frame.trailLength, rev.trailsAlpha)
     }
+
+    if (frame.narrative) renderAtlasNarrative(ctx,camera,frame.bodies,frame.narrative,frame.timeSec)
 
     // Layer 3: Celestial bodies ordered minor -> primary -> hovered -> selected
     const drawOrder = [...frame.bodies].sort((a, b) => {

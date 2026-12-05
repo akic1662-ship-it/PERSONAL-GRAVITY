@@ -2,7 +2,7 @@ import { calculateRelationship, type Connection, type Invitation, type PairSnaps
 
 export interface OwnedInvitation { invitation: Invitation; manageToken: string }
 
-const prefix = 'pg_pairing_v1_'
+const prefix = 'pg_atlas21_pairing_'
 const root = `${(import.meta.env.VITE_PAIRING_API_ORIGIN ?? '').replace(/\/$/, '')}/api/invitations`
 export const validInvitationId = (value: string) => /^[\w-]{24}$/.test(value)
 const invitationPath = (id: string) => `/${encodeURIComponent(id)}`
@@ -71,3 +71,6 @@ export function submitPairing(invitation: Invitation, nickname: string, snapshot
   return request<Connection>(invitationPath(invitation.invitationId) + '/participant', 'POST',
     participantToken(invitation.invitationId, true), { nickname, snapshot, consent: true, relationship })
 }
+
+export const revokeOwnedInvitation = (owned: OwnedInvitation) =>
+  request(invitationPath(owned.invitation.invitationId), 'DELETE', owned.manageToken)

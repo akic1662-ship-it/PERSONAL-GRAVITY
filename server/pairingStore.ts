@@ -2,8 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { isDeepStrictEqual } from 'node:util'
 import { dirname } from 'node:path'
-import { GRAVITY_ORDER_V3 } from '../src/data/gravityScoringMatrixV3'
-import type { GravityId } from '../src/data/questionBankV3'
+import { PULLS as GRAVITY_ORDER, type Pull as GravityId } from '../src/data/psychology/model'
 import { calculateRelationship, compatiblePair, type Connection, type Invitation, type PairSnapshot, type ParticipantRemoval, type ParticipantState } from '../src/engine/profile/pairing'
 
 export class PairingError extends Error {
@@ -32,23 +31,24 @@ function exactObject(value: unknown, keys: readonly string[]): Record<string, un
 }
 
 export function readPairSnapshot(raw: unknown): PairSnapshot {
-  const r = exactObject(raw, ['questionBankVersion', 'scoringVersion', 'portraitVersion', 'distribution', 'ideal', 'actual', 'priority', 'protection'])
-  const distribution = exactObject(r.distribution, GRAVITY_ORDER_V3)
+  const r = exactObject(raw, ['schema', 'pairingVersion', 'questionBankVersion', 'scoringVersion', 'portraitVersion', 'distribution', 'ideal', 'actual', 'priority', 'protection'])
+  const distribution = exactObject(r.distribution, GRAVITY_ORDER)
   const out = {} as Record<GravityId, number>
-  for (const key of GRAVITY_ORDER_V3) {
+  for (const key of GRAVITY_ORDER) {
     const n = distribution[key]
     if (typeof n !== 'number' || !Number.isFinite(n) || n < 0 || n > 100) throw new PairingError(400, '七维分数无效。')
     out[key] = n
   }
   if (Math.abs(Object.values(out).reduce((a, b) => a + b, 0) - 100) > 0.000001) throw new PairingError(400, '七维分数合计应为 100。')
   function pull(value: unknown): GravityId {
-    if (!GRAVITY_ORDER_V3.includes(value as GravityId)) throw new PairingError(400, '引力信号无效。')
+    if (!GRAVITY_ORDER.includes(value as GravityId)) throw new PairingError(400, '引力信号无效。')
     return value as GravityId
   }
   if (typeof r.questionBankVersion !== 'string' || typeof r.scoringVersion !== 'string' || typeof r.portraitVersion !== 'string') {
     throw new PairingError(400, '版本字段无效。')
   }
   const snapshot: PairSnapshot = {
+    schema: typeof r.schema === 'string' ? r.schema : '', pairingVersion: typeof r.pairingVersion === 'string' ? r.pairingVersion : '',
     questionBankVersion: r.questionBankVersion, scoringVersion: r.scoringVersion,
     portraitVersion: r.portraitVersion, distribution: out,
     ideal: pull(r.ideal), priority: pull(r.priority), protection: pull(r.protection),
@@ -99,7 +99,7 @@ export class PairingStore {
         }
       }
     }
-    return rows
+    return rows.filter(invite => compatiblePair(invite.snapshot, invite.snapshot) && !removed[`${invite.invitationId}:*`])
   }
 
   private write(rows: StoredInvitation[]): void {
@@ -117,7 +117,7 @@ export class PairingStore {
   }
 
   private visible(invite: StoredInvitation, connection: Connection): Connection {
-    if (connection.relationship.modelVersion === '1.1') return connection
+    if (connection.relationship.modelVersion === '4.0') return connection
     // Legacy records keep their ID, timestamp and persisted fields.
     return { ...connection, relationship: calculateRelationship(invite.snapshot, connection.snapshot) }
   }
@@ -141,6 +141,14 @@ export class PairingStore {
       throw new PairingError(403, '没有这份邀请的管理权限。')
     }
     return result
+  }
+
+  revokeInvitation(invitationId:string,token:string):void {
+    const {rows,invite}=this.authorized(invitationId,token)
+    const ledger=this.ledger()
+    ledger[`${invitationId}:*`]='withdrawn'
+    persistJson(this.ledgerPath,ledger)
+    this.write(rows.filter(row=>row.invitationId!==invite.invitationId))
   }
 
   create(input: unknown) {

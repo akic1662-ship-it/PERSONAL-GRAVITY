@@ -1,29 +1,16 @@
+import { BODY_FOR_PULL } from '../../data/assetSlots'
+import { atlasVisualProfile } from '../../engines/atlas/visual'
+import type { V4PortraitResult } from '../../engines/atlas/portraitEngine'
 import { GRAVITY_DEFINITIONS_V4 } from '../../data/gravityDefinitionsV4'
 import { COSMIC_SIGNATURE_COPY_V4 } from '../../data/cosmicSignatureCopyV4'
-import { personalTracks } from '../../data/personalLyricLibrary'
-import { displayTrackText } from '../profile/lyricSelectionV4'
-import type { PortraitResultV4 } from '../profile/innerPortraitMatcher'
 import { bindPortraitV4ToUniverse, presentV4UniverseBodies } from '../profile/universeBindingV4'
 import { PHYSICS_LIMITS } from '../../data/celestialBodies'
-import { GRAVITY_LABEL_COPY } from '../../data/profileCopyLibrary'
-import { DIMENSION_KEY_TO_ID } from '../../data/questionBank'
-import { fundamentalPulls } from '../../data/questionBankV3'
-import type { PortraitResult } from '../../types/portraitV3'
 import { generateUniverse } from '../generator/universeGenerator'
-import { bindPortraitV3ToUniverse, presentV3UniverseBodies, V3_BODY_FOR_PULL } from '../profile/universeBindingV3'
-import type { PersonalGravityResult } from '../../types/profile'
-import type { PublicShareSnapshot } from '../../types/share'
 import type { CelestialBody, CelestialBodyId } from '../../types/universe'
 import { createSeededRandom } from '../generator/seedRandom'
 import { CameraController } from '../interaction/cameraController'
 import { computeAccelerations } from '../physics/gravity'
 import { stepVelocityVerlet } from '../physics/integrator'
-import {
-  bindPublicShareSnapshotToUniverseConfig,
-  bindResultToUniverseConfig,
-  generateUniverseFromResult,
-  generateUniverseFromShareSnapshot,
-} from '../profile/universeBinding'
 import { renderCelestialBody } from './bodyRenderer'
 import { renderCosmicTopologyAndOrbits } from './cosmicTopologyRenderer'
 import { hexToRgba, renderGravitationalField } from './fieldRenderer'
@@ -386,11 +373,7 @@ function renderPosterCosmicAtmosphere(
   }
 }
 
-export type PosterSource =
-  | { kind: 'result'; result: PersonalGravityResult }
-  | { kind: 'snapshot'; snapshot: PublicShareSnapshot }
-  | { kind: 'v3'; result: PortraitResult }
-  | { kind: 'v4'; result: PortraitResultV4 }
+export type PosterSource = { kind: 'atlas'; result: V4PortraitResult }
 
 interface PosterPull {
   role: string
@@ -400,79 +383,32 @@ interface PosterPull {
 }
 
 function posterContent(source: PosterSource) {
-  if (source.kind === 'v4') {
-    const { result } = source
-    const bound = bindPortraitV4ToUniverse(result)
-    const generated = generateUniverse(bound.simulationParams, bound.gravityProfileInput)
-    presentV4UniverseBodies(generated.bodies, result)
-    const signatureCopy = result.cosmicSignature ? COSMIC_SIGNATURE_COPY_V4[result.cosmicSignature] : null
-    const selected = result.cosmicSignature ? personalTracks(result.cosmicSignature).find(song => song.lyricId === result.selectedLyricId) : null
-    const pullCards: PosterPull[] = [result.primaryPull, result.secondaryPull, result.thirdPull].map((pull, index) => ({
-      role: ['PRIMARY PULL', 'SECONDARY PULL', 'THIRD PULL'][index]!,
-      dimId: V3_BODY_FOR_PULL[pull],
-      label: { nameZh: GRAVITY_DEFINITIONS_V4[pull].name, displayCode: pull, nameEn: GRAVITY_DEFINITIONS_V4[pull].english },
-      scorePct: result.gravityProfile[pull],
-    }))
-    return {
-      version: result.portraitVersion, cosmicId: bound.cosmicId,
-      signature: { id: bound.signatureId.toLowerCase(), name: signatureCopy?.[0] ?? 'INNER PORTRAIT', subtitle: signatureCopy?.[1] ?? '你的个人引力画像', declaration: '' },
-      statement: result.personalStatement, relationshipTitle: '',
-      shareDescription: result.fivePortraitModules.centerOfGravity.body,
-      closingQuote: selected ? displayTrackText(selected) : result.fivePortraitModules.nextTrajectory.headline,
-      bound, generated, pullCards, identityLabel: 'PERSONAL GRAVITY V4',
-    }
-  }
-
-  if (source.kind === 'v3') {
-    const result = source.result
-    const bound = bindPortraitV3ToUniverse(result)
-    const generated = generateUniverse(bound.simulationParams, bound.gravityProfileInput)
-    presentV3UniverseBodies(generated.bodies, result)
-    const pullCards: PosterPull[] = [result.primaryPull, result.secondaryPull, result.thirdPull].map((pull, index) => ({
-      role: result.dualCore && index < 2 ? 'CLOSEST PULLS' : ['PRIMARY PULL', 'SECONDARY PULL', 'THIRD PULL'][index]!,
-      dimId: V3_BODY_FOR_PULL[pull],
-      label: { nameZh: fundamentalPulls[pull].nameZh, displayCode: pull, nameEn: fundamentalPulls[pull].nameEn },
-      scorePct: result.gravityProfile[pull],
-    }))
-    return {
-      version: result.version, cosmicId: bound.cosmicId,
-      signature: { id: 'many_body_theory', name: 'INNER PORTRAIT', subtitle: '你的个人引力画像', declaration: '' } as const,
-      statement: result.personalStatement,
-      relationshipTitle: '',
-      shareDescription: result.portrait.centerOfGravity.description,
-      closingQuote: result.portrait.nextTrajectory.description.split('。')[0] + '。',
-      bound, generated, pullCards, identityLabel: 'PERSONAL GRAVITY V3',
-    }
-  }
-
-  const isSnapshot = source.kind === 'snapshot'
-  const gravityLabels = isSnapshot ? source.snapshot.gravityLabels : source.result.gravityLabels
-  const gravityProfile = isSnapshot ? source.snapshot.gravityProfile : source.result.gravityProfile
-  const pullCards: PosterPull[] = (['primary', 'secondary', 'hidden'] as const).map((key) => {
-    const dimKey = gravityLabels[key]
-    const dimId = DIMENSION_KEY_TO_ID[dimKey]
-    return { role: { primary: '核心主引力', secondary: '次级引力', hidden: '潜流引力' }[key], dimId, label: GRAVITY_LABEL_COPY[dimId], scorePct: gravityProfile?.[dimKey] ?? null }
-  })
+  const { result } = source
+  const visual = atlasVisualProfile(result)
+  const bound = bindPortraitV4ToUniverse(visual)
+  const generated = generateUniverse(bound.simulationParams, bound.gravityProfileInput)
+  presentV4UniverseBodies(generated.bodies, visual)
+  const copy = COSMIC_SIGNATURE_COPY_V4[result.cosmicSignature]
+  const pullCards: PosterPull[] = [result.primaryPull, result.secondaryPull, result.thirdPull].map((pull,index)=>({
+    role:['PRIMARY PULL','SECONDARY PULL','THIRD PULL'][index]!,dimId:BODY_FOR_PULL[pull],
+    label:{nameZh:GRAVITY_DEFINITIONS_V4[pull].name,displayCode:pull,nameEn:GRAVITY_DEFINITIONS_V4[pull].english},
+    scorePct:result.gravityProfile[pull],
+  }))
   return {
-    version: isSnapshot ? source.snapshot.version : source.result.version,
-    cosmicId: isSnapshot ? source.snapshot.cosmicId : source.result.share.cosmicId,
-    signature: isSnapshot ? source.snapshot.signature : source.result.signature,
-    statement: isSnapshot ? source.snapshot.portrait.statement : source.result.gravityPortrait?.statement,
-    relationshipTitle: isSnapshot ? source.snapshot.portrait.relationshipTitle : source.result.insights.relationshipTitle,
-    shareDescription: isSnapshot ? source.snapshot.portrait.shareDescription : source.result.share.description,
-    closingQuote: isSnapshot ? source.snapshot.portrait.closing : source.result.gravityPortrait?.futureDeclaration ?? source.result.portrait.closing,
-    bound: isSnapshot ? bindPublicShareSnapshotToUniverseConfig(source.snapshot) : bindResultToUniverseConfig(source.result),
-    generated: isSnapshot ? generateUniverseFromShareSnapshot(source.snapshot) : generateUniverseFromResult(source.result),
-    pullCards, identityLabel: 'COSMIC SIGNATURE',
+    version:result.portraitVersion,cosmicId:result.cosmicId,
+    signature:{id:result.cosmicSignature.toLowerCase(),name:copy[0],subtitle:copy[1],declaration:copy[2]},
+    statement:result.personalStatement,relationshipTitle:'',
+    shareDescription:result.portraitModules.find(m=>m.moduleId==='coreGravity')!.body,
+    closingQuote:result.portraitModules.find(m=>m.moduleId==='nextTrajectory')!.title,
+    bound,generated,pullCards,identityLabel:'AN ATLAS OF YOUR INNER UNIVERSE',
   }
 }
 
 /** Render an immutable 1080 × 1920 archive with the existing universe and poster renderers. */
 export async function renderPersonalGravityPoster(
-  input: PersonalGravityResult | PosterSource,
+  source: PosterSource,
 ): Promise<HTMLCanvasElement> {
   await waitForFontsWithTimeout(FONT_READY_TIMEOUT_MS)
-  const source: PosterSource = 'kind' in input ? input : { kind: 'result', result: input }
   const {
     version, cosmicId, signature, statement, relationshipTitle, shareDescription,
     closingQuote, bound, generated, pullCards, identityLabel,
@@ -705,11 +641,14 @@ export async function renderPersonalGravityPoster(
 
     ctx.fillStyle = 'rgba(234, 231, 224, 0.56)'
     ctx.font = `400 13.5px ${monoFont}`
-    const subText =
-      scorePct !== null
-        ? `${label.displayCode} · ${label.nameEn} · ${scorePct.toFixed(1)}%`
-        : `${label.displayCode} · ${label.nameEn}`
-    ctx.fillText(subText, cardX + 18, pullsY + 104, colW - 32)
+    const scoreText = scorePct === null ? '' : `${scorePct.toFixed(1)}%`
+    const scoreWidth = scoreText ? ctx.measureText(scoreText).width + 12 : 0
+    ctx.fillText(label.nameEn, cardX + 18, pullsY + 104, colW - 36 - scoreWidth)
+    if (scoreText) {
+      ctx.textAlign = 'right'
+      ctx.fillText(scoreText, cardX + colW - 18, pullsY + 104)
+      ctx.textAlign = 'left'
+    }
   }
 
   // 6. Personalized 50–90 Char Portrait with Kinsoku Punctuation Rules (M6-04)

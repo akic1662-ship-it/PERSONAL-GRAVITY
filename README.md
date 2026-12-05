@@ -1,4 +1,8 @@
-# PERSONAL GRAVITY · M1 Universe Playground
+# PERSONAL GRAVITY · AN ATLAS OF YOUR INNER UNIVERSE
+
+当前唯一题库是 [Atlas V4 的 21 题 / 84 个选项](src/data/questionnaire/questionBankV4.ts)。单人与双人共用，版本为 4.0，数据结构标识为 personal-gravity-atlas-21。
+
+运行 npm run dev，验证 npm test、npm run build 和 npm run test:pairing。实现、截图、示例和清理记录见 [Atlas 交付说明](docs/atlas/README.md)。
 
 An experimental scientific digital art instrument combining 2D N-body gravitational simulation, GPU-accelerated PixiJS v8 WebGL particle layers, a custom WebGL2 GLSL Gravitational Lensing shader, and a restrained dark-observatory observation interface.
 

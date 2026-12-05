@@ -1,20 +1,22 @@
+import { cleanAtlasStores } from './atlasCleanup'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { createServer as createHttpsServer } from 'node:https'
 import { readFileSync } from 'node:fs'
 import { isAbsolute, resolve } from 'node:path'
 import { PairingError, PairingStore } from './pairingStore'
-import { FileShareStore } from './shareStore'
 
 const PORT = Number(process.env.SHARE_PORT || 8787)
 const HOST = process.env.SHARE_HOST || '127.0.0.1'
 const DATA_PATH = resolve(process.cwd(), process.env.SHARE_STORE_PATH || 'server/data/shares.json')
 const MAX_BODY_BYTES = 32 * 1024 // 32 KB ceiling
 
-const store = new FileShareStore(DATA_PATH)
 const PAIRING_PATH = resolve(process.cwd(), process.env.PAIRING_STORE_PATH || 'server/data/pairing.json')
-const pairing = new PairingStore(PAIRING_PATH, process.env.PAIRING_REMOVALS_PATH)
+const REMOVALS_PATH = process.env.PAIRING_REMOVALS_PATH || PAIRING_PATH + '.removals'
 const tlsCert = process.env.SHARE_TLS_CERT_FILE
 const tlsKey = process.env.SHARE_TLS_KEY_FILE
+if (process.env.NODE_ENV === 'production') checkProductionConfiguration()
+cleanAtlasStores(DATA_PATH, PAIRING_PATH, REMOVALS_PATH)
+const pairing = new PairingStore(PAIRING_PATH, REMOVALS_PATH)
 
 function checkProductionConfiguration(): void {
   if (!tlsCert || !tlsKey) throw new Error('Production requires TLS certificate and private key files.')
@@ -94,7 +96,7 @@ function extractBearerToken(req: IncomingMessage): string {
   return ''
 }
 
-export function createShareHttpServer(shareStore: FileShareStore = store, pairStore: PairingStore = pairing) {
+export function createShareHttpServer(pairStore: PairingStore = pairing) {
   const limit = requestLimiter()
   async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
@@ -140,6 +142,11 @@ export function createShareHttpServer(shareStore: FileShareStore = store, pairSt
           const route = match[2]
           const relationshipId = match[3]
           const token = extractBearerToken(req)
+          if (method === 'DELETE' && !route) {
+            pairStore.revokeInvitation(invitationId, token)
+            sendJson(res, 200, { ok: true })
+            return
+          }
           if (method === 'GET' && !route) {
             sendJson(res, 200, pairStore.get(invitationId))
             return
@@ -181,63 +188,17 @@ export function createShareHttpServer(shareStore: FileShareStore = store, pairSt
 
       // Health check
       if (method === 'GET' && path === '/api/health') {
-        sendJson(res, 200, { ok: true, service: 'personal-gravity-share-api', version: '1.0' })
+        sendJson(res, 200, { ok: true, service: 'personal-gravity-share-api', version: '4.0' })
         return
       }
 
-      // POST /api/shares — Create sanitized public share snapshot
-      if (method === 'POST' && path === '/api/shares') {
-        const body = (await readJsonBody(req)) as Record<string, unknown>
-        const snapshot = body?.snapshot
-        const created = shareStore.createShare(snapshot)
-        sendJson(res, 201, created)
-        return
-      }
-
-      // GET /api/shares/:shareId — Retrieve active public snapshot (410 if revoked, 404 if unknown)
-      const getMatch = path.match(/^\/api\/shares\/([A-Za-z0-9_-]{12,64})$/)
-      if (method === 'GET' && getMatch) {
-        const shareId = getMatch[1]!
-        const result = shareStore.getPublicShare(shareId)
-        if (result.kind === 'not_found') {
-          sendJson(res, 404, { error: 'SHARE_NOT_FOUND' })
-          return
-        }
-        if (result.kind === 'revoked') {
-          sendJson(res, 410, {
-            error: 'SHARE_REVOKED',
-            shareId: result.shareId,
-            revokedAt: result.revokedAt,
-          })
-          return
-        }
-        sendJson(res, 200, result.record)
-        return
-      }
-
-      // POST /api/shares/:shareId/revoke — Authenticated revocation via Bearer manageToken
-      const revokeMatch = path.match(/^\/api\/shares\/([A-Za-z0-9_-]{12,64})\/revoke$/)
-      if (method === 'POST' && revokeMatch) {
-        const shareId = revokeMatch[1]!
-        const bearer = extractBearerToken(req)
-        if (!bearer) {
-          sendJson(res, 401, { error: 'MISSING_MANAGE_TOKEN' })
-          return
-        }
-        const revoked = shareStore.revokeShare(shareId, bearer)
-        if (revoked.kind === 'not_found') {
-          sendJson(res, 404, { error: 'SHARE_NOT_FOUND' })
-          return
-        }
-        if (revoked.kind === 'unauthorized') {
-          sendJson(res, 403, { error: 'INVALID_MANAGE_TOKEN' })
-          return
-        }
-        sendJson(res, 200, revoked.record)
+      if (path === '/api/shares' || path.startsWith('/api/shares/')) {
+        sendJson(res, 410, { error: '旧版分享已失效，请完成 Atlas V4 探索并导出新海报。' })
         return
       }
 
       sendJson(res, 404, { error: 'ROUTE_NOT_FOUND' })
+
     } catch (err) {
       if (err instanceof PairingError) {
         sendJson(res, err.status, { error: err.message })
@@ -267,7 +228,7 @@ const isDirectRun =
 
 if (isDirectRun) {
   if (process.env.NODE_ENV === 'production') checkProductionConfiguration()
-  const server = createShareHttpServer(store)
+  const server = createShareHttpServer()
   server.listen(PORT, HOST, () => {
     const address = server.address()
     const port = typeof address === 'object' && address ? address.port : PORT

@@ -1,14 +1,17 @@
-import { GRAVITY_ORDER_V3 } from '../../data/gravityScoringMatrixV3'
-import { fundamentalPulls, questionBankVersion, type GravityId } from '../../data/questionBankV3'
-import type { GravityDistributionV3, PortraitResult } from '../../types/portraitV3'
+import { ATLAS_SCHEMA } from '../../data/psychology/model'
+import { PULLS as GRAVITY_ORDER, type Pull as GravityId } from '../../data/psychology/model'
+import { GRAVITY_DEFINITIONS as fundamentalPulls } from '../../data/gravityDefinitions'
+import type { GravityDistribution as GravityDistribution } from '../../data/gravityTypes'
 
-export const PAIR_VERSIONS = { questionBankVersion, scoringVersion: '1.0', portraitVersion: '3.0' } as const
+export const PAIR_VERSIONS = { schema: ATLAS_SCHEMA, questionBankVersion: '4.0', scoringVersion: '4.0', portraitVersion: '4.0', pairingVersion: '4.0' } as const
 
 export interface PairSnapshot {
+  schema: string
+  pairingVersion: string
   questionBankVersion: string
   scoringVersion: string
   portraitVersion: string
-  distribution: GravityDistributionV3
+  distribution: GravityDistribution
   ideal: GravityId
   priority: GravityId
   protection: GravityId
@@ -19,7 +22,7 @@ export type PairStyle = 'ROMANTIC' | 'FRIENDSHIP' | 'CREATIVE'
 export const PAIR_STYLES: readonly PairStyle[] = ['ROMANTIC', 'FRIENDSHIP', 'CREATIVE']
 
 export interface Relationship {
-  modelVersion: '1.1'
+  modelVersion: '4.0'
   index: number
   type: '同频共振' | '互补双星' | '双向牵引' | '交会轨道'
   metrics: { resonance: number; complement: number; tension: number; sharedOrbit: number }
@@ -48,17 +51,6 @@ export interface Connection {
 
 export interface ParticipantState { connection: Connection | null; removal: ParticipantRemoval | null }
 
-export function toPairSnapshot(result: PortraitResult): PairSnapshot {
-  return {
-    ...PAIR_VERSIONS,
-    distribution: { ...result.gravityProfile },
-    ideal: result.idealProfile.pull,
-    priority: result.priorityProfile.pull,
-    protection: result.protectionProfile.pull,
-    actual: result.actualOrbitProfile?.pull ?? null,
-  }
-}
-
 export function compatiblePair(a: PairSnapshot, b: PairSnapshot): boolean {
   return Object.entries(PAIR_VERSIONS).every(([key, value]) => {
     const field = key as keyof typeof PAIR_VERSIONS
@@ -69,9 +61,9 @@ export function compatiblePair(a: PairSnapshot, b: PairSnapshot): boolean {
 export function calculateRelationship(a: PairSnapshot, b: PairSnapshot): Relationship {
   if (!compatiblePair(a, b)) throw new Error('题库、评分或画像版本不兼容，暂时无法配对。')
   const rank = (get: (id: GravityId) => number) =>
-    [...GRAVITY_ORDER_V3].sort((x, y) => get(y) - get(x))[0]!
+    [...GRAVITY_ORDER].sort((x, y) => get(y) - get(x))[0]!
   const overlap = (id: GravityId) => Math.min(a.distribution[id], b.distribution[id])
-  const resonance = Math.round(GRAVITY_ORDER_V3.reduce((sum, id) => sum + overlap(id), 0))
+  const resonance = Math.round(GRAVITY_ORDER.reduce((sum, id) => sum + overlap(id), 0))
   const sameIdeal = a.ideal === b.ideal
   const samePriority = a.priority === b.priority
   const bothActual = a.actual !== null && b.actual !== null
@@ -88,7 +80,7 @@ export function calculateRelationship(a: PairSnapshot, b: PairSnapshot): Relatio
     const strongest = rank(score)
     return {
       strongest: score(strongest) > 0 ? strongest : null,
-      score: GRAVITY_ORDER_V3.reduce((sum, pull) => sum + score(pull), 0),
+      score: GRAVITY_ORDER.reduce((sum, pull) => sum + score(pull), 0),
     }
   }
   const fromA = support(a, b)
@@ -102,7 +94,7 @@ export function calculateRelationship(a: PairSnapshot, b: PairSnapshot): Relatio
   const sharedOrbit = Math.round((Number(sameIdeal) + Number(samePriority) + Number(sameActual)) / (bothActual ? 3 : 2) * 100)
   const index = Math.round(resonance * 0.4 + complement * 0.2 + sharedOrbit * 0.3 + (100 - tension) * 0.1)
   const type = resonance >= 65 ? '同频共振' : complement >= 50 ? '互补双星' : tension >= 67 ? '双向牵引' : '交会轨道'
-  return { modelVersion: '1.1', index, type, metrics: { resonance, complement, tension, sharedOrbit },
+  return { modelVersion: '4.0', index, type, metrics: { resonance, complement, tension, sharedOrbit },
     resonancePull: rank(overlap), complements: [fromA.strongest, fromB.strongest],
     sharedPull: sameIdeal ? a.ideal : samePriority ? a.priority : sameActual ? a.actual : null, tensions }
 }

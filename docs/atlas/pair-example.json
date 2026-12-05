@@ -1,0 +1,63 @@
+{
+  "a": {
+    "schema": "personal-gravity-atlas-21",
+    "pairingVersion": "4.0",
+    "questionBankVersion": "4.0",
+    "scoringVersion": "4.0",
+    "portraitVersion": "4.0",
+    "distribution": {
+      "AU": 0,
+      "CO": 19.607843137254903,
+      "MA": 19.607843137254903,
+      "SE": 25.49019607843137,
+      "EX": 23.52941176470588,
+      "RE": 5.88235294117647,
+      "CT": 5.88235294117647
+    },
+    "ideal": "SE",
+    "priority": "SE",
+    "protection": "SE",
+    "actual": "CO"
+  },
+  "b": {
+    "schema": "personal-gravity-atlas-21",
+    "pairingVersion": "4.0",
+    "questionBankVersion": "4.0",
+    "scoringVersion": "4.0",
+    "portraitVersion": "4.0",
+    "distribution": {
+      "AU": 7.8431372549019605,
+      "CO": 11.76470588235294,
+      "MA": 23.52941176470588,
+      "SE": 21.568627450980394,
+      "EX": 11.76470588235294,
+      "RE": 11.76470588235294,
+      "CT": 11.76470588235294
+    },
+    "ideal": "CO",
+    "priority": "SE",
+    "protection": "SE",
+    "actual": "MA"
+  },
+  "relationship": {
+    "modelVersion": "4.0",
+    "index": 44,
+    "type": "同频共振",
+    "metrics": {
+      "resonance": 76,
+      "complement": 4,
+      "tension": 67,
+      "sharedOrbit": 33
+    },
+    "resonancePull": "SE",
+    "complements": [
+      "CO",
+      null
+    ],
+    "sharedPull": "SE",
+    "tensions": [
+      "双方期待的未来方向不同。",
+      "双方近三十天的主要投入不同。"
+    ]
+  }
+}

@@ -155,7 +155,7 @@ function go(target: EditorialNavTarget): void {
         >
           <span class="m-num">02</span>
           <span class="m-label">TAKE TEST</span>
-          <span class="m-zh">九题引力探索</span>
+          <span class="m-zh">21 题引力探索</span>
         </button>
         <button
           type="button"

@@ -1,3 +1,5 @@
+> 历史设计记录。当前产品统一使用 [Atlas V4 的 21 题系统](atlas/README.md)。
+
 # M7 · Gravity Portrait System
 
 题库 V2 共九道单选题。评分、八种宇宙结构分类、宇宙生成与动态渲染沿用原引擎。画像由 `GravityPortraitEngine.generate` 同步生成。宇宙称号提供视觉身份，画像规则不从称号反推行为或价值。

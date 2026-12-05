@@ -1,3 +1,5 @@
+> 历史设计记录。当前产品统一使用 [Atlas V4 的 21 题系统](atlas/README.md)。
+
 # QUESTION BANK V3.0 CANDIDATE
 
 **REAL LIFE. HIDDEN FORCES.** 从熟悉的生活场景中，发现那些真正牵引你的力量。
