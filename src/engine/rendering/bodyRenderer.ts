@@ -306,21 +306,28 @@ export function renderBodyLabels(
   ctx.globalAlpha = Math.max(0, Math.min(1, alphaScale))
 
   const zhFontPrimary = isCompactViewport
+    ? '500 13px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    : '500 14.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+  const zhFontSecondary = isCompactViewport
     ? '500 11.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
     : '500 12.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
-  const zhFontSecondary = isCompactViewport
-    ? '400 10.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
-    : '400 11px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
   const zhFontPeripheral = isCompactViewport
-    ? '400 9.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
-    : '400 10px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    ? '400 10.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
+    : '400 11.5px "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", sans-serif'
 
   const anySelected = bodies.some((b) => b.selected)
+  const isZoomFar = zoom < 0.56
+  const isZoomNear = zoom >= 1.25
 
   for (let i = 0; i < bodies.length; i++) {
     const body = bodies[i]!
     const isActive = body.selected || body.hovered
     if (!showLabels && !isActive) continue
+
+    const isPrimary = body.hierarchyRank === 0
+    const isSecondary = body.hierarchyRank === 1 || body.hierarchyRank === 2
+    // Zoom LOD: far view keeps only key anchors + active body to preserve negative space
+    if (isZoomFar && !isPrimary && !isSecondary && !isActive) continue
 
     const slot = cache.slots.get(body.id)
     if (!slot) continue
@@ -330,11 +337,9 @@ export function renderBodyLabels(
     if (pos.x < -90 || pos.x > width + 90 || pos.y < -90 || pos.y > height + 90) continue
 
     const screenR = Math.max(5, body.radius * zoom)
-    const isPrimary = body.hierarchyRank === 0
-    const isSecondary = body.hierarchyRank === 1 || body.hierarchyRank === 2
-    const focusDim = anySelected && !isActive ? 0.34 : 1
+    const focusDim = anySelected && !isActive ? 0.32 : 1
     const labelText = body.nameZh
-    const showSub = isPrimary || isActive
+    const showSub = isActive || (isPrimary && isZoomNear)
 
     const anchorX = pos.x + slot.relAnchorX
     const anchorY = pos.y + slot.relAnchorY
@@ -342,41 +347,43 @@ export function renderBodyLabels(
     const dy = slot.relAnchorY
     const dist = Math.hypot(dx, dy)
 
-    // Fine scientific leader hairline connecting body rim to fixed label anchor
-    if (dist > screenR + 4) {
-      const startX = pos.x + (dx / dist) * (screenR + 4)
-      const startY = pos.y + (dy / dist) * (screenR + 4)
+    // Gossamer-thin soft fade hairline (no hard CAD elbow or dot)
+    if (dist > screenR + 6) {
+      const startX = pos.x + (dx / dist) * (screenR + 6)
+      const startY = pos.y + (dy / dist) * (screenR + 6)
       const endX = slot.align === 'left' ? anchorX - 4 : anchorX + 4
-      const lineBaseAlpha = isActive ? 0.62 : isPrimary ? 0.32 : isSecondary ? 0.2 : 0.11
+      const lineBaseAlpha = isActive ? 0.42 : isPrimary ? 0.20 : 0.10
+      let strokeStyle: string | CanvasGradient = hexToRgba(body.visual.coreColor, lineBaseAlpha * 0.65 * focusDim)
+      if (typeof ctx.createLinearGradient === 'function') {
+        const lineGrad = ctx.createLinearGradient(startX, startY, endX, anchorY)
+        lineGrad.addColorStop(0, hexToRgba(body.visual.coreColor, 0.02))
+        lineGrad.addColorStop(0.5, hexToRgba(body.visual.coreColor, lineBaseAlpha * focusDim))
+        lineGrad.addColorStop(1, hexToRgba(body.visual.coreColor, lineBaseAlpha * 0.4 * focusDim))
+        strokeStyle = lineGrad
+      }
       ctx.beginPath()
       ctx.moveTo(startX, startY)
       ctx.lineTo(endX, anchorY)
-      ctx.strokeStyle = hexToRgba(body.visual.coreColor, lineBaseAlpha * focusDim)
-      ctx.lineWidth = isActive ? 0.85 : 0.6
+      ctx.strokeStyle = strokeStyle
+      ctx.lineWidth = isActive ? 0.75 : 0.5
       ctx.stroke()
-
-      // Subtle anchor dot at rim origin
-      ctx.fillStyle = hexToRgba(
-        body.visual.coreColor,
-        (isActive ? 0.84 : isPrimary ? 0.42 : 0.22) * focusDim,
-      )
-      ctx.beginPath()
-      ctx.arc(startX, startY, isActive ? 1.6 : 1.2, 0, Math.PI * 2)
-      ctx.fill()
     }
 
     const textX = slot.align === 'left' ? anchorX + 4 : anchorX - 4
+
     ctx.textAlign = slot.align
     ctx.textBaseline = 'middle'
     ctx.font = isActive || isPrimary ? zhFontPrimary : isSecondary ? zhFontSecondary : zhFontPeripheral
-    const textBaseAlpha = isActive ? 0.98 : isPrimary ? 0.94 : isSecondary ? 0.72 : 0.4
-    ctx.fillStyle = hexToRgba(body.visual.coreColor, textBaseAlpha * focusDim)
+    const textBaseAlpha = isActive ? 0.98 : isPrimary ? 0.84 : isSecondary ? 0.66 : 0.48
+    ctx.fillStyle = body.selected
+      ? hexToRgba(body.visual.coreColor, textBaseAlpha * focusDim)
+      : `rgba(245, 239, 242, ${(textBaseAlpha * focusDim).toFixed(3)})`
     ctx.fillText(labelText, textX, anchorY)
 
     if (showSub) {
-      ctx.font = '400 8.5px "IBM Plex Mono", monospace'
-      ctx.fillStyle = `rgba(150, 157, 169, ${(0.62 * focusDim).toFixed(3)})`
-      ctx.fillText(`${body.displayCode} · M ${body.mass.toFixed(0)}`, textX, anchorY + 13)
+      ctx.font = '400 9.5px "IBM Plex Mono", monospace'
+      ctx.fillStyle = `rgba(182, 174, 206, ${((isActive ? 0.78 : 0.56) * focusDim).toFixed(3)})`
+      ctx.fillText(body.nameEn, textX, anchorY + 15)
     }
   }
 

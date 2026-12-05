@@ -296,7 +296,7 @@ function renderFieldGradientTicks(
   options: GravityOptions,
   grid: PotentialGrid,
 ): void {
-  const step = 3
+  const step = 5
   const maxMag = Math.max(1, grid.maxMagnitude)
   const stride = grid.cols + 1
 
@@ -306,8 +306,8 @@ function renderFieldGradientTicks(
     for (let c = 2; c < grid.cols - 1; c += step) {
       const mag = grid.magnitudes[r * stride + c]!
       const norm = mag / maxMag
-      // Only show slope ticks inside meaningful gravitational influence zones
-      if (norm < 0.065 || norm > 0.85) continue
+      // Only show restrained slope ticks in clean mid-field zones
+      if (norm < 0.14 || norm > 0.78) continue
 
       const wx = grid.minX + c * grid.cellW
       const sample = sampleGravitationalField(wx, wy, bodies, options)
@@ -316,15 +316,15 @@ function renderFieldGradientTicks(
       const nx = sample.gx / sample.magnitude
       const ny = sample.gy / sample.magnitude
       const screenPos = camera.worldToScreen(wx, wy)
-      const len = 4 + Math.min(11, norm * 18)
+      const len = 3.5 + Math.min(8, norm * 12)
 
       ctx.moveTo(screenPos.x - nx * len * 0.3, screenPos.y - ny * len * 0.3)
       ctx.lineTo(screenPos.x + nx * len * 0.7, screenPos.y + ny * len * 0.7)
     }
   }
 
-  ctx.strokeStyle = 'rgba(218, 212, 198, 0.16)'
-  ctx.lineWidth = 0.7
+  ctx.strokeStyle = 'rgba(180, 196, 224, 0.075)'
+  ctx.lineWidth = 0.6
   ctx.stroke()
 }
 

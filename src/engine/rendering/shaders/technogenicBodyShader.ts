@@ -161,11 +161,11 @@ void main() {
   float pulseWave = 0.5 + 0.5 * sin(tPulse * pulseFreq * 2.4 + phase);
   float breathe = 0.90 + 0.16 * pulseWave;
 
-  // --- Soft outer atmospheric halo & subtle holographic aura (kept compact so labels stay clear) ---
-  float haloFalloff = exp(-max(0.0, r - 0.86) * 2.65);
-  float outerHalo = haloFalloff * (0.20 + 0.07 * pulseWave + activeBoost * 0.10);
-  vec3 accumCol = mix(shellCol, coreCol, 0.35) * outerHalo;
-  float accumAlpha = outerHalo * 0.65;
+  // --- Soft dreamy outer atmospheric halo & emotional aura ---
+  float haloFalloff = exp(-max(0.0, r - 0.72) * 2.10);
+  float outerHalo = haloFalloff * (0.28 + 0.09 * pulseWave + activeBoost * 0.14);
+  vec3 accumCol = mix(shellCol, coreCol, 0.45) * outerHalo;
+  float accumAlpha = outerHalo * 0.72;
 
   // Localized directed plasma micro-jets for CREATION (bodyType == 2)
   if (abs(bodyType - 2.0) < 0.25 && r > 0.72 && r < 2.38) {
@@ -274,9 +274,9 @@ void main() {
     shellLight += mix(shellCol, accentCol, 0.55) * (fresnel * (0.78 + activeBoost * 0.28));
     shellLight += accentCol * (spec * 0.22 * shellOpacity);
 
-    // Subtle crisp outer refractive silhouette ring at r ≈ 0.985
-    float rimLine = exp(-pow((r - 0.982) / 0.024, 2.0)) * 0.72;
-    shellLight += mix(gridCol, accentCol, 0.45) * rimLine;
+    // Soft misted outer silhouette glow at r ≈ 0.985 (replaces sharp sci-fi rim)
+    float rimLine = exp(-pow((r - 0.982) / 0.042, 2.0)) * 0.34;
+    shellLight += mix(shellCol, accentCol, 0.55) * rimLine;
 
     // =========================================================================
     // LAYER 3 · DIGITAL SURFACE GRID, TOPOGRAPHY & SLOW SCAN WAVE
@@ -356,13 +356,13 @@ void main() {
       topoVal *= (0.35 + 0.65 * frontFade) * detail;
     }
 
-    // Slow continuous Grid Scan wave sweeping smoothly across latitude
-    float scanPos = sin(tScan * 1.15 + phase) * 0.92;
-    float scanBand = exp(-pow((sPos.y - scanPos) / max(scanWidth, 0.04), 2.0));
-    float scanHighlight = scanBand * (0.28 + 0.72 * max(gridVal, topoVal)) * (0.45 + 0.55 * detail);
+    // Slow gentle luminance breath sweeping softly across latitude
+    float scanPos = sin(tScan * 0.85 + phase) * 0.88;
+    float scanBand = exp(-pow((sPos.y - scanPos) / max(scanWidth * 1.8, 0.08), 2.0));
+    float scanHighlight = scanBand * (0.16 + 0.34 * max(gridVal, topoVal)) * (0.45 + 0.55 * detail);
 
-    vec3 surfaceDigital = gridCol * (gridVal * gridOpacity + topoVal * (0.42 + gridOpacity * 0.45));
-    surfaceDigital += mix(gridCol, accentCol, 0.65) * (scanHighlight * 0.78);
+    vec3 surfaceDigital = gridCol * (gridVal * gridOpacity * 0.36 + topoVal * (0.24 + gridOpacity * 0.25));
+    surfaceDigital += mix(gridCol, accentCol, 0.65) * (scanHighlight * 0.35);
 
     // Combine translucent interior + Fresnel shell + digital grid
     vec3 sphereRgb = innerCol + shellLight + surfaceDigital;

@@ -318,68 +318,35 @@ function drawMechanicalRingPass(
       ctx.clip()
     }
 
-    const depthMul = pass === 'back' ? 0.52 : 1.0
+    const depthMul = pass === 'back' ? 0.42 : 0.78
 
-    // Main precision track
+    // Soft gossamer orbital mist arc (replaces harsh mechanical rail)
     ctx.beginPath()
     ctx.ellipse(0, 0, rx, ry, 0, start, end)
-    ctx.strokeStyle = hexToRgba(spec.ringHex, alpha * depthMul)
-    ctx.lineWidth = lw
+    ctx.strokeStyle = hexToRgba(spec.ringHex, alpha * 0.48 * depthMul)
+    ctx.lineWidth = Math.max(0.45, lw * 0.68)
     ctx.stroke()
-
-    // Optional twin parallel vernier rail
-    if (ring.doubleTrack && detail > 0.25) {
-      const gap = Math.max(2.2, rx * 0.065)
-      ctx.beginPath()
-      ctx.ellipse(0, 0, rx - gap, Math.max(1.5, ry - gap * ring.eccentricity), 0, start, end)
-      ctx.strokeStyle = hexToRgba(spec.signalHex, alpha * 0.46 * depthMul)
-      ctx.lineWidth = Math.max(0.45, lw * 0.62)
-      ctx.stroke()
-    }
-
-    // Crisp mechanical end-cap ticks on open ring segments
-    if (!isClosed && detail > 0.22) {
-      const capLen = Math.max(2.2, rx * 0.055)
-      ctx.strokeStyle = hexToRgba(spec.coreHex, alpha * 0.9 * depthMul)
-      ctx.lineWidth = Math.max(0.75, lw * 0.9)
-      for (const ang of [start, end]) {
-        const ca = Math.cos(ang)
-        const sa = Math.sin(ang)
-        ctx.beginPath()
-        ctx.moveTo(ca * (rx - capLen), sa * (ry - capLen * ring.eccentricity))
-        ctx.lineTo(ca * (rx + capLen), sa * (ry + capLen * ring.eccentricity))
-        ctx.stroke()
-      }
-    }
 
     if (pass === 'back' || pass === 'front') {
       ctx.restore()
     }
   }
 
-  // Graduated mechanical scale ticks (gated by LOD so zoomed-out planets stay uncluttered)
-  if (ring.tickCount > 0 && detail > 0.30 && pass !== 'back') {
-    const tickStep = TAU / ring.tickCount
-    const minorLen = Math.max(1.6, rx * 0.036)
-    const majorLen = minorLen * 2.05
-
-    ctx.beginPath()
-    for (let t = 0; t < ring.tickCount; t++) {
+  // Sparse luminous stardust beads along arc (replaces graduated mechanical scale ticks)
+  if (ring.tickCount > 0 && detail > 0.34 && pass !== 'back') {
+    const beadCount = Math.min(8, Math.max(3, Math.round(ring.tickCount / 6)))
+    const tickStep = TAU / beadCount
+    for (let t = 0; t < beadCount; t++) {
       const baseAng = t * tickStep
-      // Check if baseAng falls inside one of the ring's active arcs
       if (!isClosed && !angleInArcs(baseAng, ring.arcs)) continue
       const ang = baseAng + rot
-      const ca = Math.cos(ang)
-      const sa = Math.sin(ang)
-      const isMajor = t % ring.majorTickEvery === 0
-      const len = isMajor ? majorLen : minorLen
-
-      ctx.moveTo(ca * (rx - len * 0.45), sa * (ry - len * 0.45 * ring.eccentricity))
-      ctx.lineTo(ca * (rx + len * 0.65), sa * (ry + len * 0.65 * ring.eccentricity))
+      const bx = Math.cos(ang) * rx
+      const by = Math.sin(ang) * ry
+      ctx.fillStyle = hexToRgba(spec.coreHex, alpha * 0.55 * Math.min(1, (detail - 0.28) * 1.8))
+      ctx.beginPath()
+      ctx.arc(bx, by, 1.05, 0, TAU)
+      ctx.fill()
     }
-    ctx.strokeStyle = hexToRgba(spec.signalHex, alpha * 0.55 * Math.min(1, (detail - 0.25) * 2.0))
-    ctx.lineWidth = Math.max(0.45, lw * 0.58)
-    ctx.stroke()
   }
 
   ctx.restore()

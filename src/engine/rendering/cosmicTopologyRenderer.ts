@@ -250,8 +250,7 @@ function renderPrimaryAndSecondaryOrbitGuides(
     const c = camera.worldToScreen(p0.position.x, p0.position.y)
     const sats = ranked.slice(1)
 
-    // Layer A: Concentric tiered orbital shells scaled to actual satellite radial distances
-    // Density & brightness decay gracefully from center outward
+    // Layer A: Gossamer broken orbital mist arcs (soft, lyrical, non-mechanical)
     for (let i = 0; i < sats.length; i++) {
       const sat = sats[i]!
       const distWorld = Math.hypot(sat.position.x - p0.position.x, sat.position.y - p0.position.y)
@@ -259,44 +258,17 @@ function renderPrimaryAndSecondaryOrbitGuides(
       if (r < 24) continue
       const isInnerTier = i < 2
       const frac = i / Math.max(1, sats.length - 1)
-      const alpha = (isInnerTier ? 0.24 : 0.14) * (1 - frac * 0.42)
+      const alpha = (isInnerTier ? 0.13 : 0.08) * (1 - frac * 0.45)
+      const arcStart = sat.phase + timeSec * 0.012 * (i % 2 === 0 ? 1 : -1)
 
       ctx.beginPath()
-      ctx.arc(c.x, c.y, r, 0, TAU)
-      if (!isInnerTier) ctx.setLineDash([4, 8])
-      else ctx.setLineDash([])
+      ctx.arc(c.x, c.y, r, arcStart, arcStart + Math.PI * (isInnerTier ? 1.35 : 0.95))
+      ctx.setLineDash([2, 6])
       ctx.strokeStyle = hexToRgba(isInnerTier ? p0.visual.coreColor : sat.visual.trailColor, alpha)
-      ctx.lineWidth = isInnerTier ? 0.95 : 0.65
+      ctx.lineWidth = isInnerTier ? 0.72 : 0.55
       ctx.stroke()
     }
     ctx.setLineDash([])
-
-    // Subtle observatory radial azimuth ticks on primary shell (breaks "school solar system" look)
-    const innerR =
-      sats.length > 0
-        ? Math.hypot(sats[0]!.position.x - p0.position.x, sats[0]!.position.y - p0.position.y) * zoom
-        : 130 * zoom
-    const outerR =
-      sats.length > 0
-        ? Math.hypot(
-            sats[sats.length - 1]!.position.x - p0.position.x,
-            sats[sats.length - 1]!.position.y - p0.position.y,
-          ) * zoom
-        : 380 * zoom
-
-    ctx.strokeStyle = hexToRgba(p0.visual.coreColor, 0.12)
-    ctx.lineWidth = 0.65
-    ctx.beginPath()
-    for (let k = 0; k < 8; k++) {
-      const a = (k * TAU) / 8 + timeSec * 0.008
-      const r0 = Math.max(p0.radius * zoom * 1.9, innerR * 0.72)
-      const r1 = outerR * 1.06
-      ctx.moveTo(c.x + Math.cos(a) * r0, c.y + Math.sin(a) * r0)
-      ctx.lineTo(c.x + Math.cos(a) * (r0 + 10), c.y + Math.sin(a) * (r0 + 10))
-      ctx.moveTo(c.x + Math.cos(a) * (r1 - 8), c.y + Math.sin(a) * (r1 - 8))
-      ctx.lineTo(c.x + Math.cos(a) * r1, c.y + Math.sin(a) * r1)
-    }
-    ctx.stroke()
   } else if (signature === 'DOUBLE_GRAVITY') {
     // BINARY SYSTEM / SHARED BARYCENTER / DUAL ORBIT
     const mSum = p0.mass + p1.mass
@@ -901,31 +873,47 @@ function renderGravityParticleStreamlines(
 
     if (ptsX.length < 4) continue
 
-    // Draw smooth curved streamline
+    // Draw smooth curved streamline with graceful distance alpha fade at both ends
+    const x0 = ptsX[0]!
+    const y0 = ptsY[0]!
+    const xEnd = ptsX[ptsX.length - 1]!
+    const yEnd = ptsY[ptsY.length - 1]!
+    const grad = ctx.createLinearGradient(x0, y0, xEnd, yEnd)
+    grad.addColorStop(0, hexToRgba(seed.color, baseAlpha * 0.15))
+    grad.addColorStop(0.35, hexToRgba(seed.color, baseAlpha * 0.95))
+    grad.addColorStop(0.72, hexToRgba(seed.color, baseAlpha * 1.15))
+    grad.addColorStop(1, hexToRgba(seed.color, baseAlpha * 0.12))
+
     ctx.beginPath()
-    ctx.moveTo(ptsX[0]!, ptsY[0]!)
+    ctx.moveTo(x0, y0)
     for (let k = 1; k < ptsX.length - 1; k++) {
       const mx = (ptsX[k]! + ptsX[k + 1]!) * 0.5
       const my = (ptsY[k]! + ptsY[k + 1]!) * 0.5
       ctx.quadraticCurveTo(ptsX[k]!, ptsY[k]!, mx, my)
     }
-    ctx.lineTo(ptsX[ptsX.length - 1]!, ptsY[ptsY.length - 1]!)
-    ctx.strokeStyle = hexToRgba(seed.color, baseAlpha)
-    ctx.lineWidth = 0.72
+    ctx.lineTo(xEnd, yEnd)
+    ctx.strokeStyle = grad
+    ctx.lineWidth = 0.75
     ctx.stroke()
 
-    // Slow directional luminous particle pulse gliding smoothly along the gravity streamline
-    const pulseT = ((timeSec * 0.14 + sIdx * 0.173) % 1) * (ptsX.length - 2)
-    const pIdx = Math.floor(pulseT)
-    const frac = pulseT - pIdx
-    const px = ptsX[pIdx]! + (ptsX[pIdx + 1]! - ptsX[pIdx]!) * frac
-    const py = ptsY[pIdx]! + (ptsY[pIdx + 1]! - ptsY[pIdx]!) * frac
-    const env = Math.sin((pulseT / (ptsX.length - 1)) * Math.PI)
-    if (env > 0.05) {
-      ctx.fillStyle = hexToRgba(seed.color, baseAlpha * 3.1 * env)
-      ctx.beginPath()
-      ctx.arc(px, py, 1.35, 0, TAU)
-      ctx.fill()
+    // Slow directional luminous particle pulses gliding smoothly along the gravity streamline
+    for (let m = 0; m < 2; m++) {
+      const pulseT = ((timeSec * 0.085 + sIdx * 0.173 + m * 0.5) % 1) * (ptsX.length - 2)
+      const pIdx = Math.floor(pulseT)
+      const frac = pulseT - pIdx
+      const px = ptsX[pIdx]! + (ptsX[pIdx + 1]! - ptsX[pIdx]!) * frac
+      const py = ptsY[pIdx]! + (ptsY[pIdx + 1]! - ptsY[pIdx]!) * frac
+      const env = Math.sin((pulseT / (ptsX.length - 1)) * Math.PI)
+      if (env > 0.05) {
+        ctx.fillStyle = hexToRgba(seed.color, baseAlpha * 1.2 * env)
+        ctx.beginPath()
+        ctx.arc(px, py, 2.4, 0, TAU)
+        ctx.fill()
+        ctx.fillStyle = hexToRgba(seed.color, baseAlpha * 3.2 * env)
+        ctx.beginPath()
+        ctx.arc(px, py, 1.1, 0, TAU)
+        ctx.fill()
+      }
     }
   }
 
