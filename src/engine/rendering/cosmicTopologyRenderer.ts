@@ -241,22 +241,20 @@ function renderPrimaryAndSecondaryOrbitGuides(
     const c = camera.worldToScreen(p0.position.x, p0.position.y)
     const sats = ranked.slice(1)
 
-    // Layer A: Gossamer broken orbital mist arcs (soft, lyrical, non-mechanical)
-    for (let i = 0; i < sats.length; i++) {
+    // Layer A: Ultra-faint short broken arc whispers (eliminates giant mechanical concentric circles)
+    for (let i = 0; i < Math.min(3, sats.length); i++) {
       const sat = sats[i]!
       const distWorld = Math.hypot(sat.position.x - p0.position.x, sat.position.y - p0.position.y)
       const r = distWorld * zoom
-      if (r < 24) continue
-      const isInnerTier = i < 2
-      const frac = i / Math.max(1, sats.length - 1)
-      const alpha = (isInnerTier ? 0.13 : 0.08) * (1 - frac * 0.45)
+      if (r < 32) continue
+      const alpha = 0.065 * (1 - i * 0.25)
       const arcStart = sat.phase + timeSec * 0.012 * (i % 2 === 0 ? 1 : -1)
 
       ctx.beginPath()
-      ctx.arc(c.x, c.y, r, arcStart, arcStart + Math.PI * (isInnerTier ? 1.35 : 0.95))
-      ctx.setLineDash([2, 6])
-      ctx.strokeStyle = hexToRgba(isInnerTier ? p0.visual.coreColor : sat.visual.trailColor, alpha)
-      ctx.lineWidth = isInnerTier ? 0.72 : 0.55
+      ctx.arc(c.x, c.y, r, arcStart, arcStart + Math.PI * 0.42)
+      ctx.setLineDash([2, 8])
+      ctx.strokeStyle = hexToRgba(sat.visual.trailColor, alpha)
+      ctx.lineWidth = 0.52
       ctx.stroke()
     }
     ctx.setLineDash([])
