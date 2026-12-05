@@ -94,3 +94,11 @@ npm run build:cloudbase:web
 
 两个站点共用配对数据库，但浏览器本地答题、画像和能力凭证按 origin 隔离；在一个域名创建的邀请，默认分享链接仍使用那个域名。不要自动跨域传送管理凭证。
 CloudBase 静态托管目前采用 CLI 手动发布；Git 推送仍自动更新 Vercel，不能声称 CloudBase 前端也会同步自动部署。
+
+### 2026-12-05 静态站点发布验证
+
+CloudBase 前端已实际部署：`https://eniaui-d3gnq236m526c2046-1308309903.tcloudbaseapp.com/`。
+本次 `hosting deploy --safe --verify` 上传 19 个文件，成功 19、失败 0，远端校验通过；首页 HTTP 200 / `text/html`，公开 JS、CSS 与本地构建逐字节一致，JS 使用上海 API 根地址。
+以新站点 origin 执行真实配对 API 流程通过：主动同意、两位参与者并发、重复提交、管理列表权限、关闭邀请、B 撤销及 A 列表同步。
+Vercel 站点继续保留，`/api/health` 返回 200。CloudBase 默认域名仍只作为开发测试入口，不据此承诺国内所有网络可达。
+上传所需 COS 实际主机为 `ece6-static-eniaui-d3gnq236m526c2046-1308309903.cos.ap-shanghai.tencentcos.cn`。
