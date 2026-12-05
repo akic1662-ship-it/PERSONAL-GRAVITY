@@ -11,8 +11,6 @@ import {
   PULLS as GRAVITY_ORDER,
 } from '../../data/psychology/model'
 import { JOURNEY_COPY } from '../../data/productJourneyCopy'
-import { setCursorHoldProgress, setCursorMorphOverride } from '../../engine/interaction/cursorState'
-import { emitCosmicSculptStream } from '../../engine/rendering/pixiCosmicLayer'
 
 import { BODY_FOR_PULL as BODY_FOR_PULL } from '../../data/assetSlots'
 type LocalPersonalArchive = {
@@ -22,7 +20,6 @@ type LocalPersonalArchive = {
 }
 
 const INTRO_SEEN_KEY = 'pg_intro_seen_v1'
-const HOLD_ANCHOR_MS = 1450
 
 const props = defineProps<{
   startWithBriefing?: boolean
@@ -51,16 +48,10 @@ const howItWorksOpen = ref(false)
 const isLaunching = ref(false)
 const reticleOffset = ref<{ x: number; y: number }>({ x: 0, y: 0 })
 const foilPos = ref<{ x: number; y: number }>({ x: 50, y: 50 })
-const holdProgress = ref(0)
-const isHoldingAnchor = ref(false)
 
 let introTimer: number | null = null
 let introRaf: number | null = null
 let launchTimer: number | null = null
-let holdRaf: number | null = null
-let holdStartAt = 0
-let holdCompleted = false
-let holdPointerDownAt = 0
 let howTriggerEl: HTMLElement | null = null
 
 const reticleTransformStyle = computed(() =>
@@ -79,56 +70,6 @@ const foilStyle = computed(() =>
         '--foil-y': `${foilPos.value.y.toFixed(1)}%`,
       },
 )
-
-function cancelHoldAnchor(): void {
-  if (holdRaf !== null) {
-    window.cancelAnimationFrame(holdRaf)
-    holdRaf = null
-  }
-  isHoldingAnchor.value = false
-  holdProgress.value = 0
-  setCursorHoldProgress(0)
-  setCursorMorphOverride(null)
-}
-
-function beginHoldAnchor(e: PointerEvent): void {
-  if (props.shareNotice?.kind === 'loading' || isLaunching.value) return
-  if (e.pointerType === 'mouse' && e.button !== 0) return
-  holdCompleted = false
-  holdPointerDownAt = performance.now()
-  if (reducedMotion.value) return
-
-  isHoldingAnchor.value = true
-  holdStartAt = performance.now()
-  setCursorMorphOverride('hold')
-  const cx = e.clientX
-  const cy = e.clientY
-
-  const stepHold = (now: number) => {
-    const p = Math.min(1, (now - holdStartAt) / HOLD_ANCHOR_MS)
-    holdProgress.value = p
-    setCursorHoldProgress(p)
-    if (p >= 1) {
-      holdCompleted = true
-      cancelHoldAnchor()
-      emitCosmicSculptStream(cx, cy, '#DFC496', 44)
-      handleStart()
-      return
-    }
-    holdRaf = window.requestAnimationFrame(stepHold)
-  }
-  holdRaf = window.requestAnimationFrame(stepHold)
-}
-
-function endHoldAnchor(): void {
-  const heldMs = performance.now() - holdPointerDownAt
-  const wasHolding = isHoldingAnchor.value
-  cancelHoldAnchor()
-  // Quick tap (< 240ms) or reduced motion still enters smoothly without frustrating users
-  if (!holdCompleted && wasHolding && heldMs < 240) {
-    handleStart()
-  }
-}
 
 function openHowItWorks(e: MouseEvent): void {
   howTriggerEl = e.currentTarget as HTMLElement | null
@@ -403,41 +344,12 @@ onBeforeUnmount(() => {
           <button
             id="btn-begin-exploration"
             type="button"
-            class="anchor-ring-btn"
-            :class="{ 'is-holding': isHoldingAnchor }"
+            class="ed-btn-primary hero-cta"
             :disabled="shareNotice?.kind === 'loading'"
-            @pointerdown="beginHoldAnchor"
-            @pointerup="endHoldAnchor"
-            @pointercancel="cancelHoldAnchor"
-            @pointerleave="cancelHoldAnchor"
-            @keydown.enter.prevent="handleStart"
-            @keydown.space.prevent="handleStart"
+            @click="handleStart"
           >
-            <svg class="anchor-svg" viewBox="0 0 64 64" aria-hidden="true">
-              <circle class="anchor-track" cx="32" cy="32" r="28" />
-              <circle
-                class="anchor-progress"
-                cx="32"
-                cy="32"
-                r="28"
-                :style="{ strokeDashoffset: (175.93 * (1 - holdProgress)).toFixed(2) }"
-              />
-              <circle class="anchor-core" cx="32" cy="32" r="3" />
-            </svg>
-            <span class="anchor-copy">
-              <span class="anchor-main">{{
-                isHoldingAnchor
-                  ? '正在坍缩星尘…'
-                  : briefingOpen
-                    ? JOURNEY_COPY.briefing.cta
-                    : inviterNickname
-                      ? JOURNEY_COPY.invitation.receiverCta
-                      : '长按，静入深空'
-              }}</span>
-              <span class="anchor-sub">{{
-                isHoldingAnchor ? `${Math.round(holdProgress * 100)}%` : 'HOLD TO ENTER · 亦可轻点'
-              }}</span>
-            </span>
+            <span>{{ briefingOpen ? JOURNEY_COPY.briefing.cta : inviterNickname ? JOURNEY_COPY.invitation.receiverCta : JOURNEY_COPY.splash.cta }}</span>
+            <span class="cta-arrow" aria-hidden="true">→</span>
           </button>
 
           <button
