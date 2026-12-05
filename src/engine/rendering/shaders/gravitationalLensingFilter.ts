@@ -43,11 +43,10 @@ void accumulateWell(vec2 local, vec4 well, inout vec2 totalShift, inout float ri
   if (dist > outerReach) return;
 
   float env = smoothstep(outerReach, rE * 0.28, dist);
-  // Softened inverse-distance gravitational light deflection
-  float bend = (well.z * rE * rE) / (dist * dist + rE * rE * 0.42);
+  // Ultra-gentle spatial light deflection (eliminates rectangular smear artifacts)
+  float bend = (well.z * rE * rE) / (dist * dist + rE * rE * 0.85) * 0.08;
   vec2 dir = dCorr / max(dist, 0.0004);
 
-  // Pull sample inward -> background starlight visibly stretches tangentially into lensing arcs
   vec2 shift = -dir * (bend * env);
   shift.x /= max(uAspect, 0.25);
   totalShift += shift;

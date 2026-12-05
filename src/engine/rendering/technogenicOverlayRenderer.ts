@@ -403,93 +403,18 @@ function renderSignalTelemetryLayer(
     ctx.save()
     ctx.translate(x, y)
 
-    if (spec.crosshairStyle === 'polar-axis' || spec.crosshairStyle === 'compass-vernier') {
-      // Polar axis hairlines with micro diamond end-markers (directly recalling reference globe!)
-      const axisLen = r * (spec.crosshairStyle === 'polar-axis' ? 1.88 : 1.72)
-      ctx.rotate(spec.axialTiltRad)
-      ctx.strokeStyle = hexToRgba(spec.signalHex, instrAlpha * 0.82)
-      ctx.lineWidth = 0.65
-      ctx.beginPath()
-      ctx.moveTo(0, -axisLen)
-      ctx.lineTo(0, -r * 1.06)
-      ctx.moveTo(0, r * 1.06)
-      ctx.lineTo(0, axisLen)
-      if (spec.crosshairStyle === 'compass-vernier') {
-        ctx.moveTo(-axisLen * 0.85, 0)
-        ctx.lineTo(-r * 1.06, 0)
-        ctx.moveTo(r * 1.06, 0)
-        ctx.lineTo(axisLen * 0.85, 0)
-      }
-      ctx.stroke()
-
-      // Micro cardinal diamond nodes
-      ctx.fillStyle = hexToRgba(spec.coreHex, instrAlpha * 1.25)
-      for (const py of [-axisLen, axisLen]) {
-        ctx.beginPath()
-        ctx.moveTo(0, py - 2.4)
-        ctx.lineTo(2.0, py)
-        ctx.lineTo(0, py + 2.4)
-        ctx.lineTo(-2.0, py)
-        ctx.closePath()
-        ctx.fill()
-      }
-    } else if (spec.crosshairStyle === 'open-caliper' || spec.crosshairStyle === 'shield-lock') {
-      // 4-corner precision optical caliper brackets
+    // Only show precision crosshairs when user actively inspects a body
+    if (isActive && spec.crosshairStyle === 'open-caliper') {
       const brR = r * 1.30
-      const span = spec.crosshairStyle === 'shield-lock' ? 0.34 : 0.22
       ctx.rotate(clocks.ringRotation * 0.08 + phase * 0.4)
-      ctx.strokeStyle = hexToRgba(spec.signalHex, instrAlpha)
-      ctx.lineWidth = 0.8
+      ctx.strokeStyle = hexToRgba(spec.signalHex, instrAlpha * 0.65)
+      ctx.lineWidth = 0.7
       for (let q = 0; q < 4; q++) {
-        const a0 = q * (Math.PI * 0.5) - span
-        const a1 = q * (Math.PI * 0.5) + span
+        const a0 = q * (Math.PI * 0.5) - 0.20
+        const a1 = q * (Math.PI * 0.5) + 0.20
         ctx.beginPath()
         ctx.arc(0, 0, brR, a0, a1)
         ctx.stroke()
-      }
-    } else if (spec.crosshairStyle === 'concentric-iris') {
-      // Delicate 6-point radial iris telemetry ticks around MEANING
-      ctx.rotate(-clocks.ringRotation * 0.06 + phase)
-      ctx.strokeStyle = hexToRgba(spec.signalHex, instrAlpha * 0.9)
-      ctx.lineWidth = 0.65
-      for (let i = 0; i < 6; i++) {
-        const a = (i * TAU) / 6
-        ctx.beginPath()
-        ctx.moveTo(Math.cos(a) * r * 1.08, Math.sin(a) * r * 1.08)
-        ctx.lineTo(Math.cos(a) * r * 1.26, Math.sin(a) * r * 1.26)
-        ctx.stroke()
-      }
-    }
-
-    // 3. Orbiting micro data-telemetry nodes on outer ring perimeter
-    if (detail > 0.42) {
-      const nodeRing = spec.rings[0]
-      if (nodeRing) {
-        const nrx = r * nodeRing.radiusRatio
-        const nry = nrx * nodeRing.eccentricity
-        ctx.restore()
-        ctx.save()
-        ctx.translate(x, y)
-        ctx.rotate(nodeRing.tiltRad)
-
-        const nodeRot = clocks.ringRotation * nodeRing.angularSpeed + phase * 0.5
-        for (let n = 0; n < Math.min(4, spec.signalNodeCount); n++) {
-          const baseAng = (n * TAU) / Math.min(4, spec.signalNodeCount) + 0.35
-          if (!angleInArcs(baseAng, nodeRing.arcs)) continue
-          const ang = baseAng + nodeRot
-          const nx = Math.cos(ang) * nrx
-          const ny = Math.sin(ang) * nry
-          ctx.fillStyle = hexToRgba(spec.coreHex, instrAlpha * 1.35)
-          ctx.beginPath()
-          ctx.arc(nx, ny, 1.55, 0, TAU)
-          ctx.fill()
-
-          ctx.strokeStyle = hexToRgba(spec.signalHex, instrAlpha * 0.85)
-          ctx.lineWidth = 0.55
-          ctx.beginPath()
-          ctx.arc(nx, ny, 3.6, 0, TAU)
-          ctx.stroke()
-        }
       }
     }
 
@@ -575,30 +500,42 @@ function renderMicroSatelliteLayer(
     ctx.translate(x, y)
     ctx.rotate(sat.tiltRad)
 
-    // Delicate trailing orbital wake arc behind micro-satellite
+    // Gossamer fading orbital wisp behind star-seed satellite
     const dir = sat.speed >= 0 ? 1 : -1
-    const tailStart = dir > 0 ? ang - sat.trailArc : ang
-    const tailEnd = dir > 0 ? ang : ang + sat.trailArc
+    const tailStart = dir > 0 ? ang - sat.trailArc * 1.15 : ang
+    const tailEnd = dir > 0 ? ang : ang + sat.trailArc * 1.15
     ctx.beginPath()
     ctx.ellipse(0, 0, rx, ry, 0, tailStart, tailEnd)
-    ctx.strokeStyle = hexToRgba(spec.signalHex, (0.26 + activeBoost * 0.14) * detail)
-    ctx.lineWidth = 0.7
+    ctx.strokeStyle = hexToRgba(spec.shellHex, (0.22 + activeBoost * 0.16) * detail)
+    ctx.lineWidth = 0.6
     ctx.stroke()
 
     const sx = Math.cos(ang) * rx
     const sy = Math.sin(ang) * ry
-    const satSize = Math.max(1.1, sat.size * Math.min(1.25, 0.65 + r / 26))
+    const satSize = Math.max(1.0, sat.size * Math.min(1.15, 0.55 + r / 30))
 
-    // Micro-satellite halo + crisp metallic core dot
-    ctx.fillStyle = hexToRgba(spec.shellHex, 0.34)
+    // Soft tinted aura + delicate 4-point star-seed glint
+    ctx.fillStyle = hexToRgba(spec.shellHex, 0.38)
     ctx.beginPath()
-    ctx.arc(sx, sy, satSize * 2.2, 0, TAU)
+    ctx.arc(sx, sy, satSize * 2.6, 0, TAU)
     ctx.fill()
 
-    ctx.fillStyle = hexToRgba(spec.coreHex, 0.92)
+    ctx.fillStyle = hexToRgba(spec.coreHex, 0.94)
     ctx.beginPath()
-    ctx.arc(sx, sy, satSize, 0, TAU)
+    ctx.arc(sx, sy, satSize * 0.85, 0, TAU)
     ctx.fill()
+
+    if (satSize > 1.3 && detail > 0.45) {
+      const glintLen = satSize * 2.4
+      ctx.strokeStyle = hexToRgba(spec.coreHex, 0.48 * detail)
+      ctx.lineWidth = 0.5
+      ctx.beginPath()
+      ctx.moveTo(sx - glintLen, sy)
+      ctx.lineTo(sx + glintLen, sy)
+      ctx.moveTo(sx, sy - glintLen)
+      ctx.lineTo(sx, sy + glintLen)
+      ctx.stroke()
+    }
 
     // Track twin coupled satellites in world-aligned offset coords
     if (sat.coupledTwin) {
