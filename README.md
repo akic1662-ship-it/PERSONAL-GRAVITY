@@ -1,9 +1,9 @@
-# PERSONAL GRAVITY · 手机竖屏演示
+# PERSONAL GRAVITY · 重录版手机演示
 
-1080×1920，9:16。
+1080×1920、9:16，实时屏幕录制。
 
-- personal-gravity-douyin-60s-9x16.mp4：60 秒版
-- personal-gravity-mobile-9x16-1080p.mp4：约 2 分 10 秒完整版
-- personal-gravity-mobile-douyin.zip：两个版本打包
+- [60秒版](personal-gravity-mobile-smooth-60s.mp4)
+- [完整约1分55秒版](personal-gravity-mobile-smooth-full.mp4)
+- [ZIP打包](personal-gravity-mobile-smooth.zip)
 
-打开文件后点击 Download raw file 下载。
+以上 smooth 文件为新重录版，请使用这些文件。其他旧文件为已替换的低帧率版本。
