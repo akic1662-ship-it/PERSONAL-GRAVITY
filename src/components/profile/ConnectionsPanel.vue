@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { matchRelationshipCopyV4 } from '../../engine/profile/gravityRelationshipMatcher'
+import { JOURNEY_COPY } from '../../data/productJourneyCopy'
 import type { V4PortraitResult as PortraitResult } from '../../engines/atlas/portraitEngine'
 import { atlasPairSnapshot as toPairSnapshot } from '../../engines/atlas/synastry'
 import PairResult from './PairResult.vue'
@@ -53,6 +55,8 @@ const declined = ref(false)
 const busy = ref(false)
 const refreshing = ref(false)
 const loadingGuest = ref(Boolean(props.incoming && props.result))
+const pairingLoading = ref<number | null>(null)
+let pairingCopyTimer: number | undefined
 const status = ref('')
 const error = ref('')
 const records = ref<Connection[]>([])
@@ -175,7 +179,7 @@ function create() {
       ownerName.value,
       snapshot.value,
     )
-    status.value = '专属邀请链接已生成，你可以将它发给想观测双人引力的人。'
+    status.value = JOURNEY_COPY.invitation.waiting
   })
 }
 
@@ -189,11 +193,23 @@ function pair() {
       ownInvite.value
     )
       return
-    guestRecord.value = await submitPairing(
-      incoming.value,
-      guestName.value,
-      snapshot.value,
-    )
+    pairingLoading.value = 0
+    pairingCopyTimer = window.setInterval(() => {
+      pairingLoading.value = Math.min(
+        (pairingLoading.value ?? 0) + 1,
+        JOURNEY_COPY.invitation.loading.length - 1,
+      )
+    }, JOURNEY_COPY.invitation.loadingIntervalMs)
+    try {
+      guestRecord.value = await submitPairing(
+        incoming.value,
+        guestName.value,
+        snapshot.value,
+      )
+    } finally {
+      window.clearInterval(pairingCopyTimer)
+      pairingLoading.value = null
+    }
   })
 }
 
@@ -279,6 +295,24 @@ function saveFavorites(next: string[]) {
   }
 }
 
+async function shareInvitation() {
+  if (!managedLink.value) return
+  if (!navigator.share) {
+    await copyLink()
+    return
+  }
+  try {
+    await navigator.share({
+      title: JOURNEY_COPY.invitation.shareTitle,
+      text: JOURNEY_COPY.invitation.shareSubtitle,
+      url: managedLink.value,
+    })
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'AbortError'))
+      await copyLink()
+  }
+}
+
 async function copyLink() {
   try {
     await navigator.clipboard.writeText(managedLink.value)
@@ -331,6 +365,7 @@ onMounted(async () => {
 })
 
 onBeforeUnmount(() => {
+  window.clearInterval(pairingCopyTimer)
   window.clearInterval(timer)
   document.removeEventListener('visibilitychange', foregroundRefresh)
 })
@@ -389,10 +424,12 @@ onBeforeUnmount(() => {
         <!-- Incoming Invitation Section (When arriving via ?invite=...) -->
         <section v-if="incoming" class="incoming-section">
           <div class="incoming-head">
-            <span class="ed-kicker">INCOMING SYNASTRY INVITATION · 双人引力邀请</span>
-            <h2 class="incoming-title">来自 {{ incoming.nickname }} 的宇宙观测邀请</h2>
+            <span class="ed-kicker">{{ JOURNEY_COPY.invitation.receiverEyebrow }}</span>
+            <h2 class="incoming-title">{{ JOURNEY_COPY.invitation.receiverTitle }}</h2>
           </div>
 
+          <p class="header-sub">{{ incoming.nickname }} {{ JOURNEY_COPY.invitation.receiverFirstLine }}</p>
+          <p v-if="pairingLoading !== null" class="status-banner" role="status" aria-live="polite">{{ JOURNEY_COPY.invitation.loading[pairingLoading] }}</p>
           <template v-if="guestRecord">
             <PairResult :key="guestRecord.relationshipId" :invitation="incoming" :connection="guestRecord" />
             <div class="withdraw-row">
@@ -475,8 +512,8 @@ onBeforeUnmount(() => {
         <section class="invite-studio">
           <form v-if="!owned" class="studio-create-form" @submit.prevent="create">
             <div class="studio-create-copy">
-              <span class="ed-kicker">CREATE INVITATION · 创建我的专属邀请</span>
-              <p>创建后将生成一条专属邀请链接。拿到链接的人完成探索并授权后，双人宇宙将自动收录在此。</p>
+              <span class="ed-kicker">{{ JOURNEY_COPY.invitation.eyebrow }}</span>
+              <p>{{ JOURNEY_COPY.invitation.paragraphs[1] }}</p>
             </div>
             <div class="studio-create-controls">
               <input
@@ -488,12 +525,14 @@ onBeforeUnmount(() => {
                 placeholder="输入你在邀请中显示的昵称"
               />
               <button type="submit" class="ed-btn-primary" :disabled="busy || !ownerName.trim()">
-                CREATE INVITE LINK →
+                {{ JOURNEY_COPY.invitation.cta }}
               </button>
             </div>
           </form>
 
           <div v-else class="studio-active">
+            <p class="ed-kicker">{{ JOURNEY_COPY.invitation.shareTitle }}</p>
+            <p class="header-sub">{{ JOURNEY_COPY.invitation.shareSubtitle }}</p>
             <div class="studio-meta-bar">
               <div class="studio-stat">
                 <span class="stat-num">{{ String(records.length).padStart(2, '0') }}</span>
@@ -516,6 +555,7 @@ onBeforeUnmount(() => {
                 <button type="button" class="ed-btn-primary compact-btn" @click="copyLink">
                   COPY LINK · 复制邀请链接
                 </button>
+                <button type="button" class="ed-btn-ghost compact-btn" @click="shareInvitation">分享星图坐标</button>
                 <button
                   type="button"
                   class="ed-btn-ghost compact-btn"
@@ -575,7 +615,7 @@ onBeforeUnmount(() => {
           <div v-if="visibleRecords.length === 0" class="gallery-empty">
             <span class="empty-diamond" aria-hidden="true" />
             <p v-if="favoritesOnly">还没有收藏的关系宇宙。点击任意作品右上角的星标即可收藏。</p>
-            <p v-else>还没有人加入你的邀请宇宙。复制上方链接发送给朋友，当对方完成探索后，你们的双人星图会出现在这里。</p>
+            <template v-else><span class="ed-kicker">{{ JOURNEY_COPY.invitation.waitingEyebrow }}</span><p>{{ JOURNEY_COPY.invitation.waiting }}</p></template>
           </div>
 
           <!-- Responsive Editorial Art Gallery Grid (3-4 cols desktop / 2 cols tablet / 1 col mobile) -->
@@ -599,7 +639,7 @@ onBeforeUnmount(() => {
                 <div class="plate-top">
                   <div class="plate-names">
                     <h3 class="plate-nick">{{ owned.invitation.nickname }} × {{ record.nickname }}</h3>
-                    <span class="plate-type">{{ record.relationship.type }}</span>
+                    <span class="plate-type">{{ matchRelationshipCopyV4(record.relationship, 'FRIENDSHIP').title }}</span>
                   </div>
                   <div class="plate-index">
                     <span class="idx-val">{{ String(record.relationship.index).padStart(2, '0') }}</span>

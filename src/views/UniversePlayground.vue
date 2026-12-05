@@ -42,8 +42,17 @@ import {
   validInvitationId,
 } from '../engine/profile/pairingClient'
 import { compatiblePair, type Invitation } from '../engine/profile/pairing'
-import { personalTracks } from '../data/personalLyricLibrary'
+import {
+  personalTracks,
+  findPersonalTrack,
+  PREVIOUS_PERSONAL_LYRIC_LIBRARY,
+} from '../data/personalLyricLibrary'
 import type { UniverseSimulation } from '../engine/UniverseSimulation'
+import {
+  calculationStage,
+  observationProgress,
+} from '../data/productJourneyCopy'
+import { DEFAULT_MOTION_CONFIG } from '../engine/motion/motionConfig'
 import type { RevealMode } from '../engine/motion/motionConfig'
 import type {
   CelestialBodyId,
@@ -53,7 +62,7 @@ import type {
   VisualLayersConfig,
 } from '../types/universe'
 const mode = ref<
-  'landing' | 'questionnaire' | 'result' | 'connections' | 'lab'
+  'landing' | 'briefing' | 'questionnaire' | 'result' | 'connections' | 'lab'
 >('landing')
 const portraitV4 = shallowRef<V4PortraitResult | null>(null),
   simulationRef = shallowRef<UniverseSimulation | null>(null)
@@ -139,11 +148,12 @@ const showGlobalEditorialNav = computed(
   () =>
     !prototypeLabOpen.value &&
     (mode.value === 'landing' ||
+      mode.value === 'briefing' ||
       mode.value === 'connections' ||
       (mode.value === 'result' && showInteractivePanels.value)),
 )
 const activeNavTarget = computed<EditorialNavTarget>(() =>
-  mode.value === 'landing'
+  mode.value === 'landing' || mode.value === 'briefing'
     ? 'home'
     : mode.value === 'connections'
       ? 'connections'
@@ -153,6 +163,16 @@ const activeNavTarget = computed<EditorialNavTarget>(() =>
           : 'universe'
         : 'universe',
 )
+const fullObservationReveal = ref(false)
+const calculationProgress = computed(() =>
+  observationProgress(
+    'reveal',
+    telemetry.value.reveal.progress,
+    DEFAULT_MOTION_CONFIG.synthesisDuration,
+    DEFAULT_MOTION_CONFIG.revealDuration * 1000,
+  ),
+)
+const loadingCopy = computed(() => calculationStage(calculationProgress.value))
 let pendingReveal: RevealMode = 'none'
 function onTelemetry(t: SimulationTelemetry) {
   telemetry.value = t
@@ -171,6 +191,7 @@ function route(next: typeof mode.value) {
     'atlas',
     {
       landing: 'home',
+      briefing: 'briefing',
       questionnaire: 'test',
       result: 'result',
       connections: 'connections',
@@ -179,14 +200,29 @@ function route(next: typeof mode.value) {
   )
   history.replaceState(null, '', url)
 }
-function restoreTrack(report: V4PortraitResult) {
+function restoreTrack(
+  report: V4PortraitResult,
+  preserveExistingDefault = false,
+) {
   try {
     const saved = localStorage.getItem('pg_atlas21_song_' + report.cosmicId)
-    if (personalTracks(report.cosmicSignature).some((t) => t.lyricId === saved))
-      report.selectedLyricId = saved!
+    const previousDefault =
+      PREVIOUS_PERSONAL_LYRIC_LIBRARY[report.cosmicSignature][
+        report.universeSeed % 2
+      ]?.lyricId
+    const id =
+      saved ??
+      (preserveExistingDefault ? previousDefault : report.selectedLyricId)
+    if (findPersonalTrack(report.cosmicSignature, id))
+      report.selectedLyricId = id!
+    localStorage.setItem(
+      'pg_atlas21_song_' + report.cosmicId,
+      report.selectedLyricId,
+    )
   } catch {}
 }
 function showReport(answers: Partial<Answers>, reveal: RevealMode) {
+  fullObservationReveal.value = reveal === 'full'
   const r = buildAtlas(answers)
   restoreTrack(r)
   portraitV4.value = r
@@ -202,10 +238,10 @@ function applyQuestionnairePortrait(answers: Answers) {
   showReport(answers, 'full')
 }
 function beginExploration() {
-  startQuestionnaire()
+  route('questionnaire')
 }
 function startQuestionnaire() {
-  route('questionnaire')
+  route('briefing')
 }
 function cancelQuestionnaire() {
   route(portraitV4.value ? 'result' : 'landing')
@@ -348,7 +384,7 @@ onMounted(async () => {
     const saved = loadSession()
     if (saved.completed) {
       const r = buildAtlas(saved.answers)
-      restoreTrack(r)
+      restoreTrack(r, true)
       portraitV4.value = r
     }
   } catch {
@@ -375,7 +411,10 @@ onMounted(async () => {
   }
   const page = params.get('atlas')
   if (params.get('mode') === 'lab' || page === 'lab') enterLabMode()
-  else if (page === 'test') startQuestionnaire()
+  else if (page === 'test') route('questionnaire')
+  else if (page === 'briefing') startQuestionnaire()
+  else if (page === 'connections' && portraitV4.value) route('connections')
+  else if (incomingInvite.value) route('landing')
   else if (portraitV4.value) {
     showReport(portraitV4.value.answers, 'quick')
     if (page === 'connections') route('connections')
@@ -420,14 +459,17 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
 
     <!-- Landing Entry Overlay -->
     <LandingHeroOverlay
-      v-if="mode === 'landing'"
+      v-if="mode === 'landing' || mode === 'briefing'"
+      :key="mode"
+      :start-with-briefing="mode === 'briefing'"
       :saved-archive="savedArchive"
       :share-notice="shareNotice"
       :inviter-nickname="incomingInvite?.nickname"
       :invite-closed="incomingInvite?.accepting === false"
       @start="beginExploration"
-      
-      
+      @briefing="startQuestionnaire"
+
+
       @resume-archive="resumeLocalArchive"
       @clear-archive="clearSavedArchive"
       @open-lab="enterLabMode"
@@ -436,8 +478,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
     <!-- Current Atlas Questionnaire Observatory -->
     <QuestionnaireOverlay
       v-if="mode === 'questionnaire'"
-      
-      
+
+
       @portrait="applyQuestionnairePortrait"
       @cancel="cancelQuestionnaire"
     />
@@ -456,17 +498,22 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
     <!-- M6.5 5-Stage Cosmic Reveal Ceremony HUD -->
     <Transition name="reveal-hud-fade">
       <div
-        v-if="showStageChrome && isRevealing && telemetry.reveal.stageLabel"
+        v-if="showStageChrome && isRevealing && fullObservationReveal"
         id="cosmic-reveal-hud"
         class="reveal-hud"
         aria-live="polite"
       >
         <div class="reveal-stage-pill">
-          <span class="reveal-stage-text">{{ telemetry.reveal.stageLabel }}</span>
+          <Transition name="obs-fade" mode="out-in">
+            <div :key="loadingCopy.id" class="reveal-copy">
+              <span class="reveal-stage-text">{{ loadingCopy.english }}</span>
+              <p class="reveal-stage-copy">{{ loadingCopy.text }}</p>
+            </div>
+          </Transition>
           <span class="reveal-progress-bar">
             <span
               class="reveal-progress-fill"
-              :style="{ width: `${Math.round(telemetry.reveal.progress * 100)}%` }"
+              :style="{ width: `${Math.round(calculationProgress * 100)}%` }"
             />
           </span>
         </div>
@@ -572,13 +619,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
       :style="{ opacity: uiRevealOpacity }"
       :inert="uiRevealOpacity < 0.5"
       :portrait-v4="portraitV4"
-      
-      
-      
-      
-      
-      
-      
+
+
+
+
+
+
+
       :selected-body="selectedBody"
       :is-running="telemetry.isRunning"
       :layers="layers"
@@ -599,8 +646,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
       @reset-view="resetView"
       @zoom-in="zoomIn"
       @zoom-out="zoomOut"
-      
-      
+
+
     />
 
     <!-- Developer Signature Preview Lab Drawer -->
@@ -647,6 +694,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
 </template>
 
 <style scoped>
+.reveal-copy {max-width:min(calc(100vw - 160px),480px);}
+.reveal-stage-copy {font-family:var(--font-body);font-size:13px;color:var(--ink-secondary);line-height:1.7;margin:8px 0 0;}
+.reveal-stage-pill {height:auto!important;min-height:34px;padding-top:12px!important;padding-bottom:12px!important;}
+
 .playground-root {
   position: relative;
   width: 100vw;

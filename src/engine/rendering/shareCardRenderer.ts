@@ -1,3 +1,4 @@
+import { CORE_COPY } from '../../data/portrait/coreGravityCopy'
 import { BODY_FOR_PULL } from '../../data/assetSlots'
 import { atlasVisualProfile } from '../../engines/atlas/visual'
 import type { V4PortraitResult } from '../../engines/atlas/portraitEngine'
@@ -398,7 +399,7 @@ function posterContent(source: PosterSource) {
     version:result.portraitVersion,cosmicId:result.cosmicId,
     signature:{id:result.cosmicSignature.toLowerCase(),name:copy[0],subtitle:copy[1],declaration:copy[2]},
     statement:result.personalStatement,relationshipTitle:'',
-    shareDescription:result.portraitModules.find(m=>m.moduleId==='coreGravity')!.body,
+    shareDescription:result.portraitModules.find(m=>m.moduleId==='coreGravity')!.copyId === `atlas.core.${result.primaryPull}` ? CORE_COPY[result.primaryPull].summary : result.portraitModules.find(m=>m.moduleId==='coreGravity')!.summary,
     closingQuote:result.portraitModules.find(m=>m.moduleId==='nextTrajectory')!.title,
     bound,generated,pullCards,identityLabel:'AN ATLAS OF YOUR INNER UNIVERSE',
   }

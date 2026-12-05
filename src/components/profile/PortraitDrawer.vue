@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, onMounted } from 'vue'
+import { JOURNEY_COPY } from '../../data/productJourneyCopy'
 import GravityPolarDiagram, {
   type PolarGravityAxis,
 } from './GravityPolarDiagram.vue'
@@ -13,7 +14,11 @@ import { BODY_FOR_PULL } from '../../data/assetSlots'
 import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
 import { COSMIC_SIGNATURE_MAP } from '../../data/cosmicSignatures'
 import { COSMIC_CONCEPTS } from '../../data/cosmos/cosmicConcepts'
-import { personalTracks } from '../../data/personalLyricLibrary'
+import { REPORT_SUPPLEMENT_COPY } from '../../data/portrait/reportSupplementCopy'
+import {
+  personalTracks,
+  findPersonalTrack,
+} from '../../data/personalLyricLibrary'
 import { displayTrackText } from '../../engine/profile/lyricSelectionV4'
 import { atlasVisualProfile } from '../../engines/atlas/visual'
 import type {
@@ -83,8 +88,9 @@ const v4Signature = computed(() =>
 )
 const v4Song = computed(() =>
   props.portraitV4
-    ? personalTracks(props.portraitV4.cosmicSignature).find(
-        (t) => t.lyricId === props.portraitV4?.selectedLyricId,
+    ? findPersonalTrack(
+        props.portraitV4.cosmicSignature,
+        props.portraitV4.selectedLyricId,
       )
     : null,
 )
@@ -104,7 +110,7 @@ const activeSignatureMeta = computed(() => {
   return {
     index: c.index,
     nameEn: c.nameEn,
-    subtitle: c.nameZh,
+    subtitle: v4Signature.value?.[1] ?? c.nameZh,
     declaration: r.personalStatement,
   }
 })
@@ -150,13 +156,11 @@ const v4SortedRows = computed(() =>
     : [],
 )
 const v4TopThree = computed(() =>
-  v4SortedRows.value
-    .slice(0, 3)
-    .map((r, i) => ({
-      ...r,
-      role: ['核心主引力', '次级引力', '第三引力'][i],
-      roleEn: ['PRIMARY', 'SECONDARY', 'TERTIARY'][i],
-    })),
+  v4SortedRows.value.slice(0, 3).map((r, i) => ({
+    ...r,
+    role: ['核心主引力', '次级引力', '第三引力'][i],
+    roleEn: ['PRIMARY', 'SECONDARY', 'TERTIARY'][i],
+  })),
 )
 const polarAxes = computed<PolarGravityAxis[]>(() =>
   v4SortedRows.value
@@ -229,14 +233,12 @@ function onWorkspaceScroll() {
 }
 function jumpToChapter(id: string, index: number) {
   activeChapterIdx.value = index
-  document
-    .getElementById(id)
-    ?.scrollIntoView({
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'auto'
-        : 'smooth',
-      block: 'start',
-    })
+  document.getElementById(id)?.scrollIntoView({
+    behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 'auto'
+      : 'smooth',
+    block: 'start',
+  })
   const c = v4Chapters.value[index]
   if (c) emit('observe', c.module)
   liveAnnouncement.value = `跳转至第 ${index + 1} 章`
@@ -291,6 +293,8 @@ const profileLayers = computed(() =>
           <span class="kicker-mono">{{ portraitV4 && !v4Signature ? 'INNER PORTRAIT' : 'COSMIC SIGNATURE' }} · {{ activeSignatureMeta.index }}</span>
           <span class="kicker-id">{{ activeCosmicId }}</span>
         </div>
+        <p class="kicker-mono">{{ JOURNEY_COPY.report.eyebrow }}</p>
+        <p class="report-introduction">{{ JOURNEY_COPY.report.introduction }}</p>
         <h1 class="sig-title">{{ activeSignatureMeta.nameEn }}</h1>
         <p class="sig-zh">{{ activeSignatureMeta.subtitle }}</p>
         <p v-if="activeSignatureMeta.declaration" class="sig-declaration">
@@ -415,7 +419,9 @@ const profileLayers = computed(() =>
             <span class="kicker-mono">{{ portraitV4 && !v4Signature ? 'INNER PORTRAIT' : 'COSMIC SIGNATURE' }} · {{ activeSignatureMeta.index }}</span>
             <span class="kicker-id">{{ activeCosmicId }}</span>
           </div>
-          <h1 class="sig-title">{{ activeSignatureMeta.nameEn }}</h1>
+          <p class="kicker-mono">{{ JOURNEY_COPY.report.eyebrow }}</p>
+        <p class="report-introduction">{{ JOURNEY_COPY.report.introduction }}</p>
+        <h1 class="sig-title">{{ activeSignatureMeta.nameEn }}</h1>
           <p class="sig-zh">{{ activeSignatureMeta.subtitle }}</p>
           <p v-if="activeSignatureMeta.declaration" class="sig-declaration">
             {{ activeSignatureMeta.declaration }}
@@ -451,15 +457,6 @@ const profileLayers = computed(() =>
             </div>
           </section>
         </Transition>
-
-        <!-- Incoming Invitation Callout (if user arrived via ?invite= and just completed portrait) -->
-        <section v-if="portraitV4 && hasIncomingInvite" class="invite-callout">
-          <span class="kicker-mono">INCOMING SYNASTRY READY</span>
-          <p class="invite-callout-copy">你的个人宇宙已生成。现在可以进入双人引力，查看你们的轨道共振与互补线索。</p>
-          <button type="button" class="ed-btn-primary full-w" @click="emit('open-connections')">
-            进入双人引力配对 →
-          </button>
-        </section>
 
         <!-- V4.0 EDITORIAL PORTRAIT FLOW (Default Primary Flow) -->
         <template v-if="portraitV4">
@@ -498,7 +495,7 @@ const profileLayers = computed(() =>
               <span v-if="portraitV4.classification.fit === 'limited'" class="sec-accent">近似形态</span>
             </div>
             <p v-if="portraitV4.classification.fit === 'limited'" class="chapter-copy">
-              这是与你本次答题分布最接近的宇宙结构。下方各个章节提供更具体的答题线索。
+              {{ REPORT_SUPPLEMENT_COPY.limitedSignature }}
             </p>
             <template v-else>
               <p v-if="portraitV4.cosmicSignature === 'OFF_AXIS'" class="v4-context-note">
@@ -672,6 +669,7 @@ const profileLayers = computed(() =>
             <Transition name="track-swap" mode="out-in">
               <div :key="v4Song.lyricId" class="soundtrack-body">
                 <p class="soundtrack-lyric">{{ displayTrackText(v4Song) }}</p>
+                <p class="chapter-copy muted">{{ v4Song.originalNote }}</p>
                 <p class="soundtrack-credit">{{ v4Song.sourceCredit }}</p>
               </div>
             </Transition>
@@ -681,6 +679,15 @@ const profileLayers = computed(() =>
           </section>
         </template>
 
+        <section v-if="portraitV4" class="ed-section invite-callout">
+          <span class="kicker-mono">{{ JOURNEY_COPY.invitation.eyebrow }}</span>
+          <h2 class="chapter-headline">{{ JOURNEY_COPY.invitation.title }}</h2>
+          <p v-for="line in JOURNEY_COPY.invitation.paragraphs" :key="line" class="chapter-copy">{{ line }}</p>
+          <button id="btn-invite-connection" type="button" class="ed-btn-ghost full-w" @click="emit('open-connections')">{{ JOURNEY_COPY.invitation.cta }}</button>
+        </section>
+        <section class="ed-section report-closing">
+          <p v-for="line in JOURNEY_COPY.report.closing" :key="line" class="chapter-copy">{{ line }}</p>
+        </section>
         <!-- Desktop Primary Editorial Actions -->
         <section class="pane-actions">
           <button
@@ -689,24 +696,16 @@ const profileLayers = computed(() =>
             class="ed-btn-primary full-w"
             @click="emit('open-poster')"
           >
-            SAVE HD POSTER PNG
+            {{ JOURNEY_COPY.report.save }}
           </button>
-          <button
-            v-if="portraitV4"
-            id="btn-invite-connection"
-            type="button"
-            class="ed-btn-ghost full-w"
-            @click="emit('open-connections')"
-          >
-            COSMIC CONNECTIONS · 发起双人引力 →
-          </button>
+
           <button
             id="btn-retake-test"
             type="button"
             class="ed-link-action retake-link"
             @click="emit('retake')"
           >
-            RETAKE EXPLORATION · 重新观测
+            {{ JOURNEY_COPY.report.retake }}
           </button>
         </section>
 
@@ -718,7 +717,7 @@ const profileLayers = computed(() =>
       <!-- Mobile Lightweight Fixed Bottom Action Bar (Safe-Area Aware) -->
       <footer class="mobile-bottom-bar mobile-only">
         <button type="button" class="ed-btn-ghost m-bar-btn" @click="emit('open-poster')">
-          SAVE POSTER
+          {{ JOURNEY_COPY.report.save }}
         </button>
         <button
           v-if="portraitV4"
@@ -726,7 +725,7 @@ const profileLayers = computed(() =>
           class="ed-btn-primary m-bar-btn"
           @click="emit('open-connections')"
         >
-          INVITE CONNECTION →
+          {{ JOURNEY_COPY.invitation.cta }}
         </button>
         <button
           v-else
@@ -734,7 +733,7 @@ const profileLayers = computed(() =>
           class="ed-btn-primary m-bar-btn"
           @click="emit('retake')"
         >
-          EXPLORE AGAIN
+          {{ JOURNEY_COPY.report.retake }}
         </button>
       </footer>
     </div>
@@ -742,6 +741,9 @@ const profileLayers = computed(() =>
 </template>
 
 <style scoped>
+.report-introduction {font-family:var(--font-body);font-size:13px;color:var(--ink-secondary);line-height:1.8;margin:12px 0 20px;}
+.report-closing p {margin-bottom:12px;}
+
 /* ============================================================================
    DESKTOP: 68% LEFT INTERACTIVE COSMOS + 32% RIGHT SCROLLABLE EDITORIAL PANEL
    ============================================================================ */

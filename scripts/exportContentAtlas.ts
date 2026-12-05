@@ -1,3 +1,5 @@
+import { JOURNEY_COPY, CALCULATION_STAGES } from '../src/data/productJourneyCopy'
+import { REPORT_SUPPLEMENT_COPY } from '../src/data/portrait/reportSupplementCopy'
 import { writeFileSync, readFileSync } from 'node:fs'
 import ts from 'typescript'
 import { QUESTION_BANK_V4, ACTS } from '../src/data/questionnaire/questionBankV4'
@@ -19,10 +21,10 @@ function chineseLiterals(path:string) {
  }
  visit(ast);return [...found]
 }
-const supplement=chineseLiterals('src/engines/atlas/portraitEngine.ts')
+const supplement=[...Object.values(REPORT_SUPPLEMENT_COPY),...chineseLiterals('src/engines/atlas/portraitEngine.ts')]
 const bundle={
  schema:QUESTION_BANK_V4.schema,version:'4.0',gravities:GRAVITIES,theoryMapping:THEORY_MAPPING,
- questionnaire:QUESTION_BANK_V4,signatures:ATLAS_SIGNATURES,coreCopy:CORE_COPY,
+ journey:JOURNEY_COPY,calculationStages:CALCULATION_STAGES,questionnaire:QUESTION_BANK_V4,signatures:ATLAS_SIGNATURES,coreCopy:CORE_COPY,
  conditionalCopy:PORTRAIT_RULES,reportSupplement:supplement,concepts:COSMIC_CONCEPTS,
  relationships:{types:RELATIONSHIP_COPY_V4,contexts:RELATIONSHIP_CONTEXT_COPY_V4,metrics:RELATIONSHIP_METRIC_COPY_V4},
  personalTracks:PERSONAL_LYRIC_LIBRARY,relationshipTracks:RELATIONSHIP_LYRIC_LIBRARY,
@@ -81,5 +83,8 @@ for(const [id,pool] of Object.entries(RELATIONSHIP_LYRIC_LIBRARY)){
  lines.push('### '+id,'')
  for(const song of pool){lines.push('#### '+song.artist+' · '+song.songTitle,'');text('片段',song.lyricExcerpt??song.originalNote);text('原创注脚',song.originalNote)}
 }
+section('十一、产品流程与加载文案')
+for(const [id,copy] of Object.entries(JOURNEY_COPY)){lines.push('### '+id,'','```json',JSON.stringify(copy,null,2),'```','')}
+lines.push('### 个人星图加载序列','','```json',JSON.stringify(CALCULATION_STAGES,null,2),'```','')
 writeFileSync('docs/atlas/content-library.md',lines.join('\n'))
 console.log('Exported complete content library, 21 questions / 84 options / 8 signatures / 24 conditional entries.')

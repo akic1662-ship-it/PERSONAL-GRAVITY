@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {
   computed,
+  watch,
   nextTick,
   onBeforeUnmount,
   onMounted,
@@ -13,10 +14,16 @@ import {
   type AtlasQuestionId,
 } from '../../data/questionnaire/questionBankV4'
 import {
+  freshSession,
   loadSession,
   saveSession,
   type AtlasSession,
 } from '../../engines/atlas/session'
+import {
+  JOURNEY_COPY,
+  calculationStage,
+  observationProgress,
+} from '../../data/productJourneyCopy'
 import type { Answers } from '../../engines/atlas/gravityEngine'
 import {
   DEFAULT_MOTION_CONFIG,
@@ -70,7 +77,12 @@ const savedLocally = ref(true)
 function getQuestionIndex(id: AtlasQuestionId) {
   return QUESTION_ORDER.indexOf(id)
 }
+let discarded = false
+const exitDialog = ref<HTMLDialogElement | null>(null)
+const idleHintVisible = ref(false)
+let idleTimer: number | undefined
 function saveProgress() {
+  if (discarded) return
   session.value.answers = { ...state.answersById }
   session.value.current = getQuestionIndex(state.currentQuestionId)
   session.value.completed = state.submitted
@@ -83,10 +95,19 @@ function checkpoint() {
   saveProgress()
 }
 function returnToRecord() {
-  if (!state.isLocked && !state.submitted) {
-    saveProgress()
-    emit('cancel')
-  }
+  if (!state.isLocked && !state.submitted && !exitDialog.value?.open)
+    exitDialog.value?.showModal()
+}
+function continueObservation() {
+  exitDialog.value?.close()
+  document.getElementById('btn-exit-questionnaire')?.focus()
+}
+function leaveObservation() {
+  if (state.isLocked || state.submitted) return
+  discarded = true
+  saveSession(freshSession())
+  exitDialog.value?.close()
+  emit('cancel')
 }
 function completedAnswers(s: AtlasSession): Answers | null {
   return bank.questions.every((q) => s.answers[q.questionId])
@@ -118,6 +139,23 @@ const orbitalPulse = ref<{
 
 const synthesisActive = ref(false)
 const synthesisProgress = ref(0)
+const synthesisSequenceProgress = computed(() => observationProgress('synthesis', synthesisProgress.value, DEFAULT_MOTION_CONFIG.synthesisDuration, DEFAULT_MOTION_CONFIG.revealDuration * 1000))
+const synthesisCopy = computed(() => calculationStage(synthesisSequenceProgress.value))
+watch(
+  [
+    () => state.currentQuestionId,
+    () => state.answersById[state.currentQuestionId],
+  ],
+  () => {
+    clearTimeout(idleTimer)
+    idleHintVisible.value = false
+    if (!state.answersById[state.currentQuestionId])
+      idleTimer = window.setTimeout(() => {
+        idleHintVisible.value = true
+      }, JOURNEY_COPY.quiz.idleAfterMs)
+  },
+  { immediate: true },
+)
 
 let transitionTimer: number | null = null
 let orbitalPulseTimer: number | null = null
@@ -583,6 +621,13 @@ function goPrev(): void {
 
 function handleKeyDown(event: KeyboardEvent): void {
   if (synthesisActive.value) return
+  if (exitDialog.value?.open) {
+    if (event.code === 'Escape') {
+      event.preventDefault()
+      continueObservation()
+    }
+    return
+  }
   const active = document.activeElement
   if (active?.closest('input, textarea, select')) return
 
@@ -650,6 +695,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  clearTimeout(idleTimer)
   saveProgress()
   clearTimers()
   window.removeEventListener('keydown', handleKeyDown)
@@ -693,9 +739,9 @@ onBeforeUnmount(() => {
         </div>
 
         <span class="synthesis-kicker">
-          SIGNAL SYNTHESIS · {{ totalQuestions }} / {{ totalQuestions }} ORBITS LOCKED · {{ Math.round(synthesisProgress * 100) }}%
+          {{ synthesisCopy.english }} · {{ Math.round(synthesisSequenceProgress * 100) }}%
         </span>
-        <p class="synthesis-title">正在汇聚二十一道引力信号，生成你的个人宇宙…</p>
+        <p class="synthesis-title">{{ synthesisCopy.text }}</p>
       </div>
     </div>
 
@@ -708,7 +754,7 @@ onBeforeUnmount(() => {
           <span class="brand-diamond" aria-hidden="true" />
           <span class="quest-wordmark">PERSONAL GRAVITY</span>
           <span class="quest-step">
-            {{ String(currentIdx + 1).padStart(2, '0') }} / {{ String(totalQuestions).padStart(2, '0') }}
+            {{ JOURNEY_COPY.quiz.progressPrefix }} {{ String(currentIdx + 1).padStart(2, '0') }} / {{ String(totalQuestions).padStart(2, '0') }}
           </span>
         </div>
 
@@ -854,6 +900,7 @@ onBeforeUnmount(() => {
 
       <p v-if="!savedLocally" class="validation-banner" role="alert">浏览器存储不可用。退出前可下载记录。</p>
 
+      <p class="quest-note idle-hint" :class="{ visible: idleHintVisible && !selectedOptionId }" aria-live="polite">{{ idleHintVisible && !selectedOptionId ? JOURNEY_COPY.quiz.idleHint : '\u00a0' }}</p>
       <!-- Fixed Bottom Editorial Confirmation Bar -->
       <footer class="quest-footer">
         <button
@@ -863,7 +910,7 @@ onBeforeUnmount(() => {
           :disabled="currentIdx === 0 || state.isLocked || state.submitted"
           @click="goPrev"
         >
-          ← BACK
+          {{ JOURNEY_COPY.quiz.previous }}
         </button>
 
         <span class="quest-note desktop-only">
@@ -886,10 +933,27 @@ onBeforeUnmount(() => {
         </button>
       </footer>
     </div>
+    <dialog ref="exitDialog" class="observation-exit" aria-labelledby="exit-observation-title" aria-describedby="exit-observation-body" @cancel.prevent="continueObservation">
+      <h2 id="exit-observation-title">{{ JOURNEY_COPY.quiz.exit.title }}</h2>
+      <p id="exit-observation-body">{{ JOURNEY_COPY.quiz.exit.body }}</p>
+      <div class="exit-actions">
+        <button autofocus type="button" class="ed-btn-primary" @click="continueObservation">{{ JOURNEY_COPY.quiz.exit.continue }}</button>
+        <button type="button" class="ed-btn-ghost" @click="leaveObservation">{{ JOURNEY_COPY.quiz.exit.leave }}</button>
+      </div>
+    </dialog>
   </section>
 </template>
 
 <style scoped>
+.idle-hint {min-height:1.8em;margin:0 0 8px;opacity:0;transition:opacity 450ms ease;line-height:1.8;white-space:normal;}
+.idle-hint.visible {opacity:1;}
+.observation-exit {max-width:440px;width:calc(100vw - 40px);box-sizing:border-box;padding:28px;background:var(--bg-secondary);color:var(--ink-primary);border:1px solid var(--hairline-strong);border-radius:var(--radius-xs);}
+.observation-exit::backdrop {background:rgba(0,0,0,.72);}
+.observation-exit h2 {font-size:22px;font-weight:500;margin:0 0 20px;}
+.observation-exit p {color:var(--ink-secondary);line-height:1.8;margin:0 0 24px;}
+.exit-actions {display:flex;gap:12px;flex-wrap:wrap;}
+@media(prefers-reduced-motion:reduce){.idle-hint{transition:none;}}
+
 .quest-overlay {
   position: fixed;
   inset: 0;
@@ -1620,5 +1684,10 @@ onBeforeUnmount(() => {
     font-size: 10px;
     letter-spacing: 0.12em;
   }
+}
+@media (max-width: 767px) {
+  .quest-top {align-items:flex-start;}
+  .quest-brand {flex-wrap:wrap;row-gap:8px;}
+  .quest-step {flex-basis:100%;margin-left:0;padding-left:0;border-left:0;}
 }
 </style>

@@ -1,3 +1,4 @@
+import { REPORT_SUPPLEMENT_COPY } from './reportSupplementCopy'
 import { PULLS } from "../psychology/model";
 import { CORE_COPY } from "./coreGravityCopy";
 // Full sentences are authored in CORE_COPY. These entries attach stable rule metadata.
@@ -12,7 +13,7 @@ export const CORE_TEMPLATES = PULLS.flatMap((pull) => {
     },
     {
       moduleId: "escapeVelocity",
-      title: "为下一步积累逃逸速度",
+      title: REPORT_SUPPLEMENT_COPY.escapeTitle,
       body: copy.escape,
       summary: copy.escape,
     },

@@ -1,0 +1,17 @@
+{
+  "sourceFile": "personal_gravity_atlas_v4.md",
+  "sourceSha256": "45bbce201a5f044f58fe466a0aeb7314c12a9bcf333528e2b40e26fd30ad3a9d",
+  "scope": "用户提供的流程文案和附件文案；题目、评分、分类与证据规则保留",
+  "counts": {
+    "gravities": 7,
+    "signatures": 8,
+    "coreUnits": 7,
+    "conditionalDiscoveries": 24,
+    "reportSupplements": 15,
+    "concepts": 23,
+    "relationshipTypes": 4,
+    "personalTracks": 16,
+    "relationshipTracks": 8
+  },
+  "questionTextVerification": "21 题及 84 个选项与附件逐项相同，未替换题库"
+}

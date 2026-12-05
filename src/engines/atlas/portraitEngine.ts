@@ -1,3 +1,4 @@
+import { REPORT_SUPPLEMENT_COPY } from '../../data/portrait/reportSupplementCopy'
 import { scoreAtlas, type Answers, type Evidence } from "./gravityEngine";
 import { classifyAtlas } from "./signatureEngine";
 import { PULLS, rank, type Pull } from "../../data/psychology/model";
@@ -41,7 +42,7 @@ export function buildAtlas(input: Partial<Answers>) {
       evidenceCount: qids.length,
       evidenceFamilyCount: families.length,
       supportingEvidenceSources: families,
-      exclusionConditions: ["单题信号只作为线索"],
+      exclusionConditions: [REPORT_SUPPLEMENT_COPY.weakSignal],
       evidenceLevel:
         qids.length >= 2 && families.length >= 2 ? "strong" : "limited",
     };
@@ -71,19 +72,19 @@ export function buildAtlas(input: Partial<Answers>) {
     scored.actualSelfProfile.evidence[ideal].evidenceLevel === "strong";
   const distortionCopy = aligned
     ? [
-        "轨道有了相互呼应的部分",
-        "你选择的理想方向，在过去三十天的行动里也获得重复支持。已有投入提供一个可以继续观察的起点。",
+        REPORT_SUPPLEMENT_COPY.alignedTitle,
+        REPORT_SUPPLEMENT_COPY.alignedBody,
         "aligned",
       ]
     : scored.idealSelfProfile.evidence[ideal].evidenceLevel === "strong"
       ? [
-          "理想与行动之间留有距离",
-          "理想方向在不同回答里得到支持，近期行动呈现出另一种分布。你可以同时保留这两种坐标，辨认下一步愿意调整的地方。",
+          REPORT_SUPPLEMENT_COPY.offsetTitle,
+          REPORT_SUPPLEMENT_COPY.offsetBody,
           "offset",
         ]
       : [
-          "三种坐标仍在展开",
-          "现实投入、理想期待和应该承担的责任各自记录在下方。部分方向只有一道题支持，可以先把它们作为一次观察。",
+          REPORT_SUPPLEMENT_COPY.openTitle,
+          REPORT_SUPPLEMENT_COPY.openBody,
           "open",
         ];
   const ought = rank(scored.oughtSelfProfile.normalized)[0]!;
@@ -92,24 +93,24 @@ export function buildAtlas(input: Partial<Answers>) {
       "cosmicSignature",
       sig.chineseName,
       classification.fit === "limited"
-        ? "这是与你本次回答最接近的宇宙组织结构。更具体的线索见下面各章。"
+        ? REPORT_SUPPLEMENT_COPY.limitedSignature
         : sig.coreDeclaration + " " + sig.description,
       `atlas.signature.${classification.signature}`,
       evidence([primary]),
     ),
     module(
       "coreGravity",
-      supportedCore ? core.title : "引力中心仍在形成",
+      supportedCore ? core.title : REPORT_SUPPLEMENT_COPY.openCoreTitle,
       supportedCore
         ? core.body
-        : "你的回答呈现出多种牵引，目前排名靠前的方向仍需要更多不同情境的支持。可以先从各层分布中辨认哪些体验更接近自己。",
+        : REPORT_SUPPLEMENT_COPY.openCoreBody,
       `atlas.core.${supportedCore ? primary : "open"}`,
       scored.evidenceMap[primary],
     ),
     module(
       "gravityProfile",
-      "七种引力，四个观察窗口",
-      "渴望、敏感点、保护方式和现实行动分别记录。下面的分布保留每一种来源，让相同的需要在不同处境中的位置都能被看见。",
+      REPORT_SUPPLEMENT_COPY.profileTitle,
+      REPORT_SUPPLEMENT_COPY.profileBody,
       "atlas.profile",
       evidence(PULLS.slice()),
     ),
@@ -122,7 +123,7 @@ export function buildAtlas(input: Partial<Answers>) {
     ),
     module(
       "escapeVelocity",
-      "为下一步积累逃逸速度",
+      REPORT_SUPPLEMENT_COPY.escapeTitle,
       CORE_COPY[ideal].escape,
       `atlas.escape.${ideal}`,
       scored.idealSelfProfile.evidence[ideal],
@@ -132,8 +133,8 @@ export function buildAtlas(input: Partial<Answers>) {
       "nextTrajectory",
       CORE_COPY[ideal].next,
       scored.idealSelfProfile.evidence[ideal].evidenceLevel === "strong"
-        ? "你在不同的未来场景中选择了相同的牵引。先为它安排一个可以执行的小动作，再观察它如何进入日常。"
-        : "这是本次未来选择中靠前的一条线索。给它一个小的尝试机会，再看看它是否仍然值得继续。",
+        ? REPORT_SUPPLEMENT_COPY.nextStrong
+        : REPORT_SUPPLEMENT_COPY.nextLimited,
       `atlas.next.${ideal}`,
       scored.idealSelfProfile.evidence[ideal],
       "trajectory",

@@ -233,6 +233,7 @@ async function save(share: boolean) {
             {{ presentation.quote }}
           </blockquote>
           <p class="ins-copy syn-song-line">{{ presentation.song.sourceCredit }} · {{ presentation.note }}</p>
+          <p class="ins-copy syn-song-line">{{ presentation.song.originalNote }}</p>
         </div>
       </Transition>
       <div class="syn-footer-row">

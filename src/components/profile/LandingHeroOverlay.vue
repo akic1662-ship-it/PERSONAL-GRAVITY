@@ -10,7 +10,7 @@ import {
   GRAVITIES as fundamentalPulls,
   PULLS as GRAVITY_ORDER,
 } from '../../data/psychology/model'
-import { QUESTION_BANK_V4 as questionBank } from '../../data/questionnaire/questionBankV4'
+import { JOURNEY_COPY } from '../../data/productJourneyCopy'
 
 import { BODY_FOR_PULL as BODY_FOR_PULL } from '../../data/assetSlots'
 type LocalPersonalArchive = {
@@ -22,6 +22,7 @@ type LocalPersonalArchive = {
 const INTRO_SEEN_KEY = 'pg_intro_seen_v1'
 
 const props = defineProps<{
+  startWithBriefing?: boolean
   savedArchive: LocalPersonalArchive | null
   inviterNickname?: string
   inviteClosed?: boolean
@@ -33,11 +34,13 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   (e: 'start'): void
+  (e: 'briefing'): void
   (e: 'resume-archive'): void
   (e: 'clear-archive'): void
   (e: 'open-lab'): void
 }>()
 
+const briefingOpen = ref(props.startWithBriefing ?? false)
 const reducedMotion = ref(detectReducedMotion())
 const introPlaying = ref(false)
 const introSettled = ref(true)
@@ -156,6 +159,14 @@ function handleStart(): void {
   if (isLaunching.value) return
   skipIntro()
   howItWorksOpen.value = false
+  if (!briefingOpen.value && props.inviterNickname && props.savedArchive) {
+    emit('resume-archive')
+    return
+  }
+  if (!briefingOpen.value) {
+    emit('briefing')
+    return
+  }
   if (reducedMotion.value) {
     emit('start')
     return
@@ -173,6 +184,7 @@ onMounted(() => {
   window.addEventListener('pointermove', onHeroPointerMove, { passive: true })
   const shouldPlayIntro =
     !reducedMotion.value &&
+    !briefingOpen.value &&
     !props.savedArchive &&
     !props.shareNotice &&
     !readIntroSeen()
@@ -253,8 +265,18 @@ onBeforeUnmount(() => {
           <span class="kicker-label">GENERATIVE CELESTIAL STUDY · V4.0</span>
         </div>
 
-        <h1 class="hero-title">PERSONAL<br />GRAVITY</h1>
-        <p class="hero-manifesto">AN ATLAS OF YOUR INNER UNIVERSE.</p>
+        <template v-if="briefingOpen">
+          <h1 class="briefing-title">{{ JOURNEY_COPY.briefing.title }}</h1>
+          <p v-for="line in JOURNEY_COPY.briefing.paragraphs" :key="line" class="hero-copy">{{ line }}</p>
+        </template>
+        <template v-else-if="inviterNickname">
+          <p class="hero-manifesto">{{ JOURNEY_COPY.invitation.receiverEyebrow }}</p>
+          <h1 class="briefing-title">{{ JOURNEY_COPY.invitation.receiverTitle }}</h1>
+        </template>
+        <template v-else>
+          <h1 class="hero-title">PERSONAL<br />GRAVITY</h1>
+          <p class="hero-manifesto">{{ JOURNEY_COPY.splash.subtitle }}</p>
+        </template>
 
         <!-- Shared Link / Invitation Status Notice -->
         <div
@@ -267,21 +289,21 @@ onBeforeUnmount(() => {
           {{ shareNotice.message }}
         </div>
 
-        <div v-if="inviterNickname" id="invitation-intro" class="invite-dispatch">
-          <span class="dispatch-kicker">INCOMING SYNASTRY INVITATION</span>
+        <div v-if="inviterNickname && !briefingOpen" id="invitation-intro" class="invite-dispatch">
+
           <p class="dispatch-copy">
-            <strong>{{ inviterNickname }}</strong> 邀请你进行双人引力配对。完成二十一道情境观测后，先查看你的个人引力画像，再由你决定是否开启双人宇宙。
+            <strong>{{ inviterNickname }}</strong> {{ JOURNEY_COPY.invitation.receiverFirstLine }}<br />
+            <template v-for="line in JOURNEY_COPY.invitation.receiverLines" :key="line">{{ line }}<br /></template>
             <span v-if="inviteClosed" class="dispatch-closed">（该邀请已停止接受新参与者，你仍可完成个人探索。）</span>
           </p>
         </div>
 
-        <p v-else class="hero-copy">
-          {{ questionBank.instructions }}
-          二十一道现实情境，七股基础引力，生成属于你的动态引力宇宙与内在画像。
+        <p v-if="!briefingOpen && !inviterNickname" class="hero-copy splash-introduction">
+          <template v-for="line in JOURNEY_COPY.splash.introduction" :key="line">{{ line }}<br /></template>
         </p>
 
         <!-- Saved Local Archive Recovery Strip (M6-06) -->
-        <div v-if="savedArchive && !inviterNickname" id="local-archive-card" class="archive-strip">
+        <div v-if="savedArchive && !inviterNickname && !briefingOpen" id="local-archive-card" class="archive-strip">
           <div class="archive-meta">
             <span class="archive-kicker">SAVED ARCHIVE · {{ savedArchive.cosmicId }}</span>
             <button
@@ -314,11 +336,12 @@ onBeforeUnmount(() => {
             :disabled="shareNotice?.kind === 'loading'"
             @click="handleStart"
           >
-            <span>{{ inviterNickname ? '开始个人探索' : 'BEGIN EXPLORATION' }}</span>
+            <span>{{ briefingOpen ? JOURNEY_COPY.briefing.cta : inviterNickname ? JOURNEY_COPY.invitation.receiverCta : JOURNEY_COPY.splash.cta }}</span>
             <span class="cta-arrow" aria-hidden="true">→</span>
           </button>
 
           <button
+            v-if="!briefingOpen"
             id="btn-how-it-works"
             type="button"
             class="ed-btn-ghost hero-secondary"
@@ -329,7 +352,7 @@ onBeforeUnmount(() => {
         </div>
 
         <p class="hero-footnote">
-          二十一道情境题 · 约 5–7 分钟 · 确定性引力算法生成 · 非临床心理诊断
+          {{ JOURNEY_COPY.splash.parameters }}
         </p>
       </div>
 
@@ -451,6 +474,9 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.briefing-title {font-family:var(--font-body);font-size:clamp(28px,3.3vw,44px);line-height:1.45;font-weight:500;margin:24px 0;max-width:660px;}
+.splash-introduction {white-space:normal;}
+
 .landing-overlay {
   position: fixed;
   inset: 0;

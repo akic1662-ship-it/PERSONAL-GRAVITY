@@ -1,5 +1,5 @@
 import type { SignatureV4 } from '../../data/cosmicSignatureCopyV4'
-import { personalTracks } from '../../data/personalLyricLibrary'
+import { personalTracks, findPersonalTrack } from '../../data/personalLyricLibrary'
 import type { TrackCredit } from '../../data/lyricTrack'
 
 const selectionKey = (signature: SignatureV4, seed: number) => `pg_v4_track_${signature}_${seed}`
@@ -11,7 +11,7 @@ export function restorePersonalTrack(signature: SignatureV4 | null, seed: number
   const pool = personalTracks(signature)
   let saved = sessionSelections.get(key)
   try { saved ??= localStorage.getItem(key) ?? undefined } catch { /* Session memory remains available. */ }
-  const previous = pool.find(song => song.lyricId === saved)
+  const previous = findPersonalTrack(signature, saved)
   if (!change && previous) return previous
   // Each personal pool contains exactly two tracks. The low bit is unbiased.
   const next = change && previous ? pool.find(song => song.lyricId !== saved)! : pool[crypto.getRandomValues(new Uint8Array(1))[0]! & 1]!
