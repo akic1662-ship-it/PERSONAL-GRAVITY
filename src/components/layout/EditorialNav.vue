@@ -42,7 +42,7 @@ function go(target: EditorialNavTarget): void {
         @click="go('home')"
       >
         <span class="brand-star" aria-hidden="true">✦</span>
-        <span class="brand-wordmark">The <em>Many</em> Within</span>
+        <span class="brand-wordmark">The Many Within</span>
         <span v-if="cosmicId" class="brand-cosmic-id desktop-only">{{ cosmicId }}</span>
       </button>
 
@@ -243,19 +243,12 @@ function go(target: EditorialNavTarget): void {
 }
 
 .brand-wordmark {
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-size: 19px;
-  font-weight: 400;
-  letter-spacing: 0.02em;
-  color: var(--ink-primary);
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13.5px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: #f5f1eb;
   white-space: nowrap;
-}
-
-.brand-wordmark em {
-  font-family: 'Instrument Serif', Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
-  color: #dfc496;
 }
 
 .brand-cosmic-id {

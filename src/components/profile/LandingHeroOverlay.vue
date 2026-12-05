@@ -287,7 +287,7 @@ onBeforeUnmount(() => {
         </template>
         <template v-else>
           <h1 class="hero-title" :style="foilStyle">
-            <span class="title-line-top">The <em class="title-italic">Many</em></span>
+            <span class="title-line-top">The Many</span>
             <span class="title-line-bot">
               Within
               <svg class="title-star-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -659,19 +659,20 @@ onBeforeUnmount(() => {
 .hero-title {
   display: flex;
   flex-direction: column;
-  gap: 0;
-  font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif;
-  font-size: clamp(48px, 5.8vw, 78px);
-  font-weight: 400;
-  line-height: 0.92;
-  letter-spacing: -0.015em;
-  color: var(--ink-primary);
+  gap: 2px;
+  font-family: 'Canela', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: clamp(46px, 5.4vw, 74px);
+  font-weight: 500;
+  font-style: normal;
+  line-height: 0.96;
+  letter-spacing: -0.01em;
+  color: #f5f1eb;
   background: radial-gradient(
     circle at var(--foil-x, 50%) var(--foil-y, 50%),
-    #fffaf0 0%,
+    #f5f1eb 0%,
     #f3ede2 45%,
-    #dfc496 85%,
-    #c6b8a2 100%
+    #dfc496 86%,
+    #d6aab8 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
@@ -685,23 +686,15 @@ onBeforeUnmount(() => {
 }
 
 .title-line-bot {
-  padding-left: 0.42em;
-}
-
-.title-italic {
-  font-family: 'Instrument Serif', Georgia, 'Times New Roman', serif;
-  font-style: italic;
-  font-weight: 400;
-  margin-left: 0.14em;
-  -webkit-text-fill-color: #dfc496;
+  padding-left: 0.36em;
 }
 
 .title-star-svg {
-  width: 0.24em;
-  height: 0.24em;
-  margin-left: 0.14em;
+  width: 0.22em;
+  height: 0.22em;
+  margin-left: 0.16em;
   align-self: flex-start;
-  margin-top: 0.12em;
+  margin-top: 0.14em;
   color: rgba(223, 196, 150, 0.85);
 }
 

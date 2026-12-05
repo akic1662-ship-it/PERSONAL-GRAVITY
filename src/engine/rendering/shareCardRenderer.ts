@@ -23,15 +23,18 @@ const FONT_READY_TIMEOUT_MS = 1800
 // MODULAR FONT & SOUL PALETTE SYSTEM
 // ============================================================================
 
-const FONT_SANS = '"Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif'
-const FONT_EN_SERIF = '"Instrument Serif", Georgia, "Times New Roman", serif'
+const FONT_BRAND = '"Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif'
+const FONT_EN_SERIF = '"Canela", "Cormorant Garamond", Georgia, "Times New Roman", serif'
 const FONT_ZH_SERIF = '"Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
+const FONT_DATA = '"Manrope", "Space Grotesk", sans-serif'
 
+const BRAND_PEARL = '#F5F1EB'
 const BRAND_CREAM = '#F3EDE2'
 const BRAND_SECONDARY = 'rgba(243, 237, 226, 0.74)'
-const BRAND_MUTED = 'rgba(243, 237, 226, 0.46)'
+const BRAND_MUTED = 'rgba(243, 237, 226, 0.48)'
 const BRAND_HAIRLINE = 'rgba(243, 237, 226, 0.14)'
 const BRAND_GOLD = '#DFC496'
+const BRAND_ROSE = '#D6AAB8'
 
 interface SoulPalette {
   canvasBg: string
@@ -829,29 +832,19 @@ export async function renderPersonalGravityPoster(
     ctx.fill()
   }
 
-  // Minimalist Top Brand Masthead (Unified Instrument Serif + starlet)
+  // Minimalist Top Brand Masthead (Space Grotesk Medium + subtle Champagne Gold star)
   ctx.textBaseline = 'alphabetic'
-  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.85)
-  ctx.font = `400 12px ${FONT_SANS}`
+  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.88)
+  ctx.font = `500 12px ${FONT_BRAND}`
   ctx.fillText('✦', padX, 55)
 
-  ctx.fillStyle = BRAND_CREAM
-  ctx.font = `400 22px ${FONT_EN_SERIF}`
-  ctx.fillText('The', padX + 18, 56)
-  const theW = ctx.measureText('The').width
-
-  ctx.fillStyle = BRAND_GOLD
-  ctx.font = `italic 400 22px ${FONT_EN_SERIF}`
-  ctx.fillText('Many', padX + 18 + theW + 5, 56)
-  const manyW = ctx.measureText('Many').width
-
-  ctx.fillStyle = BRAND_CREAM
-  ctx.font = `400 22px ${FONT_EN_SERIF}`
-  ctx.fillText('Within', padX + 18 + theW + 5 + manyW + 5, 56)
+  ctx.fillStyle = BRAND_PEARL
+  ctx.font = `500 15px ${FONT_BRAND}`
+  ctx.fillText('The Many Within', padX + 18, 56)
 
   ctx.textAlign = 'right'
-  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.76)
-  ctx.font = `400 11.5px ${FONT_SANS}`
+  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.78)
+  ctx.font = `500 11.5px ${FONT_DATA}`
   ctx.fillText(SIGNATURE_INDEX_TAG[signature.id] ?? 'ATLAS IV', POSTER_WIDTH - padX, 56)
   ctx.textAlign = 'left'
 
@@ -894,64 +887,64 @@ export async function renderPersonalGravityPoster(
     palette,
   )
 
-  // 3. [PRIORITY 2] Signature Title (Avant-garde Italic Serif + Cosmic Starlet + Independent Songti)
+  // 3. [PRIORITY 2] Signature Title (Upright Canela Medium + Independent Noto Serif SC Medium)
   const titleY = artY + artH + 22 // ~776
-  let enSize = 78
-  ctx.font = `italic 400 ${enSize}px ${FONT_EN_SERIF}`
-  while (ctx.measureText(signature.name).width > contentW * 0.64 && enSize > 46) {
+  let enSize = 68
+  ctx.font = `500 ${enSize}px ${FONT_EN_SERIF}`
+  while (ctx.measureText(signature.name).width > contentW * 0.64 && enSize > 42) {
     enSize -= 3
-    ctx.font = `italic 400 ${enSize}px ${FONT_EN_SERIF}`
+    ctx.font = `500 ${enSize}px ${FONT_EN_SERIF}`
   }
-  ctx.fillStyle = BRAND_CREAM
-  ctx.fillText(signature.name, padX - 4, titleY)
+  ctx.fillStyle = BRAND_PEARL
+  ctx.fillText(signature.name, padX - 2, titleY)
 
-  // Subtle cosmic starlet & editorial italic echo (no wedding-invitation cursive)
+  // Subtle dusty-rose / champagne cosmic ornament above Chinese title
   ctx.save()
-  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.56)
-  ctx.font = `italic 400 22px ${FONT_EN_SERIF}`
+  ctx.fillStyle = hexToRgba(BRAND_ROSE, 0.72)
+  ctx.font = `500 13px ${FONT_BRAND}`
   ctx.textAlign = 'right'
-  ctx.fillText('✧  Inner Cosmos', POSTER_WIDTH - padX, titleY - 40)
+  ctx.fillText('✧  INNER COSMOS', POSTER_WIDTH - padX, titleY - 40)
   ctx.restore()
 
-  // Independent Chinese Songti Title
+  // Independent Chinese Songti Medium Title
   ctx.textAlign = 'right'
   ctx.fillStyle = BRAND_CREAM
   ctx.font = `500 38px ${FONT_ZH_SERIF}`
   ctx.fillText(signature.subtitle, POSTER_WIDTH - padX, titleY + 4)
   ctx.textAlign = 'left'
 
-  // 4. [PRIORITY 4 -> Reading Order 3] Core Gravity Data (Top 3 Pulls + 7-Gravity Spectrum)
+  // 4. [Reading Order 3] Core Gravity Data (Manrope tabular data + Top 3 Pulls + 7-Gravity Spectrum)
   const dataY = titleY + 62 // ~838
   const primaryPull = pullCards[0]!
   const secPull = pullCards[1]!
   const thirdPull = pullCards[2]!
 
   ctx.fillStyle = BRAND_MUTED
-  ctx.font = `400 11px ${FONT_SANS}`
+  ctx.font = `500 11px ${FONT_DATA}`
   ctx.fillText('PRIMARY PULL', padX, dataY)
 
-  ctx.fillStyle = BRAND_CREAM
+  ctx.fillStyle = BRAND_PEARL
   ctx.font = `500 32px ${FONT_ZH_SERIF}`
   ctx.fillText(primaryPull.label.nameZh, padX, dataY + 38)
   const pNameW = ctx.measureText(primaryPull.label.nameZh).width
 
   ctx.fillStyle = BRAND_GOLD
-  ctx.font = `500 25px ${FONT_SANS}`
+  ctx.font = `600 25px ${FONT_DATA}`
   ctx.fillText(`${(primaryPull.scorePct ?? 0).toFixed(1)}%`, padX + pNameW + 16, dataY + 37)
 
   const rightColX = padX + 470
   const subColW = (contentW - 470) * 0.5
   const drawSubPull = (pull: PosterPull, x0: number) => {
     ctx.fillStyle = BRAND_MUTED
-    ctx.font = `400 10.5px ${FONT_SANS}`
+    ctx.font = `500 10.5px ${FONT_DATA}`
     ctx.fillText(pull.role, x0, dataY)
 
     ctx.fillStyle = BRAND_CREAM
-    ctx.font = `400 22px ${FONT_ZH_SERIF}`
+    ctx.font = `500 22px ${FONT_ZH_SERIF}`
     ctx.fillText(pull.label.nameZh, x0, dataY + 34)
 
     ctx.fillStyle = BRAND_GOLD
-    ctx.font = `400 16px ${FONT_SANS}`
+    ctx.font = `500 16px ${FONT_DATA}`
     ctx.fillText(`${(pull.scorePct ?? 0).toFixed(1)}%`, x0, dataY + 60)
   }
   drawSubPull(secPull, rightColX)
@@ -964,22 +957,22 @@ export async function renderPersonalGravityPoster(
   for (let i = 0; i < allSevenPulls.length; i++) {
     const item = allSevenPulls[i]!
     const segW = Math.max(18, (item.pct / total7) * contentW)
-    const barColor = i === 0 ? BRAND_GOLD : POSTER_BODY_PASTEL[item.dimId]
+    const barColor = i === 0 ? BRAND_GOLD : i === 1 ? BRAND_ROSE : POSTER_BODY_PASTEL[item.dimId]
     ctx.fillStyle = hexToRgba(barColor, i === 0 ? 0.88 : i <= 2 ? 0.65 : 0.40)
     ctx.fillRect(barX, specY, Math.max(4, segW - 4), 2)
 
     if (segW >= 46) {
-      ctx.fillStyle = i === 0 ? BRAND_CREAM : 'rgba(243, 237, 226, 0.52)'
-      ctx.font = `400 10.5px ${FONT_SANS}`
+      ctx.fillStyle = i === 0 ? BRAND_PEARL : 'rgba(243, 237, 226, 0.54)'
+      ctx.font = `500 10.5px ${FONT_DATA}`
       ctx.fillText(`${item.code} ${item.pct.toFixed(0)}%`, barX, specY + 18)
     }
     barX += segW
   }
 
-  // 5. [Reading Order 4] Hero Emotional Statement (Independent Zone, Larger Songti)
+  // 5. [Reading Order 4] Hero Emotional Statement (Independent Zone, Noto Serif SC Medium)
   const stmtY = specY + 84 // ~1008
   const anchorStatement = (statement && statement.trim()) || signature.declaration
-  ctx.fillStyle = BRAND_CREAM
+  ctx.fillStyle = BRAND_PEARL
   ctx.font = `500 36px ${FONT_ZH_SERIF}`
   const stmtLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, `“${anchorStatement}”`, contentW - 40)
   let curY = stmtY
@@ -992,8 +985,8 @@ export async function renderPersonalGravityPoster(
   curY += 16
   if (track && track.lyricExcerpt) {
     const isEn = track.language === 'en'
-    ctx.fillStyle = 'rgba(243, 237, 226, 0.66)'
-    ctx.font = isEn ? `italic 400 18px ${FONT_EN_SERIF}` : `400 16px ${FONT_ZH_SERIF}`
+    ctx.fillStyle = hexToRgba(BRAND_ROSE, 0.84)
+    ctx.font = isEn ? `400 17px ${FONT_EN_SERIF}` : `400 16px ${FONT_ZH_SERIF}`
     const lyricText = `♪  “${track.lyricExcerpt}”   —  ${track.songTitle} · ${track.artist}`
     const lyricLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, lyricText, contentW - 40)
     for (const line of lyricLines.slice(0, 2)) {
@@ -1003,11 +996,11 @@ export async function renderPersonalGravityPoster(
     curY += 22
   }
 
-  // 7. [Reading Order 6] Concise Portrait Interpretation (Core meaning, breathable density)
+  // 7. [Reading Order 6] Concise Portrait Interpretation (Noto Serif SC Regular)
   const proseW = contentW - 100
   if (coreInterpretationTitle) {
-    ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.84)
-    ctx.font = `500 14.5px ${FONT_ZH_SERIF}`
+    ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.86)
+    ctx.font = `500 15px ${FONT_ZH_SERIF}`
     ctx.fillText(coreInterpretationTitle, padX + 36, curY + 8)
     curY += 36
   }
@@ -1038,10 +1031,12 @@ export async function renderPersonalGravityPoster(
 
   const footerY = POSTER_HEIGHT - 34
   ctx.fillStyle = BRAND_MUTED
-  ctx.font = `400 11.5px ${FONT_SANS}`
+  ctx.font = `500 11.5px ${FONT_DATA}`
   ctx.fillText(`COSMIC ID · ${cosmicId}`, padX, footerY)
 
   ctx.textAlign = 'right'
+  ctx.fillStyle = BRAND_PEARL
+  ctx.font = `500 12px ${FONT_BRAND}`
   ctx.fillText('The Many Within', POSTER_WIDTH - padX, footerY)
   ctx.textAlign = 'left'
 

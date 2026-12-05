@@ -793,7 +793,7 @@ onBeforeUnmount(() => {
       <header class="quest-top">
         <div class="quest-brand">
           <span class="brand-diamond" aria-hidden="true" />
-          <span class="quest-wordmark">✦ The <em>Many</em> Within</span>
+          <span class="quest-wordmark">✦ The Many Within</span>
           <span class="quest-step">
             {{ JOURNEY_COPY.quiz.progressPrefix }} {{ String(currentIdx + 1).padStart(2, '0') }} / {{ String(totalQuestions).padStart(2, '0') }}
           </span>
