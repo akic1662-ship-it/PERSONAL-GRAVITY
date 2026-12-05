@@ -738,15 +738,7 @@ function posterContent(source: PosterSource) {
     personalTracks(result.cosmicSignature)[0] ??
     null
 
-  const narrativeModules = result.portraitModules.filter(
-    (m) =>
-      m.body &&
-      m.body.trim().length > 0 &&
-      m.moduleId !== 'personalStatement' &&
-      m.moduleId !== 'nextTrajectory' &&
-      m.moduleId !== 'gravityProfile',
-  )
-
+  const coreGravityModule = result.portraitModules.find((m) => m.moduleId === 'coreGravity')
   const nextModule = result.portraitModules.find((m) => m.moduleId === 'nextTrajectory')
 
   return {
@@ -759,8 +751,9 @@ function posterContent(source: PosterSource) {
       declaration: copy[2],
     },
     statement: result.personalStatement,
-    narrativeModules,
-    closingQuote: nextModule?.title ?? 'A Universe Made of You.',
+    coreInterpretationTitle: coreGravityModule?.title ?? '',
+    coreInterpretationBody: coreGravityModule?.body?.trim() ?? '',
+    closingQuote: nextModule?.title ?? '',
     track,
     bound,
     generated,
@@ -770,8 +763,8 @@ function posterContent(source: PosterSource) {
 }
 
 /**
- * Render Contemporary Romantic Editorial + Avant-garde Typography Poster.
- * Base 3:4 (1200 × 1600), dynamically expanding height if full portrait interpretation is longer.
+ * Render Contemporary Romantic Editorial Poster (3:4 · 1200 × 1600).
+ * Reading order: Personal Universe -> Signature Title -> Core Gravity -> Statement -> Lyric -> Concise Interpretation.
  */
 export async function renderPersonalGravityPoster(
   source: PosterSource,
@@ -782,7 +775,8 @@ export async function renderPersonalGravityPoster(
     primaryPullCode,
     signature,
     statement,
-    narrativeModules,
+    coreInterpretationTitle,
+    coreInterpretationBody,
     closingQuote,
     track,
     bound,
@@ -793,54 +787,27 @@ export async function renderPersonalGravityPoster(
 
   const palette = SOUL_PALETTE_BY_PULL[primaryPullCode] ?? SOUL_PALETTE_BY_PULL.MA
 
-  // Pre-measure dynamic narrative height so zero portrait copy is ever truncated
-  const scratchCanvas = document.createElement('canvas')
-  scratchCanvas.width = 10
-  scratchCanvas.height = 10
-  const mctx = scratchCanvas.getContext('2d')!
-
-  const padX = 88
-  const contentW = POSTER_WIDTH - padX * 2
-  const proseW = contentW - 140 // Asymmetric editorial column width for comfortable reading
-
-  const anchorStatement = (statement && statement.trim()) || signature.declaration
-  mctx.font = `500 38px ${FONT_ZH_SERIF}`
-  const stmtLines = wrapTextLinesWithKinsoku((s) => mctx.measureText(s).width, `“${anchorStatement}”`, contentW - 40)
-
-  mctx.font = `400 19px ${FONT_ZH_SERIF}`
-  const measuredModules = narrativeModules.map((mod) => ({
-    title: mod.title,
-    lines: wrapTextLinesWithKinsoku((s) => mctx.measureText(s).width, mod.body.trim(), proseW),
-  }))
-
-  // Vertical layout milestones
-  const artY = 236
-  const artH = 700
-  const dataY = artY + artH + 28 // ~964
-  const stmtY = dataY + 236 // ~1200
-  const stmtHeight = Math.min(2, stmtLines.length) * 54 + 34
-  let proseEndY = stmtY + stmtHeight
-  for (const mod of measuredModules) {
-    proseEndY += 32 + mod.lines.length * 33 + 28
-  }
-
-  const totalHeight = Math.max(POSTER_HEIGHT, proseEndY + 138)
-
   const canvas = document.createElement('canvas')
   canvas.width = POSTER_WIDTH
-  canvas.height = totalHeight
+  canvas.height = POSTER_HEIGHT
   const ctx = canvas.getContext('2d')
   if (!ctx) {
     throw new Error('Failed to create 2D canvas context for share card poster')
   }
 
-  // 1. Deep Romantic Canvas Base + Soft Ambient Glow + Edge Micro-Stars
+  const padX = 88
+  const contentW = POSTER_WIDTH - padX * 2
+
+  // 1. Deep Romantic Canvas Base + Ambient Glow + Edge Micro-Stars
   ctx.fillStyle = palette.canvasBg
-  ctx.fillRect(0, 0, POSTER_WIDTH, totalHeight)
+  ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT)
+
+  const artY = 74
+  const artH = 680
 
   const ambientGrad = ctx.createRadialGradient(
-    POSTER_WIDTH * 0.54,
-    artY + artH * 0.46,
+    POSTER_WIDTH * 0.52,
+    artY + artH * 0.48,
     40,
     POSTER_WIDTH * 0.5,
     artY + artH * 0.5,
@@ -850,64 +817,32 @@ export async function renderPersonalGravityPoster(
   ambientGrad.addColorStop(0.55, hexToRgba(palette.nebulaMid, 0.06))
   ambientGrad.addColorStop(1, hexToRgba(palette.canvasBg, 0))
   ctx.fillStyle = ambientGrad
-  ctx.fillRect(0, 0, POSTER_WIDTH, totalHeight)
+  ctx.fillRect(0, 0, POSTER_WIDTH, POSTER_HEIGHT)
 
   const edgeRng = createSeededRandom(`${cosmicId}-${signature.id}-edge-stars`)
-  for (let i = 0; i < 120; i++) {
+  for (let i = 0; i < 110; i++) {
     const sx = edgeRng.range(24, POSTER_WIDTH - 24)
-    const sy = edgeRng.range(24, totalHeight - 24)
-    const sr = edgeRng.range(0.45, 1.25)
-    ctx.fillStyle = hexToRgba(i % 5 === 0 ? BRAND_GOLD : BRAND_CREAM, edgeRng.range(0.08, 0.26))
+    const sy = edgeRng.range(24, POSTER_HEIGHT - 24)
+    const sr = edgeRng.range(0.45, 1.2)
+    ctx.fillStyle = hexToRgba(i % 5 === 0 ? BRAND_GOLD : BRAND_CREAM, edgeRng.range(0.08, 0.25))
     ctx.beginPath()
     ctx.arc(sx, sy, sr, 0, Math.PI * 2)
     ctx.fill()
   }
 
-  // 2. Avant-Garde Editorial Header (01. Brand & Signature Name)
+  // Minimalist Top Brand Masthead (No repetitive slogans)
   ctx.textBaseline = 'alphabetic'
   ctx.fillStyle = BRAND_CREAM
-  ctx.font = `500 15px ${FONT_SANS}`
-  ctx.fillText('P E R S O N A L   G R A V I T Y', padX, 72)
+  ctx.font = `500 14.5px ${FONT_SANS}`
+  ctx.fillText('P E R S O N A L   G R A V I T Y', padX, 56)
 
   ctx.textAlign = 'right'
-  ctx.fillStyle = 'rgba(243, 237, 226, 0.62)'
-  ctx.font = `400 12px ${FONT_SANS}`
-  ctx.fillText('ATLAS IV · POETIC EDITION', POSTER_WIDTH - padX, 68)
-  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.78)
+  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.76)
   ctx.font = `400 11.5px ${FONT_SANS}`
-  ctx.fillText(SIGNATURE_INDEX_TAG[signature.id] ?? 'NO. 00 · ATLAS', POSTER_WIDTH - padX, 88)
+  ctx.fillText(SIGNATURE_INDEX_TAG[signature.id] ?? 'ATLAS IV', POSTER_WIDTH - padX, 56)
   ctx.textAlign = 'left'
 
-  // Extra-large Italic Instrument Serif English Signature Name (left-aligned editorial anchor)
-  let enSize = 86
-  ctx.font = `italic 400 ${enSize}px ${FONT_EN_SERIF}`
-  while (ctx.measureText(signature.name).width > contentW * 0.66 && enSize > 48) {
-    enSize -= 3
-    ctx.font = `italic 400 ${enSize}px ${FONT_EN_SERIF}`
-  }
-  ctx.fillStyle = BRAND_CREAM
-  ctx.fillText(signature.name, padX - 4, 184)
-
-  // Calligraphic Italianno Flourish staggered cleanly above the Chinese title (zero collision)
-  ctx.save()
-  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.58)
-  ctx.font = `400 48px ${FONT_SCRIPT}`
-  ctx.textAlign = 'right'
-  ctx.fillText('A Universe Made of You', POSTER_WIDTH - padX + 4, 134)
-  ctx.restore()
-
-  // Independent Chinese Songti Title block (staggered editorial asymmetry)
-  ctx.textAlign = 'right'
-  ctx.fillStyle = BRAND_CREAM
-  ctx.font = `500 40px ${FONT_ZH_SERIF}`
-  ctx.fillText(signature.subtitle, POSTER_WIDTH - padX, 198)
-  ctx.textAlign = 'left'
-
-  ctx.fillStyle = BRAND_MUTED
-  ctx.font = `400 12px ${FONT_SANS}`
-  ctx.fillText('AN ATLAS OF YOUR INNER GRAVITATIONAL PULLS', padX, 214)
-
-  // 3. Hero Cosmic Artwork (02. 7 Real Gravities + Dreamy Generative Nebula)
+  // 2. [PRIORITY 1] Personal Universe Hero Artwork (Top primary visual area)
   const bodies = generated.bodies
   const gOpts = {
     gravity: bound.signatureConfig.motionProfile.gravity,
@@ -930,7 +865,7 @@ export async function renderPersonalGravityPoster(
   camera.fitToBodies(bodies, true, {
     offsetX: comp.offsetX,
     offsetY: comp.offsetY,
-    zoomMultiplier: (comp.zoomMultiplier ?? 1.0) * 1.12,
+    zoomMultiplier: (comp.zoomMultiplier ?? 1.0) * 1.14,
   })
 
   renderDreamyPosterCosmos(
@@ -946,158 +881,159 @@ export async function renderPersonalGravityPoster(
     palette,
   )
 
-  // 4. Nested Private Lyric Note (Overlapping lower-left cosmos edge like a personal annotation)
-  if (track && track.lyricExcerpt) {
-    const lyricX = padX
-    const lyricY = artY + artH - 94
-    const isEn = track.language === 'en'
-
-    ctx.save()
-    ctx.shadowColor = 'rgba(10, 12, 22, 0.92)'
-    ctx.shadowBlur = 14
-
-    // Tiny calligraphic script marker
-    ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.78)
-    ctx.font = `400 32px ${FONT_SCRIPT}`
-    ctx.fillText('Soundtrack Note', lyricX, lyricY - 26)
-
-    // Asymmetric poetic lyric excerpt
-    ctx.fillStyle = BRAND_CREAM
-    ctx.font = isEn ? `italic 400 28px ${FONT_EN_SERIF}` : `400 23px ${FONT_ZH_SERIF}`
-    const lyricLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, `“${track.lyricExcerpt}”`, 470)
-    let ly = lyricY + 6
-    lyricLines.slice(0, 2).forEach((line, idx) => {
-      ctx.fillText(line, lyricX + (idx === 1 ? 24 : 0), ly)
-      ly += isEn ? 32 : 34
-    })
-
-    // Small Space Grotesk track & artist credit
-    ctx.fillStyle = 'rgba(243, 237, 226, 0.62)'
-    ctx.font = `400 12px ${FONT_SANS}`
-    ctx.fillText(`${track.songTitle}  —  ${track.artist}`, lyricX, ly + 8)
-    ctx.restore()
+  // 3. [PRIORITY 2] Signature Title (Avant-garde Italic Serif + Script Flourish + Independent Songti)
+  const titleY = artY + artH + 22 // ~776
+  let enSize = 78
+  ctx.font = `italic 400 ${enSize}px ${FONT_EN_SERIF}`
+  while (ctx.measureText(signature.name).width > contentW * 0.64 && enSize > 46) {
+    enSize -= 3
+    ctx.font = `italic 400 ${enSize}px ${FONT_EN_SERIF}`
   }
+  ctx.fillStyle = BRAND_CREAM
+  ctx.fillText(signature.name, padX - 4, titleY)
 
-  // 5. Core Gravity Data (03. Top 3 Pulls + Full 7-Gravity Proportional Visualization)
+  // Delicate calligraphic script echo (restrained, zero collision)
+  ctx.save()
+  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.48)
+  ctx.font = `400 42px ${FONT_SCRIPT}`
+  ctx.textAlign = 'right'
+  ctx.fillText('Celestial Portrait', POSTER_WIDTH - padX + 2, titleY - 38)
+  ctx.restore()
+
+  // Independent Chinese Songti Title
+  ctx.textAlign = 'right'
+  ctx.fillStyle = BRAND_CREAM
+  ctx.font = `500 38px ${FONT_ZH_SERIF}`
+  ctx.fillText(signature.subtitle, POSTER_WIDTH - padX, titleY + 4)
+  ctx.textAlign = 'left'
+
+  // 4. [PRIORITY 4 -> Reading Order 3] Core Gravity Data (Top 3 Pulls + 7-Gravity Spectrum)
+  const dataY = titleY + 62 // ~838
   const primaryPull = pullCards[0]!
   const secPull = pullCards[1]!
   const thirdPull = pullCards[2]!
 
-  // Primary Pull (Left editorial anchor)
   ctx.fillStyle = BRAND_MUTED
-  ctx.font = `400 11.5px ${FONT_SANS}`
+  ctx.font = `400 11px ${FONT_SANS}`
   ctx.fillText('PRIMARY PULL', padX, dataY)
 
   ctx.fillStyle = BRAND_CREAM
-  ctx.font = `500 36px ${FONT_ZH_SERIF}`
-  ctx.fillText(primaryPull.label.nameZh, padX, dataY + 44)
+  ctx.font = `500 32px ${FONT_ZH_SERIF}`
+  ctx.fillText(primaryPull.label.nameZh, padX, dataY + 38)
   const pNameW = ctx.measureText(primaryPull.label.nameZh).width
 
   ctx.fillStyle = BRAND_GOLD
-  ctx.font = `500 28px ${FONT_SANS}`
-  ctx.fillText(`${(primaryPull.scorePct ?? 0).toFixed(1)}%`, padX + pNameW + 18, dataY + 42)
+  ctx.font = `500 25px ${FONT_SANS}`
+  ctx.fillText(`${(primaryPull.scorePct ?? 0).toFixed(1)}%`, padX + pNameW + 16, dataY + 37)
 
-  ctx.fillStyle = BRAND_SECONDARY
-  ctx.font = `italic 400 20px ${FONT_EN_SERIF}`
-  ctx.fillText(primaryPull.label.nameEn, padX, dataY + 72)
-
-  // Secondary & Third Pulls (Right asymmetric two-column)
   const rightColX = padX + 470
   const subColW = (contentW - 470) * 0.5
   const drawSubPull = (pull: PosterPull, x0: number) => {
     ctx.fillStyle = BRAND_MUTED
-    ctx.font = `400 11px ${FONT_SANS}`
-    ctx.fillText(pull.role, x0, dataY + 2)
+    ctx.font = `400 10.5px ${FONT_SANS}`
+    ctx.fillText(pull.role, x0, dataY)
 
     ctx.fillStyle = BRAND_CREAM
-    ctx.font = `400 24px ${FONT_ZH_SERIF}`
-    ctx.fillText(pull.label.nameZh, x0, dataY + 38)
+    ctx.font = `400 22px ${FONT_ZH_SERIF}`
+    ctx.fillText(pull.label.nameZh, x0, dataY + 34)
 
     ctx.fillStyle = BRAND_GOLD
-    ctx.font = `400 18px ${FONT_SANS}`
-    ctx.fillText(`${(pull.scorePct ?? 0).toFixed(1)}%`, x0, dataY + 66)
+    ctx.font = `400 16px ${FONT_SANS}`
+    ctx.fillText(`${(pull.scorePct ?? 0).toFixed(1)}%`, x0, dataY + 60)
   }
   drawSubPull(secPull, rightColX)
   drawSubPull(thirdPull, rightColX + subColW + 16)
 
-  // Full 7-Gravity Proportional Spectrum Bar + Micro Constellation Dots
-  const specY = dataY + 114
+  // Lightweight 7-Gravity Proportional Spectrum Bar
+  const specY = dataY + 86
   const total7 = Math.max(1, allSevenPulls.reduce((s, p) => s + p.pct, 0))
   let barX = padX
   for (let i = 0; i < allSevenPulls.length; i++) {
     const item = allSevenPulls[i]!
     const segW = Math.max(18, (item.pct / total7) * contentW)
     const barColor = i === 0 ? BRAND_GOLD : POSTER_BODY_PASTEL[item.dimId]
+    ctx.fillStyle = hexToRgba(barColor, i === 0 ? 0.88 : i <= 2 ? 0.65 : 0.40)
+    ctx.fillRect(barX, specY, Math.max(4, segW - 4), 2)
 
-    ctx.fillStyle = hexToRgba(barColor, i === 0 ? 0.88 : i <= 2 ? 0.68 : 0.42)
-    ctx.fillRect(barX, specY, Math.max(4, segW - 4), 2.5)
-
-    // Micro label below each of the 7 gravities
     if (segW >= 46) {
-      ctx.fillStyle = i === 0 ? BRAND_CREAM : 'rgba(243, 237, 226, 0.56)'
-      ctx.font = `400 11px ${FONT_SANS}`
-      ctx.fillText(`${item.code} ${item.pct.toFixed(0)}%`, barX, specY + 20)
+      ctx.fillStyle = i === 0 ? BRAND_CREAM : 'rgba(243, 237, 226, 0.52)'
+      ctx.font = `400 10.5px ${FONT_SANS}`
+      ctx.fillText(`${item.code} ${item.pct.toFixed(0)}%`, barX, specY + 18)
     }
     barX += segW
   }
 
-  // 6. Hero Emotional Statement (04. Asymmetric Staggered Songti Medium)
+  // 5. [Reading Order 4] Hero Emotional Statement (Independent Zone, Larger Songti)
+  const stmtY = specY + 84 // ~1008
+  const anchorStatement = (statement && statement.trim()) || signature.declaration
   ctx.fillStyle = BRAND_CREAM
-  ctx.font = `500 38px ${FONT_ZH_SERIF}`
-  let sy = stmtY
+  ctx.font = `500 36px ${FONT_ZH_SERIF}`
+  const stmtLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, `“${anchorStatement}”`, contentW - 40)
+  let curY = stmtY
   stmtLines.slice(0, 2).forEach((line, idx) => {
-    ctx.fillText(line, padX + (idx === 1 ? 42 : 0), sy)
-    sy += 54
+    ctx.fillText(line, padX + (idx === 1 ? 36 : 0), curY)
+    curY += 52
   })
 
-  // 7. Complete Portrait Interpretation (05. Full Narrative Modules, Never Truncated)
-  let curY = stmtY + stmtHeight + 12
-  for (const mod of measuredModules) {
-    // Module title in subtle editorial gold/cream
-    ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.86)
-    ctx.font = `500 15px ${FONT_ZH_SERIF}`
-    ctx.fillText(mod.title, padX + 42, curY)
-    curY += 32
-
-    ctx.fillStyle = BRAND_SECONDARY
-    ctx.font = `400 19px ${FONT_ZH_SERIF}`
-    for (const line of mod.lines) {
-      ctx.fillText(line, padX + 42, curY)
-      curY += 33
+  // 6. [Reading Order 5] Supporting Lyric Annotation (Small poetic footnote, restrained)
+  curY += 16
+  if (track && track.lyricExcerpt) {
+    const isEn = track.language === 'en'
+    ctx.fillStyle = 'rgba(243, 237, 226, 0.66)'
+    ctx.font = isEn ? `italic 400 18px ${FONT_EN_SERIF}` : `400 16px ${FONT_ZH_SERIF}`
+    const lyricText = `♪  “${track.lyricExcerpt}”   —  ${track.songTitle} · ${track.artist}`
+    const lyricLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, lyricText, contentW - 40)
+    for (const line of lyricLines.slice(0, 2)) {
+      ctx.fillText(line, padX + 36, curY)
+      curY += 26
     }
-    curY += 24
+    curY += 22
   }
 
-  // 8. Brand Closing & Identity Footer (06.)
-  const dividerY = totalHeight - 108
+  // 7. [Reading Order 6] Concise Portrait Interpretation (Core meaning, breathable density)
+  const proseW = contentW - 100
+  if (coreInterpretationTitle) {
+    ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.84)
+    ctx.font = `500 14.5px ${FONT_ZH_SERIF}`
+    ctx.fillText(coreInterpretationTitle, padX + 36, curY + 8)
+    curY += 36
+  }
+
+  ctx.fillStyle = BRAND_SECONDARY
+  ctx.font = `400 18px ${FONT_ZH_SERIF}`
+  const bodyLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, coreInterpretationBody, proseW)
+  for (const line of bodyLines) {
+    if (curY > POSTER_HEIGHT - 120) break
+    ctx.fillText(line, padX + 36, curY)
+    curY += 32
+  }
+
+  // 8. Brand & Cosmic ID Footer (Clean, restrained)
+  const footerDividerY = POSTER_HEIGHT - 96
   ctx.strokeStyle = BRAND_HAIRLINE
   ctx.lineWidth = 1
   ctx.beginPath()
-  ctx.moveTo(padX, dividerY)
-  ctx.lineTo(POSTER_WIDTH - padX, dividerY)
+  ctx.moveTo(padX, footerDividerY)
+  ctx.lineTo(POSTER_WIDTH - padX, footerDividerY)
   ctx.stroke()
 
-  ctx.fillStyle = 'rgba(243, 237, 226, 0.72)'
-  ctx.font = `400 16px ${FONT_ZH_SERIF}`
-  ctx.fillText(closingQuote, padX, dividerY + 38, contentW - 220)
+  if (closingQuote) {
+    ctx.fillStyle = 'rgba(243, 237, 226, 0.64)'
+    ctx.font = `400 15px ${FONT_ZH_SERIF}`
+    ctx.fillText(closingQuote, padX, footerDividerY + 34, contentW)
+  }
 
-  ctx.textAlign = 'right'
-  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.78)
-  ctx.font = `400 34px ${FONT_SCRIPT}`
-  ctx.fillText('A Universe Made of You.', POSTER_WIDTH - padX, dividerY + 42)
-  ctx.textAlign = 'left'
-
-  const footerY = totalHeight - 40
+  const footerY = POSTER_HEIGHT - 34
   ctx.fillStyle = BRAND_MUTED
-  ctx.font = `400 12px ${FONT_SANS}`
+  ctx.font = `400 11.5px ${FONT_SANS}`
   ctx.fillText(`COSMIC ID · ${cosmicId}`, padX, footerY)
 
   ctx.textAlign = 'right'
-  ctx.fillText('PERSONAL GRAVITY · ATLAS IV', POSTER_WIDTH - padX, footerY)
+  ctx.fillText('PERSONAL GRAVITY', POSTER_WIDTH - padX, footerY)
   ctx.textAlign = 'left'
 
   // 9. Fine Cotton Rag Paper Grain
-  applyCottonPaperGrain(ctx, POSTER_WIDTH, totalHeight)
+  applyCottonPaperGrain(ctx, POSTER_WIDTH, POSTER_HEIGHT)
 
   return canvas
 }
