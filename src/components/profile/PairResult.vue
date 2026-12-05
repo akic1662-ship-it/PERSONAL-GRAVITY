@@ -143,6 +143,16 @@ async function save(share: boolean) {
       <p class="ins-copy">{{ presentation.headline }} {{ presentation.description }}</p>
     </header>
 
+    <!-- Elevated Relationship Theme Soundtrack (Above Dual-System Star Map) -->
+    <section v-if="presentation.song" class="syn-soundtrack-strip" aria-label="Relationship Theme Soundtrack">
+      <div class="syn-soundtrack-head">
+        <span class="ins-kicker">THEME SOUNDTRACK · 关系主题曲</span>
+        <span class="syn-soundtrack-credit">♪ 《{{ presentation.song.songTitle }}》 · {{ presentation.song.artist }}</span>
+      </div>
+      <p v-if="presentation.song.lyricExcerpt" class="syn-soundtrack-lyric">“{{ presentation.song.lyricExcerpt }}”</p>
+      <p v-if="presentation.song.originalNote" class="syn-soundtrack-note">{{ presentation.song.originalNote }}</p>
+    </section>
+
     <!-- Centerpiece Live Unified Dual-System Universe -->
     <section class="syn-canvas-stage" aria-label="Dual Cosmic Synastry Simulation">
       <PairUniverse :invitation="invitation" :connection="connection" :names="names" />
@@ -232,8 +242,7 @@ async function save(share: boolean) {
           <blockquote class="syn-quote">
             {{ presentation.quote }}
           </blockquote>
-          <p class="ins-copy syn-song-line">{{ presentation.song.sourceCredit }} · {{ presentation.note }}</p>
-          <p class="ins-copy syn-song-line">{{ presentation.song.originalNote }}</p>
+          <p class="ins-copy syn-song-line">{{ presentation.note }}</p>
         </div>
       </Transition>
       <div class="syn-footer-row">
@@ -595,6 +604,48 @@ async function save(share: boolean) {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.syn-soundtrack-strip {
+  padding: 18px 20px;
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline);
+  border-left: 2px solid var(--ink-accent);
+  border-radius: var(--radius-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.syn-soundtrack-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.syn-soundtrack-credit {
+  font-family: var(--font-display-zh, var(--font-body));
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-accent);
+}
+
+.syn-soundtrack-lyric {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--ink-primary);
+}
+
+.syn-soundtrack-note {
+  margin: 0;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
 }
 
 .syn-song-line {

@@ -15,10 +15,7 @@ import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
 import { COSMIC_SIGNATURE_MAP } from '../../data/cosmicSignatures'
 import { COSMIC_CONCEPTS } from '../../data/cosmos/cosmicConcepts'
 import { REPORT_SUPPLEMENT_COPY } from '../../data/portrait/reportSupplementCopy'
-import {
-  personalTracks,
-  findPersonalTrack,
-} from '../../data/personalLyricLibrary'
+import { findPersonalTrack } from '../../data/personalLyricLibrary'
 import { displayTrackText } from '../../engine/profile/lyricSelectionV4'
 import { atlasVisualProfile } from '../../engines/atlas/visual'
 import type {
@@ -40,7 +37,6 @@ const props = defineProps<{
   hasIncomingInvite?: boolean
 }>()
 const emit = defineEmits<{
-  (e: 'change-v4-track', id: string): void
   (e: 'close'): void
   (e: 'universe-host', host: HTMLElement | null): void
   (e: 'open-poster'): void
@@ -94,14 +90,6 @@ const v4Song = computed(() =>
       )
     : null,
 )
-function changeV4Track() {
-  if (!props.portraitV4) return
-  const pool = personalTracks(props.portraitV4.cosmicSignature)
-  const i = pool.findIndex(
-    (t) => t.lyricId === props.portraitV4?.selectedLyricId,
-  )
-  emit('change-v4-track', pool[(i + 1) % pool.length]!.lyricId)
-}
 const activeCosmicId = computed(() => props.portraitV4?.cosmicId ?? '')
 const activeSignatureMeta = computed(() => {
   const r = props.portraitV4
@@ -300,6 +288,23 @@ const profileLayers = computed(() =>
         <p v-if="activeSignatureMeta.declaration" class="sig-declaration">
           {{ activeSignatureMeta.declaration }}
         </p>
+
+        <!-- Mobile Elevated Theme Soundtrack (Above Live Star Map) -->
+        <div v-if="v4Song" class="soundtrack-strip hero-soundtrack">
+          <div class="sec-head">
+            <span class="kicker-mono">THEME SOUNDTRACK · 画像主题曲</span>
+            <div class="eq-bars" aria-hidden="true">
+              <span /><span /><span /><span />
+            </div>
+          </div>
+          <div class="soundtrack-title-row">
+            <span class="soundtrack-song">♪ 《{{ v4Song.songTitle }}》</span>
+            <span class="soundtrack-artist">{{ v4Song.artist }}</span>
+          </div>
+          <p v-if="v4Song.lyricExcerpt" class="soundtrack-lyric">“{{ v4Song.lyricExcerpt }}”</p>
+          <p v-else class="soundtrack-lyric">{{ displayTrackText(v4Song) }}</p>
+          <p v-if="v4Song.originalNote" class="soundtrack-note">{{ v4Song.originalNote }}</p>
+        </div>
       </section>
 
       <!-- LEFT 68% DESKTOP / CENTER 44DVH MOBILE: LIVE INTERACTIVE COSMOS STAGE -->
@@ -457,6 +462,25 @@ const profileLayers = computed(() =>
             </div>
           </section>
         </Transition>
+
+        <!-- V4 Astrometric Theme Song Soundtrack Strip (Elevated to top of Editorial Pane on Desktop) -->
+        <section v-if="portraitV4 && v4Song" class="ed-section soundtrack-strip desktop-only">
+          <div class="sec-head">
+            <span class="kicker-mono">THEME SOUNDTRACK · 画像主题曲</span>
+            <div class="eq-bars" aria-hidden="true">
+              <span /><span /><span /><span />
+            </div>
+          </div>
+          <div class="soundtrack-body">
+            <div class="soundtrack-title-row">
+              <span class="soundtrack-song">♪ 《{{ v4Song.songTitle }}》</span>
+              <span class="soundtrack-artist">{{ v4Song.artist }}</span>
+            </div>
+            <p v-if="v4Song.lyricExcerpt" class="soundtrack-lyric">“{{ v4Song.lyricExcerpt }}”</p>
+            <p v-else class="soundtrack-lyric">{{ displayTrackText(v4Song) }}</p>
+            <p v-if="v4Song.originalNote" class="soundtrack-note">{{ v4Song.originalNote }}</p>
+          </div>
+        </section>
 
         <!-- V4.0 EDITORIAL PORTRAIT FLOW (Default Primary Flow) -->
         <template v-if="portraitV4">
@@ -657,25 +681,6 @@ const profileLayers = computed(() =>
                 </div>
               </div>
             </details>
-          </section>
-          <!-- V4 Astrometric Theme Song Soundtrack Strip -->
-          <section v-if="v4Song" class="ed-section soundtrack-strip">
-            <div class="sec-head">
-              <span class="kicker-mono">THEME SOUNDTRACK · 画像主题曲</span>
-              <div class="eq-bars" aria-hidden="true">
-                <span /><span /><span /><span />
-              </div>
-            </div>
-            <Transition name="track-swap" mode="out-in">
-              <div :key="v4Song.lyricId" class="soundtrack-body">
-                <p class="soundtrack-lyric">{{ displayTrackText(v4Song) }}</p>
-                <p class="chapter-copy muted">{{ v4Song.originalNote }}</p>
-                <p class="soundtrack-credit">{{ v4Song.sourceCredit }}</p>
-              </div>
-            </Transition>
-            <button type="button" class="ed-link-action soundtrack-swap-btn" @click="changeV4Track">
-              CYCLE TRACK · 更换同一画像的主题曲 ↻
-            </button>
           </section>
         </template>
 
@@ -1745,36 +1750,65 @@ const profileLayers = computed(() =>
 
 /* Astrometric Theme Soundtrack Strip */
 .soundtrack-strip {
-  padding: 18px 16px;
+  padding: 16px 16px;
   background: var(--bg-surface);
   border: 1px solid var(--hairline);
+  border-left: 2px solid var(--ink-accent);
   border-radius: var(--radius-xs);
-  gap: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hero-soundtrack {
+  margin-top: 10px;
+  padding: 13px 14px;
+  gap: 8px;
 }
 
 .soundtrack-body {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
+}
+
+.soundtrack-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.soundtrack-song {
+  font-family: var(--font-display-zh, var(--font-body));
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-accent);
+  letter-spacing: 0.02em;
+}
+
+.soundtrack-artist {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--ink-secondary);
 }
 
 .soundtrack-lyric {
   font-family: var(--font-body);
-  font-size: 14px;
-  line-height: 1.72;
+  font-size: 14.5px;
+  line-height: 1.68;
   color: var(--ink-primary);
+  margin: 0;
 }
 
-.soundtrack-credit {
-  font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  color: var(--ink-muted);
-}
-
-.soundtrack-swap-btn {
-  align-self: flex-start;
-  color: var(--ink-accent);
+.soundtrack-note {
+  font-family: var(--font-body);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+  margin: 0;
 }
 
 .eq-bars {

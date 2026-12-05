@@ -43,7 +43,6 @@ import {
 } from '../engine/profile/pairingClient'
 import { compatiblePair, type Invitation } from '../engine/profile/pairing'
 import {
-  personalTracks,
   findPersonalTrack,
   PREVIOUS_PERSONAL_LYRIC_LIBRARY,
 } from '../data/personalLyricLibrary'
@@ -257,19 +256,6 @@ function clearSavedArchive() {
 function retake() {
   saveSession(freshSession())
   startQuestionnaire()
-}
-function setV4Track(id: string) {
-  if (
-    !portraitV4.value ||
-    !personalTracks(portraitV4.value.cosmicSignature).some(
-      (t) => t.lyricId === id,
-    )
-  )
-    return
-  portraitV4.value = { ...portraitV4.value, selectedLyricId: id }
-  try {
-    localStorage.setItem('pg_atlas21_song_' + portraitV4.value.cosmicId, id)
-  } catch {}
 }
 function handleEditorialNavigate(target: EditorialNavTarget) {
   if (isRevealing.value) return
@@ -668,7 +654,6 @@ onBeforeUnmount(() => {
       :zoom-percent="zoomPercent"
       :has-incoming-invite="Boolean(incomingInvite)"
       @close="portraitOpen = false"
-      @change-v4-track="setV4Track"
       @universe-host="portraitUniverseHost = $event"
       @observe="observe"
       @open-poster="openPosterModal"

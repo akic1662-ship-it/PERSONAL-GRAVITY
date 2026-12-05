@@ -81,7 +81,7 @@ const influencePercent = computed(() => {
 
       <p v-if="gravityScore != null" class="metric-label">引力分数 · {{ gravityScore.toFixed(1) }}%</p>
       <p class="meaning-text">{{ body.meaning }}</p>
-      <p v-if="interpretation" class="meaning-text">{{ interpretation }}</p>
+      <p v-if="interpretation && interpretation !== body.meaning" class="meaning-text">{{ interpretation }}</p>
 
       <div class="telemetry-grid">
         <div class="metric">

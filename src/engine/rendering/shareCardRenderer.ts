@@ -981,19 +981,35 @@ export async function renderPersonalGravityPoster(
     curY += 52
   })
 
-  // 6. [Reading Order 5] Supporting Lyric Annotation (Small poetic footnote, restrained)
-  curY += 16
-  if (track && track.lyricExcerpt) {
-    const isEn = track.language === 'en'
-    ctx.fillStyle = hexToRgba(BRAND_ROSE, 0.84)
-    ctx.font = isEn ? `400 17px ${FONT_EN_SERIF}` : `400 16px ${FONT_ZH_SERIF}`
-    const lyricText = `♪  “${track.lyricExcerpt}”   —  ${track.songTitle} · ${track.artist}`
-    const lyricLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, lyricText, contentW - 40)
-    for (const line of lyricLines.slice(0, 2)) {
-      ctx.fillText(line, padX + 36, curY)
-      curY += 26
+  // 6. [Reading Order 5] Elevated Theme Soundtrack (Song Title · Artist · Lyric · Note)
+  curY += 12
+  if (track) {
+    ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.90)
+    ctx.font = `500 14.5px ${FONT_ZH_SERIF}`
+    ctx.fillText(`♪  《${track.songTitle}》  ·  ${track.artist}`, padX + 36, curY)
+    curY += 24
+
+    if (track.lyricExcerpt) {
+      const isEn = track.language === 'en'
+      ctx.fillStyle = hexToRgba(BRAND_ROSE, 0.88)
+      ctx.font = isEn ? `400 17.5px ${FONT_EN_SERIF}` : `400 16.5px ${FONT_ZH_SERIF}`
+      const lyricLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, `“${track.lyricExcerpt}”`, contentW - 44)
+      for (const line of lyricLines.slice(0, 2)) {
+        ctx.fillText(line, padX + 36, curY)
+        curY += 24
+      }
     }
-    curY += 22
+
+    if (track.originalNote) {
+      ctx.fillStyle = 'rgba(243, 237, 226, 0.72)'
+      ctx.font = `400 14px ${FONT_ZH_SERIF}`
+      const noteLines = wrapTextLinesWithKinsoku((s) => ctx.measureText(s).width, track.originalNote, contentW - 56)
+      for (const line of noteLines.slice(0, 2)) {
+        ctx.fillText(line, padX + 36, curY)
+        curY += 21
+      }
+    }
+    curY += 16
   }
 
   // 7. [Reading Order 6] Concise Portrait Interpretation (Noto Serif SC Regular)
