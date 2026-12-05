@@ -1,9 +1,8 @@
-# PERSONAL GRAVITY · 重录版手机演示
+# PERSONAL GRAVITY · 最新动画 60 帧竖屏演示
 
-1080×1920、9:16，实时屏幕录制。
+基于 main 03be0e2，1080×1920、60 fps、40秒。
 
-- [60秒版](personal-gravity-mobile-smooth-60s.mp4)
-- [完整约1分55秒版](personal-gravity-mobile-smooth-full.mp4)
-- [ZIP打包](personal-gravity-mobile-smooth.zip)
+- [新版 MP4](personal-gravity-latest-03be0e2-60fps.mp4)
+- [ZIP 下载](personal-gravity-latest-60fps.zip)
 
-以上 smooth 文件为新重录版，请使用这些文件。其他旧文件为已替换的低帧率版本。
+逐帧推进真实浏览器动画，未使用运动补帧。显影、宇宙、滚动、海报四段抽检，每秒均为60个不同画面。旧视频保留在此分支，但请使用以上新版文件。
