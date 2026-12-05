@@ -286,7 +286,10 @@ onBeforeUnmount(() => {
           <h1 class="briefing-title">{{ JOURNEY_COPY.invitation.receiverTitle }}</h1>
         </template>
         <template v-else>
-          <h1 class="hero-title" :style="foilStyle">PERSONAL<br />GRAVITY</h1>
+          <h1 class="hero-title" :style="foilStyle">
+            <span class="title-line-top">The <em class="title-italic">Many</em><span class="title-star" aria-hidden="true">✦</span></span>
+            <span class="title-line-bot">Within<svg class="title-hand-arc" viewBox="0 0 120 22" fill="none" aria-hidden="true"><path d="M4 15 Q 52 2 114 11" stroke="currentColor" stroke-width="1.15" stroke-linecap="round" stroke-dasharray="2 3 16 3" /><circle cx="115" cy="11" r="1.8" fill="currentColor" /></svg></span>
+          </h1>
           <p class="hero-manifesto">{{ JOURNEY_COPY.splash.subtitle }}</p>
         </template>
 
@@ -423,7 +426,7 @@ onBeforeUnmount(() => {
           <header class="how-head">
             <div>
               <span class="how-kicker">METHODOLOGY · 观测原理</span>
-              <h2 class="how-title">HOW PERSONAL GRAVITY WORKS</h2>
+              <h2 class="how-title">HOW THE MANY WITHIN WORKS</h2>
             </div>
             <button
               id="btn-close-how"
@@ -649,11 +652,14 @@ onBeforeUnmount(() => {
 }
 
 .hero-title {
-  font-family: var(--font-display);
-  font-size: clamp(38px, 4.8vw, 66px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: 'Syne', var(--font-display);
+  font-size: clamp(40px, 5vw, 68px);
   font-weight: 500;
-  line-height: 0.98;
-  letter-spacing: 0.12em;
+  line-height: 0.96;
+  letter-spacing: 0.02em;
   color: var(--ink-primary);
   background: radial-gradient(
     circle at var(--foil-x, 50%) var(--foil-y, 50%),
@@ -665,6 +671,43 @@ onBeforeUnmount(() => {
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+.title-line-top,
+.title-line-bot {
+  display: inline-flex;
+  align-items: baseline;
+  position: relative;
+}
+
+.title-line-bot {
+  padding-left: 0.38em;
+}
+
+.title-italic {
+  font-family: 'Instrument Serif', Georgia, serif;
+  font-style: italic;
+  font-weight: 400;
+  font-size: 1.24em;
+  letter-spacing: 0.01em;
+  margin-left: 0.06em;
+  -webkit-text-fill-color: #dfc496;
+}
+
+.title-star {
+  font-size: 0.34em;
+  line-height: 1;
+  margin-left: 0.28em;
+  transform: translateY(-0.55em) rotate(12deg);
+  -webkit-text-fill-color: rgba(223, 196, 150, 0.85);
+}
+
+.title-hand-arc {
+  width: 1.65em;
+  height: 0.34em;
+  margin-left: 0.16em;
+  align-self: center;
+  color: rgba(223, 196, 150, 0.62);
 }
 
 .hero-manifesto {

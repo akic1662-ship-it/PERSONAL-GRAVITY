@@ -25,7 +25,7 @@ const FONT_READY_TIMEOUT_MS = 1800
 
 const FONT_SANS = '"Space Grotesk", -apple-system, BlinkMacSystemFont, sans-serif'
 const FONT_EN_SERIF = '"Instrument Serif", Georgia, "Times New Roman", serif'
-const FONT_SCRIPT = '"Italianno", "Ballet", "Instrument Serif", cursive'
+const FONT_DISPLAY = '"Syne", "Instrument Serif", Georgia, sans-serif'
 const FONT_ZH_SERIF = '"Noto Serif SC", "Songti SC", "STSong", Georgia, serif'
 
 const BRAND_CREAM = '#F3EDE2'
@@ -830,11 +830,25 @@ export async function renderPersonalGravityPoster(
     ctx.fill()
   }
 
-  // Minimalist Top Brand Masthead (No repetitive slogans)
+  // Minimalist Top Brand Masthead (Avant-garde mixed display + starlet)
   ctx.textBaseline = 'alphabetic'
+  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.88)
+  ctx.font = `400 13px ${FONT_SANS}`
+  ctx.fillText('✦', padX, 55)
+
   ctx.fillStyle = BRAND_CREAM
-  ctx.font = `500 14.5px ${FONT_SANS}`
-  ctx.fillText('P E R S O N A L   G R A V I T Y', padX, 56)
+  ctx.font = `500 16px ${FONT_DISPLAY}`
+  ctx.fillText('The', padX + 20, 56)
+  const theW = ctx.measureText('The').width
+
+  ctx.fillStyle = BRAND_GOLD
+  ctx.font = `italic 400 21px ${FONT_EN_SERIF}`
+  ctx.fillText('Many', padX + 20 + theW + 6, 56)
+  const manyW = ctx.measureText('Many').width
+
+  ctx.fillStyle = BRAND_CREAM
+  ctx.font = `500 16px ${FONT_DISPLAY}`
+  ctx.fillText('Within', padX + 20 + theW + 6 + manyW + 6, 56)
 
   ctx.textAlign = 'right'
   ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.76)
@@ -881,7 +895,7 @@ export async function renderPersonalGravityPoster(
     palette,
   )
 
-  // 3. [PRIORITY 2] Signature Title (Avant-garde Italic Serif + Script Flourish + Independent Songti)
+  // 3. [PRIORITY 2] Signature Title (Avant-garde Italic Serif + Cosmic Starlet + Independent Songti)
   const titleY = artY + artH + 22 // ~776
   let enSize = 78
   ctx.font = `italic 400 ${enSize}px ${FONT_EN_SERIF}`
@@ -892,12 +906,12 @@ export async function renderPersonalGravityPoster(
   ctx.fillStyle = BRAND_CREAM
   ctx.fillText(signature.name, padX - 4, titleY)
 
-  // Delicate calligraphic script echo (restrained, zero collision)
+  // Subtle cosmic starlet & editorial italic echo (no wedding-invitation cursive)
   ctx.save()
-  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.48)
-  ctx.font = `400 42px ${FONT_SCRIPT}`
+  ctx.fillStyle = hexToRgba(BRAND_GOLD, 0.56)
+  ctx.font = `italic 400 22px ${FONT_EN_SERIF}`
   ctx.textAlign = 'right'
-  ctx.fillText('Celestial Portrait', POSTER_WIDTH - padX + 2, titleY - 38)
+  ctx.fillText('✧  Inner Cosmos', POSTER_WIDTH - padX, titleY - 40)
   ctx.restore()
 
   // Independent Chinese Songti Title
@@ -1029,7 +1043,7 @@ export async function renderPersonalGravityPoster(
   ctx.fillText(`COSMIC ID · ${cosmicId}`, padX, footerY)
 
   ctx.textAlign = 'right'
-  ctx.fillText('PERSONAL GRAVITY', POSTER_WIDTH - padX, footerY)
+  ctx.fillText('The Many Within', POSTER_WIDTH - padX, footerY)
   ctx.textAlign = 'left'
 
   // 9. Fine Cotton Rag Paper Grain

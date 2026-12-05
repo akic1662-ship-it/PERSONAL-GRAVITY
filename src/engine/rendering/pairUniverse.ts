@@ -342,7 +342,7 @@ export async function pairPoster(
   }
 
   // Top Header Strip
-  drawText('PERSONAL GRAVITY · COSMIC SYNASTRY', 84, 108, `400 18px ${monoFont}`, '#C5A987')
+  drawText('The Many Within · COSMIC SYNASTRY', 84, 108, `400 18px ${monoFont}`, '#C5A987')
   drawText(style, 996, 108, `400 18px ${monoFont}`, '#626B79', 260, 'right')
 
   // Hairline under kicker

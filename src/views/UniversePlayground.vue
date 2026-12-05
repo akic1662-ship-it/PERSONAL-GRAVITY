@@ -378,7 +378,7 @@ function keydown(e: KeyboardEvent) {
     if (e.key.toLowerCase() === 'r') resetView()
   }
 }
-const DEFAULT_DOC_TITLE = 'PERSONAL GRAVITY · Personal Cosmic Portrait'
+const DEFAULT_DOC_TITLE = 'The Many Within · Personal Cosmic Portrait'
 const contemplationMode = ref(false)
 let contemplationIdleTimer: number | null = null
 
@@ -567,7 +567,7 @@ onBeforeUnmount(() => {
         <div class="brand-titles">
           <button type="button" class="lab-wordmark-btn" @click="exitLabMode">
             <span class="brand-diamond" aria-hidden="true" />
-            <span>PERSONAL GRAVITY</span>
+            <span>The Many Within</span>
           </button>
           <span class="lab-subtitle">OBSERVATORY LAB · DEVELOPER</span>
         </div>
