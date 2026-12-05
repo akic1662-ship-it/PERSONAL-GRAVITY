@@ -1,5 +1,6 @@
 import type { CelestialBody, CelestialBodyId, Vec2 } from '../../types/universe'
 import type { CameraController } from './cameraController'
+import { setCursorMorphOverride, tactileOrbitPull } from './cursorState'
 
 export type PointerInteractionMode = 'idle' | 'pan' | 'inspect' | 'pinch'
 
@@ -127,11 +128,12 @@ export class PointerController {
     this.lastScreen = { ...pt }
     this.hasMovedBeyondClick = false
 
-    // Pressing on a celestial body triggers inspection selection ONLY — never pans or drags body
+    // Pressing on a celestial body triggers inspection selection & allows gentle tactile nudging
     const hitBody = this.hitTestBody(pt, isTouch)
     if (hitBody) {
       this.mode = 'inspect'
-      this.host.selectBody(hitBody.id)
+      tactileOrbitPull.id = hitBody.id
+      tactileOrbitPull.isDragging = false
       this.host.onCursorStyleChange('pointer')
       return
     }
@@ -190,7 +192,25 @@ export class PointerController {
     const dy = pt.y - this.lastScreen.y
     this.lastScreen = { ...pt }
 
-    // Only empty-space drag pans the camera; body press ('inspect') never moves anything
+    if (this.mode === 'inspect' && this.hasMovedBeyondClick && tactileOrbitPull.id) {
+      tactileOrbitPull.isDragging = true
+      setCursorMorphOverride('orbit-drag')
+      const z = Math.max(0.25, this.camera.state.zoom)
+      const nextX = tactileOrbitPull.offsetX + dx / z
+      const nextY = tactileOrbitPull.offsetY + dy / z
+      const mag = Math.hypot(nextX, nextY)
+      const maxPull = 140
+      if (mag > maxPull) {
+        tactileOrbitPull.offsetX = (nextX / mag) * maxPull
+        tactileOrbitPull.offsetY = (nextY / mag) * maxPull
+      } else {
+        tactileOrbitPull.offsetX = nextX
+        tactileOrbitPull.offsetY = nextY
+      }
+      return
+    }
+
+    // Only empty-space drag pans the camera
     if (this.mode === 'pan') {
       this.camera.panByScreenDelta(dx, dy)
     }
@@ -208,6 +228,14 @@ export class PointerController {
     }
 
     if (e.pointerId !== this.primaryPointerId) return
+
+    if (this.mode === 'inspect') {
+      if (!this.hasMovedBeyondClick && tactileOrbitPull.id) {
+        this.host.selectBody(tactileOrbitPull.id as CelestialBodyId)
+      }
+      tactileOrbitPull.isDragging = false
+      setCursorMorphOverride(null)
+    }
 
     // Clicking empty background without dragging dismisses the inspector
     if (this.mode === 'pan' && !this.hasMovedBeyondClick) {

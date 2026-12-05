@@ -10,6 +10,7 @@ import {
 } from 'pixi.js'
 import { createSeededRandom } from '../generator/seedRandom'
 import type { CameraController } from '../interaction/cameraController'
+import { cursorMassPoint } from '../interaction/cursorState'
 import { SeededSimplex2D } from '../math/noise'
 import type { MotionConfig, RevealEnvelope, TechnogenicClocks } from '../motion/motionConfig'
 import { sampleFieldAcceleration, type GravityOptions } from '../physics/gravity'
@@ -25,6 +26,25 @@ import {
   type LensingWellUniform,
 } from './shaders/gravitationalLensingFilter'
 import { TechnogenicGpuBodyRig } from './shaders/technogenicBodyShader'
+
+interface SculptStreamImpulse {
+  screenX: number
+  screenY: number
+  colorHex: string
+  count: number
+}
+
+const pendingSculptStreams: SculptStreamImpulse[] = []
+
+export function emitCosmicSculptStream(
+  screenX: number,
+  screenY: number,
+  colorHex: string,
+  count = 34,
+): void {
+  pendingSculptStreams.push({ screenX, screenY, colorHex, count })
+  if (pendingSculptStreams.length > 16) pendingSculptStreams.shift()
+}
 
 export interface CosmicQualityTier {
   name: 'high' | 'balanced' | 'mobile'
@@ -1337,7 +1357,39 @@ export class PixiCosmicLayer {
       }
     }
 
-    // --- LAYER 2B: GENERATIVE FLOW FIELD (Continuous Curl-Noise & Gravity Arcs) ---
+    // --- LAYER 2B: GENERATIVE FLOW FIELD (Continuous Curl-Noise, Sculpt Streams & Cursor Mass) ---
+    if (pendingSculptStreams.length > 0 && this.flowParticles.length > 0) {
+      let writeCursor = Math.floor((dustTime * 37) % this.flowParticles.length)
+      while (pendingSculptStreams.length > 0) {
+        const impulse = pendingSculptStreams.shift()!
+        const originWx = (impulse.screenX - halfW) / zoom + camX
+        const originWy = (impulse.screenY - halfH) / zoom + camY
+        const tint = parseInt(impulse.colorHex.replace('#', ''), 16) || 0xdfc496
+        for (let k = 0; k < impulse.count; k++) {
+          const idx = (writeCursor + k) % this.flowParticles.length
+          const ang = (k / impulse.count) * Math.PI * 2 + dustTime
+          const spread = 12 + (k % 7) * 5
+          this.flowX[idx] = originWx + Math.cos(ang) * spread
+          this.flowY[idx] = originWy + Math.sin(ang) * spread
+          const toCenterX = this.distCenter.x - originWx
+          const toCenterY = this.distCenter.y - originWy
+          const d = Math.max(1, Math.hypot(toCenterX, toCenterY))
+          this.flowVx[idx] = (toCenterX / d) * 48 + Math.cos(ang) * 24
+          this.flowVy[idx] = (toCenterY / d) * 48 + Math.sin(ang) * 24
+          this.flowLife[idx] = 0.2
+          this.flowBaseAlpha[idx] = 0.62
+          this.flowParticles[idx]!.tint = tint
+        }
+        writeCursor = (writeCursor + impulse.count) % this.flowParticles.length
+      }
+    }
+
+    const cursorActive = cursorMassPoint.active && !this.reducedMotion
+    const cursorWx = cursorActive ? (cursorMassPoint.x - halfW) / zoom + camX : 0
+    const cursorWy = cursorActive ? (cursorMassPoint.y - halfH) / zoom + camY : 0
+    const cursorRadius = 210 / Math.max(0.45, zoom)
+    const cursorStrength = cursorMassPoint.isHolding ? 150 : 48
+
     const flowDamp = dustDt > 0 ? Math.pow(0.978, dustDt * 60) : 1
     for (let i = 0; i < this.flowParticles.length; i++) {
       const p = this.flowParticles[i]!
@@ -1359,11 +1411,26 @@ export class PixiCosmicLayer {
           swirlY = (wx / rDist) * 38 - (wy / rDist) * 6
         }
 
+        // Cursor as Mass: gently bend nearby stardust toward/around cursor
+        let curForceX = 0
+        let curForceY = 0
+        if (cursorActive) {
+          const dx = cursorWx - wx
+          const dy = cursorWy - wy
+          const dist = Math.hypot(dx, dy)
+          if (dist > 6 && dist < cursorRadius) {
+            const falloff = 1 - dist / cursorRadius
+            const pull = cursorStrength * falloff * falloff
+            curForceX = (dx / dist) * pull + (-dy / dist) * pull * 0.35
+            curForceY = (dy / dist) * pull + (dx / dist) * pull * 0.35
+          }
+        }
+
         let vx =
-          (this.flowVx[i]! + (this.curlScratch.x * curlMix + this.gravScratch.x * gravMix + swirlX) * dustDt) *
+          (this.flowVx[i]! + (this.curlScratch.x * curlMix + this.gravScratch.x * gravMix + swirlX + curForceX) * dustDt) *
           flowDamp
         let vy =
-          (this.flowVy[i]! + (this.curlScratch.y * curlMix + this.gravScratch.y * gravMix + swirlY) * dustDt) *
+          (this.flowVy[i]! + (this.curlScratch.y * curlMix + this.gravScratch.y * gravMix + swirlY + curForceY) * dustDt) *
           flowDamp
 
         const spd = Math.hypot(vx, vy)

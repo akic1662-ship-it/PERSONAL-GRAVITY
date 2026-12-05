@@ -378,6 +378,32 @@ function keydown(e: KeyboardEvent) {
     if (e.key.toLowerCase() === 'r') resetView()
   }
 }
+const DEFAULT_DOC_TITLE = 'PERSONAL GRAVITY · Personal Cosmic Portrait'
+const contemplationMode = ref(false)
+let contemplationIdleTimer: number | null = null
+
+function resetContemplationIdle(): void {
+  if (contemplationIdleTimer !== null) {
+    window.clearTimeout(contemplationIdleTimer)
+    contemplationIdleTimer = null
+  }
+  if (contemplationMode.value) {
+    contemplationMode.value = false
+  }
+  if (mode.value === 'result' && !posterModalOpen.value) {
+    contemplationIdleTimer = window.setTimeout(() => {
+      if (mode.value === 'result' && !posterModalOpen.value) {
+        contemplationMode.value = true
+      }
+    }, 45000)
+  }
+}
+
+function handleVisibilityWhisper(): void {
+  if (typeof document === 'undefined') return
+  document.title = document.hidden ? '✦ 你的宇宙仍在深空运转' : DEFAULT_DOC_TITLE
+}
+
 onMounted(async () => {
   try {
     await cleanOldBrowserData()
@@ -420,8 +446,18 @@ onMounted(async () => {
     if (page === 'connections') route('connections')
   }
   window.addEventListener('keydown', keydown)
+  window.addEventListener('pointermove', resetContemplationIdle, { passive: true })
+  window.addEventListener('pointerdown', resetContemplationIdle, { passive: true })
+  document.addEventListener('visibilitychange', handleVisibilityWhisper)
+  resetContemplationIdle()
 })
-onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', keydown)
+  window.removeEventListener('pointermove', resetContemplationIdle)
+  window.removeEventListener('pointerdown', resetContemplationIdle)
+  document.removeEventListener('visibilitychange', handleVisibilityWhisper)
+  if (contemplationIdleTimer !== null) window.clearTimeout(contemplationIdleTimer)
+})
 </script>
 
 <template>
@@ -435,7 +471,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
     <!-- Fullscreen Autonomous Generative Cosmos (Shared Across All Modes) -->
     <Teleport
       :to="portraitUniverseHost ?? 'body'"
-      :disabled="!portraitUniverseHost || !isSplitPortraitActive"
+      :disabled="!portraitUniverseHost || !isSplitPortraitActive || contemplationMode"
     >
       <UniverseCanvas
         v-if="!prototypeLabOpen"
@@ -447,7 +483,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
 
     <!-- Unified Lightweight Global Editorial Navigation (Home, Portrait, Universe, Connections) -->
     <EditorialNav
-      v-if="showGlobalEditorialNav"
+      v-if="showGlobalEditorialNav && !contemplationMode"
       :active="activeNavTarget"
       :has-portrait="Boolean(activeCosmicId)"
       :solid="mode === 'connections' || isSplitPortraitActive"
@@ -683,13 +719,26 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
 
     <!-- Quiet Spatial Observation Hint -->
     <p
-      v-if="showInteractivePanels && !isSplitPortraitActive && !prototypeLabOpen"
+      v-if="showInteractivePanels && !isSplitPortraitActive && !prototypeLabOpen && !contemplationMode"
       class="interaction-footnote desktop-only"
       :style="{ opacity: uiRevealOpacity }"
       aria-hidden="true"
     >
-      PAN SPACE · SCROLL ZOOM · CLICK INSPECT
+      PAN SPACE · SCROLL ZOOM · DRAG STAR · CLICK INSPECT
     </p>
+
+    <!-- Subtle Contemplation Mode Toggle (✦ 纯粹凝视) in Result View -->
+    <button
+      v-if="mode === 'result' && !posterModalOpen"
+      id="btn-contemplation-mode"
+      type="button"
+      class="contemplation-pill"
+      :class="{ active: contemplationMode }"
+      @click.stop="contemplationMode = !contemplationMode"
+    >
+      <span>✦</span>
+      <span>{{ contemplationMode ? '轻触唤醒' : '纯粹凝视' }}</span>
+    </button>
   </main>
 </template>
 
@@ -998,5 +1047,34 @@ onBeforeUnmount(() => window.removeEventListener('keydown', keydown))
     flex-wrap: wrap;
     justify-content: center;
   }
+}
+.contemplation-pill {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 45;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 196, 150, 0.20);
+  background: rgba(16, 21, 36, 0.44);
+  backdrop-filter: blur(10px);
+  color: rgba(243, 237, 226, 0.56);
+  font-family: var(--font-zh, 'Noto Serif SC', serif);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  cursor: pointer;
+  transition: opacity 0.5s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+.contemplation-pill:hover {
+  color: #f3ede2;
+  border-color: rgba(223, 196, 150, 0.52);
+}
+
+.contemplation-pill.active {
+  opacity: 0.42;
 }
 </style>

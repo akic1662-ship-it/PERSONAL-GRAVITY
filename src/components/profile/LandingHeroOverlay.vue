@@ -11,6 +11,8 @@ import {
   PULLS as GRAVITY_ORDER,
 } from '../../data/psychology/model'
 import { JOURNEY_COPY } from '../../data/productJourneyCopy'
+import { setCursorHoldProgress, setCursorMorphOverride } from '../../engine/interaction/cursorState'
+import { emitCosmicSculptStream } from '../../engine/rendering/pixiCosmicLayer'
 
 import { BODY_FOR_PULL as BODY_FOR_PULL } from '../../data/assetSlots'
 type LocalPersonalArchive = {
@@ -20,6 +22,7 @@ type LocalPersonalArchive = {
 }
 
 const INTRO_SEEN_KEY = 'pg_intro_seen_v1'
+const HOLD_ANCHOR_MS = 1450
 
 const props = defineProps<{
   startWithBriefing?: boolean
@@ -47,9 +50,17 @@ const introSettled = ref(true)
 const howItWorksOpen = ref(false)
 const isLaunching = ref(false)
 const reticleOffset = ref<{ x: number; y: number }>({ x: 0, y: 0 })
+const foilPos = ref<{ x: number; y: number }>({ x: 50, y: 50 })
+const holdProgress = ref(0)
+const isHoldingAnchor = ref(false)
+
 let introTimer: number | null = null
 let introRaf: number | null = null
 let launchTimer: number | null = null
+let holdRaf: number | null = null
+let holdStartAt = 0
+let holdCompleted = false
+let holdPointerDownAt = 0
 let howTriggerEl: HTMLElement | null = null
 
 const reticleTransformStyle = computed(() =>
@@ -59,6 +70,65 @@ const reticleTransformStyle = computed(() =>
         transform: `translate3d(calc(-50% + ${reticleOffset.value.x.toFixed(1)}px), calc(-50% + ${reticleOffset.value.y.toFixed(1)}px), 0)`,
       },
 )
+
+const foilStyle = computed(() =>
+  reducedMotion.value
+    ? undefined
+    : {
+        '--foil-x': `${foilPos.value.x.toFixed(1)}%`,
+        '--foil-y': `${foilPos.value.y.toFixed(1)}%`,
+      },
+)
+
+function cancelHoldAnchor(): void {
+  if (holdRaf !== null) {
+    window.cancelAnimationFrame(holdRaf)
+    holdRaf = null
+  }
+  isHoldingAnchor.value = false
+  holdProgress.value = 0
+  setCursorHoldProgress(0)
+  setCursorMorphOverride(null)
+}
+
+function beginHoldAnchor(e: PointerEvent): void {
+  if (props.shareNotice?.kind === 'loading' || isLaunching.value) return
+  if (e.pointerType === 'mouse' && e.button !== 0) return
+  holdCompleted = false
+  holdPointerDownAt = performance.now()
+  if (reducedMotion.value) return
+
+  isHoldingAnchor.value = true
+  holdStartAt = performance.now()
+  setCursorMorphOverride('hold')
+  const cx = e.clientX
+  const cy = e.clientY
+
+  const stepHold = (now: number) => {
+    const p = Math.min(1, (now - holdStartAt) / HOLD_ANCHOR_MS)
+    holdProgress.value = p
+    setCursorHoldProgress(p)
+    if (p >= 1) {
+      holdCompleted = true
+      cancelHoldAnchor()
+      emitCosmicSculptStream(cx, cy, '#DFC496', 44)
+      handleStart()
+      return
+    }
+    holdRaf = window.requestAnimationFrame(stepHold)
+  }
+  holdRaf = window.requestAnimationFrame(stepHold)
+}
+
+function endHoldAnchor(): void {
+  const heldMs = performance.now() - holdPointerDownAt
+  const wasHolding = isHoldingAnchor.value
+  cancelHoldAnchor()
+  // Quick tap (< 240ms) or reduced motion still enters smoothly without frustrating users
+  if (!holdCompleted && wasHolding && heldMs < 240) {
+    handleStart()
+  }
+}
 
 function openHowItWorks(e: MouseEvent): void {
   howTriggerEl = e.currentTarget as HTMLElement | null
@@ -80,6 +150,7 @@ function onHeroPointerMove(e: PointerEvent): void {
   const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5
   const ny = e.clientY / Math.max(1, window.innerHeight) - 0.5
   reticleOffset.value = { x: nx * -16, y: ny * -12 }
+  foilPos.value = { x: 50 + nx * 36, y: 50 + ny * 32 }
 }
 
 const motionCssVars = computed(() =>
@@ -274,7 +345,7 @@ onBeforeUnmount(() => {
           <h1 class="briefing-title">{{ JOURNEY_COPY.invitation.receiverTitle }}</h1>
         </template>
         <template v-else>
-          <h1 class="hero-title">PERSONAL<br />GRAVITY</h1>
+          <h1 class="hero-title" :style="foilStyle">PERSONAL<br />GRAVITY</h1>
           <p class="hero-manifesto">{{ JOURNEY_COPY.splash.subtitle }}</p>
         </template>
 
@@ -332,12 +403,41 @@ onBeforeUnmount(() => {
           <button
             id="btn-begin-exploration"
             type="button"
-            class="ed-btn-primary hero-cta"
+            class="anchor-ring-btn"
+            :class="{ 'is-holding': isHoldingAnchor }"
             :disabled="shareNotice?.kind === 'loading'"
-            @click="handleStart"
+            @pointerdown="beginHoldAnchor"
+            @pointerup="endHoldAnchor"
+            @pointercancel="cancelHoldAnchor"
+            @pointerleave="cancelHoldAnchor"
+            @keydown.enter.prevent="handleStart"
+            @keydown.space.prevent="handleStart"
           >
-            <span>{{ briefingOpen ? JOURNEY_COPY.briefing.cta : inviterNickname ? JOURNEY_COPY.invitation.receiverCta : JOURNEY_COPY.splash.cta }}</span>
-            <span class="cta-arrow" aria-hidden="true">→</span>
+            <svg class="anchor-svg" viewBox="0 0 64 64" aria-hidden="true">
+              <circle class="anchor-track" cx="32" cy="32" r="28" />
+              <circle
+                class="anchor-progress"
+                cx="32"
+                cy="32"
+                r="28"
+                :style="{ strokeDashoffset: (175.93 * (1 - holdProgress)).toFixed(2) }"
+              />
+              <circle class="anchor-core" cx="32" cy="32" r="3" />
+            </svg>
+            <span class="anchor-copy">
+              <span class="anchor-main">{{
+                isHoldingAnchor
+                  ? '正在坍缩星尘…'
+                  : briefingOpen
+                    ? JOURNEY_COPY.briefing.cta
+                    : inviterNickname
+                      ? JOURNEY_COPY.invitation.receiverCta
+                      : '长按，静入深空'
+              }}</span>
+              <span class="anchor-sub">{{
+                isHoldingAnchor ? `${Math.round(holdProgress * 100)}%` : 'HOLD TO ENTER · 亦可轻点'
+              }}</span>
+            </span>
           </button>
 
           <button
@@ -643,6 +743,16 @@ onBeforeUnmount(() => {
   line-height: 0.98;
   letter-spacing: 0.12em;
   color: var(--ink-primary);
+  background: radial-gradient(
+    circle at var(--foil-x, 50%) var(--foil-y, 50%),
+    #fffaf0 0%,
+    #f3ede2 38%,
+    #dfc496 76%,
+    #c6b8a2 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
 
 .hero-manifesto {
@@ -716,6 +826,97 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.anchor-ring-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 6px 18px 6px 6px;
+  border-radius: 999px;
+  border: 1px solid rgba(223, 196, 150, 0.24);
+  background: rgba(16, 21, 36, 0.42);
+  backdrop-filter: blur(10px);
+  color: #f3ede2;
+  cursor: pointer;
+  user-select: none;
+  touch-action: manipulation;
+  transition: border-color 0.35s ease, background 0.35s ease, transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.anchor-ring-btn:hover {
+  border-color: rgba(223, 196, 150, 0.56);
+  background: rgba(22, 26, 46, 0.62);
+}
+
+.anchor-ring-btn.is-holding {
+  transform: scale(0.985);
+  border-color: rgba(223, 196, 150, 0.85);
+}
+
+.anchor-svg {
+  width: 46px;
+  height: 46px;
+  flex-shrink: 0;
+}
+
+.anchor-track {
+  fill: none;
+  stroke: rgba(223, 196, 150, 0.34);
+  stroke-width: 1.1;
+  stroke-dasharray: 3 4;
+  animation: anchor-breathe 4.8s ease-in-out infinite;
+}
+
+.anchor-progress {
+  fill: none;
+  stroke: #dfc496;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-dasharray: 175.93;
+  transform: rotate(-90deg);
+  transform-origin: 32px 32px;
+}
+
+.anchor-core {
+  fill: #f3ede2;
+  transition: r 0.25s ease, fill 0.25s ease;
+}
+
+.anchor-ring-btn.is-holding .anchor-core {
+  fill: #dfc496;
+}
+
+.anchor-copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  gap: 2px;
+}
+
+.anchor-main {
+  font-family: var(--font-zh, 'Noto Serif SC', serif);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  color: #f3ede2;
+}
+
+.anchor-sub {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  color: rgba(223, 196, 150, 0.72);
+}
+
+@keyframes anchor-breathe {
+  0%, 100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
 }
 
 .archive-meta {

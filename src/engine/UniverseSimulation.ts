@@ -21,6 +21,7 @@ import type {
 } from '../types/universe'
 import { generateUniverse, prewarmPhysicalTrails } from './generator/universeGenerator'
 import { CameraController } from './interaction/cameraController'
+import { tactileOrbitPull } from './interaction/cursorState'
 import { PointerController } from './interaction/pointerController'
 import {
   createCompleteRevealEnvelope,
@@ -549,6 +550,41 @@ export class UniverseSimulation {
         this.technogenicClocks,
       )
 
+      // Tactile Orbit Drag & Weightless Damped Spring Return (stiffness 0.018, damping 0.90)
+      let pulledBody: CelestialBody | undefined
+      let origX = 0
+      let origY = 0
+      if (tactileOrbitPull.id) {
+        if (!tactileOrbitPull.isDragging) {
+          const dtScale = Math.min(2.5, Math.max(0.4, frameDt * 60))
+          const ax = -0.018 * tactileOrbitPull.offsetX
+          const ay = -0.018 * tactileOrbitPull.offsetY
+          tactileOrbitPull.velX = (tactileOrbitPull.velX + ax * dtScale) * Math.pow(0.90, dtScale)
+          tactileOrbitPull.velY = (tactileOrbitPull.velY + ay * dtScale) * Math.pow(0.90, dtScale)
+          tactileOrbitPull.offsetX += tactileOrbitPull.velX * dtScale
+          tactileOrbitPull.offsetY += tactileOrbitPull.velY * dtScale
+          if (
+            Math.hypot(tactileOrbitPull.offsetX, tactileOrbitPull.offsetY) < 0.25 &&
+            Math.hypot(tactileOrbitPull.velX, tactileOrbitPull.velY) < 0.08
+          ) {
+            tactileOrbitPull.offsetX = 0
+            tactileOrbitPull.offsetY = 0
+            tactileOrbitPull.velX = 0
+            tactileOrbitPull.velY = 0
+            tactileOrbitPull.id = null
+          }
+        }
+        if (tactileOrbitPull.id) {
+          pulledBody = this.bodies.find((b) => b.id === tactileOrbitPull.id)
+          if (pulledBody) {
+            origX = pulledBody.position.x
+            origY = pulledBody.position.y
+            pulledBody.position.x += tactileOrbitPull.offsetX
+            pulledBody.position.y += tactileOrbitPull.offsetY
+          }
+        }
+      }
+
       const webglReady = Boolean(this.cosmicLayer?.isReady())
       if (webglReady && this.cosmicLayer) {
         this.cosmicLayer.stepAndRender(
@@ -583,6 +619,11 @@ export class UniverseSimulation {
         narrative: this.narrativeFocus,
         fieldParameters: this.activeSignatureConfig.fieldParameters,
       })
+
+      if (pulledBody) {
+        pulledBody.position.x = origX
+        pulledBody.position.y = origY
+      }
 
       if (nowMs - this.lastTelemetryMs >= 66) {
         this.lastTelemetryMs = nowMs

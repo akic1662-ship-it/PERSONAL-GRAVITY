@@ -37,12 +37,41 @@ import {
   commitScheduledAdvance,
   stepPreviousQuestion,
 } from '../../engines/atlas/questionnairePresentation'
+import { emitCosmicSculptStream } from '../../engine/rendering/pixiCosmicLayer'
+
+const SCULPT_TINTS = ['#9CB6D4', '#D6AAB8', '#DFC496', '#B2A6CE', '#8BB2C4', '#E6C7BA', '#DCB3B6']
+const HESITATION_STORAGE_KEY = 'pg_hesitation_art_v1'
+
 type QuestionId = AtlasQuestionId
 type QuestionnaireOptionId = AtlasOptionId
 const emit = defineEmits<{
   (e: 'cancel'): void
   (e: 'portrait', answers: Answers): void
 }>()
+
+const hoveredOptionId = ref<QuestionnaireOptionId | null>(null)
+let questionEnteredAt = typeof performance !== 'undefined' ? performance.now() : 0
+let hoverSwitches = 0
+let lastChosenPos = { x: 480, y: 420 }
+
+function onOptionHover(id: QuestionnaireOptionId | null): void {
+  if (id && hoveredOptionId.value && hoveredOptionId.value !== id) {
+    hoverSwitches++
+  }
+  hoveredOptionId.value = id
+}
+
+function recordHesitationBrushstroke(qid: QuestionId, dwellMs: number, switches: number): void {
+  if (typeof window === 'undefined') return
+  try {
+    const raw = window.localStorage.getItem(HESITATION_STORAGE_KEY)
+    const map = raw ? (JSON.parse(raw) as Record<string, { dwellMs: number; switches: number }>) : {}
+    map[qid] = { dwellMs: Math.round(dwellMs), switches }
+    window.localStorage.setItem(HESITATION_STORAGE_KEY, JSON.stringify(map))
+  } catch {
+    // Ignore storage restriction
+  }
+}
 const bank = QUESTION_BANK_V4
 const QUESTION_ORDER = bank.questions.map((q) => q.questionId)
 const questionMap = Object.fromEntries(
@@ -367,6 +396,9 @@ function chooseOption(
         event && event.clientX > 0 ? event.clientX - rect.left : rx - rect.left,
       y: event && event.clientY > 0 ? event.clientY - rect.top : ry - rect.top,
     }
+    lastChosenPos = { x: rx, y: ry }
+    const tint = SCULPT_TINTS[currentIdx.value % SCULPT_TINTS.length]!
+    emitCosmicSculptStream(rx, ry, tint, 20)
     spawnSelectionParticles(rx, ry)
   }
 
@@ -558,6 +590,9 @@ function finishAdvance(fromId: QuestionId): void {
   if (!commitScheduledAdvance(state, fromId)) return
   resetQuestionScroll()
   isExiting.value = false
+  hoveredOptionId.value = null
+  questionEnteredAt = typeof performance !== 'undefined' ? performance.now() : 0
+  hoverSwitches = 0
   revealSeed.value += 1
   saveProgress()
 }
@@ -578,6 +613,12 @@ function confirmSelection(event?: MouseEvent): void {
     }
     return
   }
+
+  const dwellMs = Math.max(0, (typeof performance !== 'undefined' ? performance.now() : 0) - questionEnteredAt)
+  recordHesitationBrushstroke(fromId, dwellMs, hoverSwitches)
+  const sculptTint = SCULPT_TINTS[fromIdx % SCULPT_TINTS.length]!
+  const particleCount = dwellMs > 8000 ? 44 : 28
+  emitCosmicSculptStream(lastChosenPos.x, lastChosenPos.y, sculptTint, particleCount)
 
   // Confirmation is tracked once per question by the presentation state.
   if (outcome.action === 'synthesize') {
@@ -850,10 +891,14 @@ onBeforeUnmount(() => {
             :class="{
               selected: selectedOptionId === opt.id,
               dimmed: Boolean(selectedOptionId) && selectedOptionId !== opt.id,
+              'hover-dimmed': Boolean(hoveredOptionId) && hoveredOptionId !== opt.id && !selectedOptionId,
+              'gravity-sink': isExiting && selectedOptionId !== opt.id,
             }"
             :style="{ '--opt-index': optIndex }"
             :aria-checked="selectedOptionId === opt.id"
             :disabled="state.isLocked || state.submitted"
+            @pointerenter="onOptionHover(opt.id)"
+            @pointerleave="onOptionHover(null)"
             @click="chooseOption(opt.id, $event)"
           >
             <!-- Soft radial light wave on selection -->
@@ -1393,6 +1438,17 @@ onBeforeUnmount(() => {
 
 .option-row:disabled {
   cursor: default;
+}
+
+.option-row.hover-dimmed {
+  opacity: 0.42;
+}
+
+.option-row.gravity-sink {
+  opacity: 0;
+  transform: translateY(8px);
+  filter: blur(2px);
+  transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1), filter 0.42s ease;
 }
 
 .opt-radial-wave {
