@@ -1,7 +1,7 @@
 /** Product journey copy. Stable IDs keep narrative text separate from scoring. */
 export const JOURNEY_COPY = {
   splash: {
-    title: 'PERSONAL GRAVITY',
+    title: 'The Many Within',
     subtitle: '个人引力图谱',
     introduction: [
       '万物在宇宙中沉默地彼此弯曲。',

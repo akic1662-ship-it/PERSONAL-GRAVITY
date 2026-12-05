@@ -54,30 +54,33 @@
   --hairline-subtle: rgba(217, 220, 226, 0.065);
   --hairline-accent: rgba(197, 169, 135, 0.38);
 
-  /* Editorial Ink Hierarchy */
-  --ink-primary: #e4e5e8;
-  --ink-secondary: #969da9;
-  --ink-muted: #626b79;
-  --ink-accent: #c5a987;
-  --ink-cold: #d9dce2;
+  /* Editorial Ink Hierarchy: Pearl White, Warm Cream, Light Champagne Gold, Dusty Rose */
+  --ink-primary: #f5f1eb;
+  --ink-secondary: #c9c2b8;
+  --ink-muted: #8a827b;
+  --ink-accent: #dfc496;
+  --ink-rose: #d6aab8;
+  --ink-cold: #f3ede2;
 
   /* 7 Fundamental Gravity Identity Colors (Preserved Across All Views) */
-  --gravity-au: #e4e5e8; /* Warm White */
-  --gravity-co: #e5b98a; /* Amber Orange */
-  --gravity-ma: #d7c07d; /* Gold */
+  --gravity-au: #f5f1eb; /* Pearl White */
+  --gravity-co: #d6aab8; /* Dusty Rose */
+  --gravity-ma: #dfc496; /* Light Champagne Gold */
   --gravity-se: #9ab2ac; /* Grey-Teal / Celadon */
-  --gravity-ex: #a5c1d0; /* Ice Blue */
-  --gravity-re: #df8a58; /* Red-Orange */
+  --gravity-ex: #a5c1d0; /* Mist Blue */
+  --gravity-re: #df8a58; /* Warm Coral */
   --gravity-ct: #c8b0ba; /* Pale Rose */
 
   /* Telemetry Status */
   --status-live: #9ab2ac;
-  --status-paused: #c5a987;
+  --status-paused: #dfc496;
 
-  /* Unified Three-Font Observatory Typography System */
+  /* Unified Typography System */
   --font-display: 'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-  --font-body: 'Noto Sans SC', -apple-system, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-serif-en: 'Canela', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  --font-body: 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
+  --font-data: 'Manrope', 'Space Grotesk', sans-serif;
+  --font-mono: 'Manrope', 'IBM Plex Mono', ui-monospace, monospace;
   --font-zh: var(--font-body);
 
   /* Editorial Grid & Layout Tokens */

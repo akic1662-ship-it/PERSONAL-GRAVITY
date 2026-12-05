@@ -73,7 +73,7 @@ async function save(share: boolean) {
   message.value = ''
   try {
     if (share && supportsShare.value) {
-      await navigator.share({ files: [current], title: 'PERSONAL GRAVITY · COSMIC SYNASTRY' })
+      await navigator.share({ files: [current], title: 'The Many Within · COSMIC SYNASTRY' })
     } else {
       const url = URL.createObjectURL(current)
       const link = document.createElement('a')

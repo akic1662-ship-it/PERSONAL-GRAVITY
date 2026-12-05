@@ -38,11 +38,11 @@ function go(target: EditorialNavTarget): void {
         id="nav-brand-home"
         type="button"
         class="ed-brand"
-        aria-label="PERSONAL GRAVITY Home"
+        aria-label="The Many Within Home"
         @click="go('home')"
       >
-        <span class="brand-diamond" aria-hidden="true" />
-        <span class="brand-wordmark">PERSONAL GRAVITY</span>
+        <span class="brand-star" aria-hidden="true">✦</span>
+        <span class="brand-wordmark">The Many Within</span>
         <span v-if="cosmicId" class="brand-cosmic-id desktop-only">{{ cosmicId }}</span>
       </button>
 
@@ -229,25 +229,25 @@ function go(target: EditorialNavTarget): void {
   min-width: 0;
 }
 
-.brand-diamond {
-  width: 6px;
-  height: 6px;
-  border: 1px solid var(--ink-accent);
-  transform: rotate(45deg);
+.brand-star {
+  font-size: 11px;
+  line-height: 1;
+  color: var(--ink-accent);
   flex-shrink: 0;
-  transition: background-color var(--dur-hover) var(--ease-editorial);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), color var(--dur-hover) var(--ease-editorial);
 }
 
-.ed-brand:hover .brand-diamond {
-  background-color: var(--ink-accent);
+.ed-brand:hover .brand-star {
+  transform: rotate(45deg) scale(1.15);
+  color: #f3ede2;
 }
 
 .brand-wordmark {
-  font-family: var(--font-display);
-  font-size: 13px;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 13.5px;
   font-weight: 500;
-  letter-spacing: 0.24em;
-  color: var(--ink-primary);
+  letter-spacing: 0.14em;
+  color: #f5f1eb;
   white-space: nowrap;
 }
 

@@ -109,7 +109,7 @@ async function shareOrSaveMobile(): Promise<void> {
       const file = new File([renderedBlob], filename, { type: 'image/png' })
       await navigator.share({
         files: [file],
-        title: `PERSONAL GRAVITY · ${activeCosmicId.value}`,
+        title: `The Many Within · ${activeCosmicId.value}`,
         text: '我的个人引力宇宙画像',
       })
       saveFeedback.value = '已调起系统分享菜单'

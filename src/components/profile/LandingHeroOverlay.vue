@@ -11,8 +11,6 @@ import {
   PULLS as GRAVITY_ORDER,
 } from '../../data/psychology/model'
 import { JOURNEY_COPY } from '../../data/productJourneyCopy'
-import { setCursorHoldProgress, setCursorMorphOverride } from '../../engine/interaction/cursorState'
-import { emitCosmicSculptStream } from '../../engine/rendering/pixiCosmicLayer'
 
 import { BODY_FOR_PULL as BODY_FOR_PULL } from '../../data/assetSlots'
 type LocalPersonalArchive = {
@@ -22,7 +20,6 @@ type LocalPersonalArchive = {
 }
 
 const INTRO_SEEN_KEY = 'pg_intro_seen_v1'
-const HOLD_ANCHOR_MS = 1450
 
 const props = defineProps<{
   startWithBriefing?: boolean
@@ -51,16 +48,10 @@ const howItWorksOpen = ref(false)
 const isLaunching = ref(false)
 const reticleOffset = ref<{ x: number; y: number }>({ x: 0, y: 0 })
 const foilPos = ref<{ x: number; y: number }>({ x: 50, y: 50 })
-const holdProgress = ref(0)
-const isHoldingAnchor = ref(false)
 
 let introTimer: number | null = null
 let introRaf: number | null = null
 let launchTimer: number | null = null
-let holdRaf: number | null = null
-let holdStartAt = 0
-let holdCompleted = false
-let holdPointerDownAt = 0
 let howTriggerEl: HTMLElement | null = null
 
 const reticleTransformStyle = computed(() =>
@@ -79,56 +70,6 @@ const foilStyle = computed(() =>
         '--foil-y': `${foilPos.value.y.toFixed(1)}%`,
       },
 )
-
-function cancelHoldAnchor(): void {
-  if (holdRaf !== null) {
-    window.cancelAnimationFrame(holdRaf)
-    holdRaf = null
-  }
-  isHoldingAnchor.value = false
-  holdProgress.value = 0
-  setCursorHoldProgress(0)
-  setCursorMorphOverride(null)
-}
-
-function beginHoldAnchor(e: PointerEvent): void {
-  if (props.shareNotice?.kind === 'loading' || isLaunching.value) return
-  if (e.pointerType === 'mouse' && e.button !== 0) return
-  holdCompleted = false
-  holdPointerDownAt = performance.now()
-  if (reducedMotion.value) return
-
-  isHoldingAnchor.value = true
-  holdStartAt = performance.now()
-  setCursorMorphOverride('hold')
-  const cx = e.clientX
-  const cy = e.clientY
-
-  const stepHold = (now: number) => {
-    const p = Math.min(1, (now - holdStartAt) / HOLD_ANCHOR_MS)
-    holdProgress.value = p
-    setCursorHoldProgress(p)
-    if (p >= 1) {
-      holdCompleted = true
-      cancelHoldAnchor()
-      emitCosmicSculptStream(cx, cy, '#DFC496', 44)
-      handleStart()
-      return
-    }
-    holdRaf = window.requestAnimationFrame(stepHold)
-  }
-  holdRaf = window.requestAnimationFrame(stepHold)
-}
-
-function endHoldAnchor(): void {
-  const heldMs = performance.now() - holdPointerDownAt
-  const wasHolding = isHoldingAnchor.value
-  cancelHoldAnchor()
-  // Quick tap (< 240ms) or reduced motion still enters smoothly without frustrating users
-  if (!holdCompleted && wasHolding && heldMs < 240) {
-    handleStart()
-  }
-}
 
 function openHowItWorks(e: MouseEvent): void {
   howTriggerEl = e.currentTarget as HTMLElement | null
@@ -345,7 +286,15 @@ onBeforeUnmount(() => {
           <h1 class="briefing-title">{{ JOURNEY_COPY.invitation.receiverTitle }}</h1>
         </template>
         <template v-else>
-          <h1 class="hero-title" :style="foilStyle">PERSONAL<br />GRAVITY</h1>
+          <h1 class="hero-title" :style="foilStyle">
+            <span class="title-line-top">The Many</span>
+            <span class="title-line-bot">
+              Within
+              <svg class="title-star-svg" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M12 2 L13.4 10.6 L22 12 L13.4 13.4 L12 22 L10.6 13.4 L2 12 L10.6 10.6 Z" fill="currentColor" opacity="0.82" />
+              </svg>
+            </span>
+          </h1>
           <p class="hero-manifesto">{{ JOURNEY_COPY.splash.subtitle }}</p>
         </template>
 
@@ -403,41 +352,12 @@ onBeforeUnmount(() => {
           <button
             id="btn-begin-exploration"
             type="button"
-            class="anchor-ring-btn"
-            :class="{ 'is-holding': isHoldingAnchor }"
+            class="ed-btn-primary hero-cta"
             :disabled="shareNotice?.kind === 'loading'"
-            @pointerdown="beginHoldAnchor"
-            @pointerup="endHoldAnchor"
-            @pointercancel="cancelHoldAnchor"
-            @pointerleave="cancelHoldAnchor"
-            @keydown.enter.prevent="handleStart"
-            @keydown.space.prevent="handleStart"
+            @click="handleStart"
           >
-            <svg class="anchor-svg" viewBox="0 0 64 64" aria-hidden="true">
-              <circle class="anchor-track" cx="32" cy="32" r="28" />
-              <circle
-                class="anchor-progress"
-                cx="32"
-                cy="32"
-                r="28"
-                :style="{ strokeDashoffset: (175.93 * (1 - holdProgress)).toFixed(2) }"
-              />
-              <circle class="anchor-core" cx="32" cy="32" r="3" />
-            </svg>
-            <span class="anchor-copy">
-              <span class="anchor-main">{{
-                isHoldingAnchor
-                  ? '正在坍缩星尘…'
-                  : briefingOpen
-                    ? JOURNEY_COPY.briefing.cta
-                    : inviterNickname
-                      ? JOURNEY_COPY.invitation.receiverCta
-                      : '长按，静入深空'
-              }}</span>
-              <span class="anchor-sub">{{
-                isHoldingAnchor ? `${Math.round(holdProgress * 100)}%` : 'HOLD TO ENTER · 亦可轻点'
-              }}</span>
-            </span>
+            <span>{{ briefingOpen ? JOURNEY_COPY.briefing.cta : inviterNickname ? JOURNEY_COPY.invitation.receiverCta : JOURNEY_COPY.splash.cta }}</span>
+            <span class="cta-arrow" aria-hidden="true">→</span>
           </button>
 
           <button
@@ -511,7 +431,7 @@ onBeforeUnmount(() => {
           <header class="how-head">
             <div>
               <span class="how-kicker">METHODOLOGY · 观测原理</span>
-              <h2 class="how-title">HOW PERSONAL GRAVITY WORKS</h2>
+              <h2 class="how-title">HOW THE MANY WITHIN WORKS</h2>
             </div>
             <button
               id="btn-close-how"
@@ -737,22 +657,45 @@ onBeforeUnmount(() => {
 }
 
 .hero-title {
-  font-family: var(--font-display);
-  font-size: clamp(38px, 4.8vw, 66px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: 'Canela', 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+  font-size: clamp(46px, 5.4vw, 74px);
   font-weight: 500;
-  line-height: 0.98;
-  letter-spacing: 0.12em;
-  color: var(--ink-primary);
+  font-style: normal;
+  line-height: 0.96;
+  letter-spacing: -0.01em;
+  color: #f5f1eb;
   background: radial-gradient(
     circle at var(--foil-x, 50%) var(--foil-y, 50%),
-    #fffaf0 0%,
-    #f3ede2 38%,
-    #dfc496 76%,
-    #c6b8a2 100%
+    #f5f1eb 0%,
+    #f3ede2 45%,
+    #dfc496 86%,
+    #d6aab8 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
+}
+
+.title-line-top,
+.title-line-bot {
+  display: inline-flex;
+  align-items: baseline;
+}
+
+.title-line-bot {
+  padding-left: 0.36em;
+}
+
+.title-star-svg {
+  width: 0.22em;
+  height: 0.22em;
+  margin-left: 0.16em;
+  align-self: flex-start;
+  margin-top: 0.14em;
+  color: rgba(223, 196, 150, 0.85);
 }
 
 .hero-manifesto {
