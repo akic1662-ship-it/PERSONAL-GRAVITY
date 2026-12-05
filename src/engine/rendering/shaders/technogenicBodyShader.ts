@@ -161,11 +161,12 @@ void main() {
   float pulseWave = 0.5 + 0.5 * sin(tPulse * pulseFreq * 2.4 + phase);
   float breathe = 0.90 + 0.16 * pulseWave;
 
-  // --- Soft dreamy outer atmospheric halo & emotional aura ---
-  float haloFalloff = exp(-max(0.0, r - 0.72) * 2.10);
-  float outerHalo = haloFalloff * (0.28 + 0.09 * pulseWave + activeBoost * 0.14);
-  vec3 accumCol = mix(shellCol, coreCol, 0.45) * outerHalo;
-  float accumAlpha = outerHalo * 0.72;
+  // --- Volumetric two-tier emotional core halo (inner corona + extended gravitational aura) ---
+  float haloInner = exp(-max(0.0, r - 0.65) * 3.1) * (0.34 + 0.10 * pulseWave + activeBoost * 0.22);
+  float haloOuter = exp(-max(0.0, r - 0.78) * 1.45) * (0.16 + 0.05 * pulseWave + activeBoost * 0.16);
+  float outerHalo = haloInner + haloOuter;
+  vec3 accumCol = mix(shellCol, coreCol, 0.55) * outerHalo;
+  float accumAlpha = clamp(outerHalo * 0.85, 0.0, 0.92);
 
   // Localized directed plasma micro-jets for CREATION (bodyType == 2)
   if (abs(bodyType - 2.0) < 0.25 && r > 0.72 && r < 2.38) {
@@ -222,9 +223,9 @@ void main() {
     float coreNucleus = exp(-coreDist * coreDist * 1.95) * breathe;
     float coreCorona = exp(-coreDist * 1.45) * (0.48 + 0.35 * flowField) * breathe;
 
-    innerCol = chamberDark * (0.68 + 0.25 * shellOpacity);
-    innerCol += coreCol * (coreNucleus * coreInt * 1.15);
-    innerCol += mix(shellCol, coreCol, 0.55) * (coreCorona * 0.72);
+    innerCol = chamberDark * (0.64 + 0.25 * shellOpacity);
+    innerCol += coreCol * (coreNucleus * coreInt * (1.36 + activeBoost * 0.26));
+    innerCol += mix(shellCol, coreCol, 0.58) * (coreCorona * (0.86 + activeBoost * 0.18));
 
     // Species-specific internal core architecture:
     if (abs(bodyType - 1.0) < 0.25) {
@@ -532,7 +533,8 @@ export class TechnogenicGpuBodyRig {
       // Automatic zoom & device-tier LOD: keeps zoomed-out planets crisp and mobile fast
       const zoomLod = Math.max(0, Math.min(1, (screenR - 6.5) / 20))
       const detailLevel = Math.max(0.12, Math.min(1, zoomLod * tierDetailScale))
-      const activeBoost = body.selected ? 1.0 : body.hovered ? 0.55 : 0.0
+      const baseBoost = body.selected ? 1.0 : body.hovered ? 0.55 : 0.0
+      const activeBoost = Math.max(baseBoost, body.hierarchyRank === 0 ? 0.52 : 0.0)
 
       const u = slot.uniforms.uniforms
       const clocksArr = u.uClocksA as Float32Array

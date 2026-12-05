@@ -196,17 +196,22 @@ function renderSignatureDustBands(
       ctx.fill()
     }
   } else if (signature === 'ONE_TRUE_CENTER') {
-    // Subtle tight core aura only — particle clouds handle the outer spatial density
-    const c = camera.worldToScreen(p0.position.x, p0.position.y)
-    const rOuter = 135 * zoom
-    const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, rOuter)
-    g.addColorStop(0, hexToRgba(p0.visual.coreColor, 0.042))
-    g.addColorStop(0.52, hexToRgba(p0.visual.midColor, 0.014))
-    g.addColorStop(1, 'rgba(0,0,0,0)')
-    ctx.fillStyle = g
-    ctx.beginPath()
-    ctx.arc(c.x, c.y, rOuter, 0, TAU)
-    ctx.fill()
+    // Primary volumetric aura + subtle distinct local color halos around all 6 secondary/outer bodies
+    for (let i = 0; i < bodies.length; i++) {
+      const b = bodies[i]!
+      const c = camera.worldToScreen(b.position.x, b.position.y)
+      const isMain = b.hierarchyRank === 0
+      const rOuter = (isMain ? 168 : 64) * zoom
+      const peakA = isMain ? 0.072 : 0.032
+      const g = ctx.createRadialGradient(c.x, c.y, b.radius * zoom * 0.4, c.x, c.y, rOuter)
+      g.addColorStop(0, hexToRgba(b.visual.coreColor, peakA))
+      g.addColorStop(0.5, hexToRgba(b.visual.midColor, peakA * 0.38))
+      g.addColorStop(1, 'rgba(0,0,0,0)')
+      ctx.fillStyle = g
+      ctx.beginPath()
+      ctx.arc(c.x, c.y, rOuter, 0, TAU)
+      ctx.fill()
+    }
   }
 
   ctx.restore()

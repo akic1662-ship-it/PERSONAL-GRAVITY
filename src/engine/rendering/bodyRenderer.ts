@@ -352,20 +352,20 @@ export function renderBodyLabels(
       const startX = pos.x + (dx / dist) * (screenR + 6)
       const startY = pos.y + (dy / dist) * (screenR + 6)
       const endX = slot.align === 'left' ? anchorX - 4 : anchorX + 4
-      const lineBaseAlpha = isActive ? 0.42 : isPrimary ? 0.20 : 0.10
+      const lineBaseAlpha = isActive ? 0.38 : isPrimary ? 0.14 : 0.07
       let strokeStyle: string | CanvasGradient = hexToRgba(body.visual.coreColor, lineBaseAlpha * 0.65 * focusDim)
       if (typeof ctx.createLinearGradient === 'function') {
         const lineGrad = ctx.createLinearGradient(startX, startY, endX, anchorY)
-        lineGrad.addColorStop(0, hexToRgba(body.visual.coreColor, 0.02))
+        lineGrad.addColorStop(0, hexToRgba(body.visual.coreColor, 0.01))
         lineGrad.addColorStop(0.5, hexToRgba(body.visual.coreColor, lineBaseAlpha * focusDim))
-        lineGrad.addColorStop(1, hexToRgba(body.visual.coreColor, lineBaseAlpha * 0.4 * focusDim))
+        lineGrad.addColorStop(1, hexToRgba(body.visual.coreColor, lineBaseAlpha * 0.35 * focusDim))
         strokeStyle = lineGrad
       }
       ctx.beginPath()
       ctx.moveTo(startX, startY)
       ctx.lineTo(endX, anchorY)
       ctx.strokeStyle = strokeStyle
-      ctx.lineWidth = isActive ? 0.75 : 0.5
+      ctx.lineWidth = isActive ? 0.7 : 0.45
       ctx.stroke()
     }
 
@@ -374,7 +374,7 @@ export function renderBodyLabels(
     ctx.textAlign = slot.align
     ctx.textBaseline = 'middle'
     ctx.font = isActive || isPrimary ? zhFontPrimary : isSecondary ? zhFontSecondary : zhFontPeripheral
-    const textBaseAlpha = isActive ? 0.98 : isPrimary ? 0.84 : isSecondary ? 0.66 : 0.48
+    const textBaseAlpha = isActive ? 0.96 : isPrimary ? 0.72 : isSecondary ? 0.56 : 0.42
     ctx.fillStyle = body.selected
       ? hexToRgba(body.visual.coreColor, textBaseAlpha * focusDim)
       : `rgba(245, 239, 242, ${(textBaseAlpha * focusDim).toFixed(3)})`
