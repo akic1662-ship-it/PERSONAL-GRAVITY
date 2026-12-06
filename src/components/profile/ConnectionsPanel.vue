@@ -480,7 +480,7 @@ onBeforeUnmount(() => {
                 class="ed-btn-primary"
                 :disabled="!consent || busy || !guestName.trim()"
               >
-                同意并开启双人宇宙 →
+                {{ pairingLoading !== null ? '正在连接双人宇宙…' : '同意并开启双人宇宙 →' }}
               </button>
               <button
                 type="button"
@@ -492,6 +492,7 @@ onBeforeUnmount(() => {
               </button>
             </div>
           </form>
+          <p v-if="error" class="error-feedback" role="alert">{{ error }}</p>
         </section>
 
         <!-- Page Editorial Header -->
@@ -581,7 +582,7 @@ onBeforeUnmount(() => {
           </div>
 
           <p v-if="status" class="status-feedback" role="status">{{ status }}</p>
-          <p v-if="error" class="error-feedback" role="alert">{{ error }}</p>
+          <p v-if="error && !incoming" class="error-feedback" role="alert">{{ error }}</p>
         </section>
 
         <!-- Editorial Gallery Filter Tabs & Art Grid -->

@@ -1,4 +1,5 @@
 import { calculateRelationship, type Connection, type Invitation, type PairSnapshot, type ParticipantState } from './pairing'
+import { pairingRequest } from './pairingRequest'
 
 export interface OwnedInvitation { invitation: Invitation; manageToken: string }
 
@@ -11,15 +12,10 @@ async function request<T>(path: string, method = 'GET', token?: string, data?: u
   const headers = new Headers()
   if (token) headers.set('Authorization', `Bearer ${token}`)
   if (data !== undefined) headers.set('Content-Type', 'application/json')
-  const response = await fetch(root + path, {
+  return pairingRequest<T>(root + path, {
     method, headers, credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer',
     body: data === undefined ? undefined : JSON.stringify(data),
-  }).catch(() => { throw new Error('配对服务暂时无法访问。你的个人画像仍可使用。') })
-  const payload = await response.json().catch(() => undefined)
-  if (!response.ok || payload === undefined) {
-    throw new Error(payload?.error ?? '这个站点尚未连接配对服务。请使用已配置配对 API 的站点。')
-  }
-  return payload as T
+  })
 }
 
 export function pairingLink(id: string): string {
