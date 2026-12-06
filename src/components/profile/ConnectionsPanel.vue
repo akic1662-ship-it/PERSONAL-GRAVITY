@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { matchRelationshipCopyV4 } from '../../engine/profile/gravityRelationshipMatcher'
 import { JOURNEY_COPY } from '../../data/productJourneyCopy'
 import type { V4PortraitResult as PortraitResult } from '../../engines/atlas/portraitEngine'
@@ -65,7 +65,8 @@ const guestRemoval = ref<ParticipantRemoval | null>(null)
 const selectedId = ref<string | null>(null)
 const pageScrollRef = ref<HTMLElement | null>(null)
 
-watch(selectedId, () => {
+watch([selectedId, () => guestRecord.value?.relationshipId], async () => {
+  await nextTick()
   pageScrollRef.value?.scrollTo({ top: 0 })
 })
 
@@ -372,7 +373,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section id="cosmic-connections" ref="pageScrollRef" class="connections-page ed-scroll cosmic-microgrid">
+  <section id="cosmic-connections" ref="pageScrollRef" class="connections-page ed-scroll cosmic-microgrid" :class="{ 'has-active-pair': guestRecord || activeSelectedRecord }">
     <div class="connections-container">
       <!-- STATE 0: User has not generated a personal universe yet -->
       <div v-if="!result" class="empty-onboarding">
@@ -422,13 +423,13 @@ onBeforeUnmount(() => {
       <!-- STATE 2: Main Editorial Art Gallery + Incoming Synastry Dispatch -->
       <template v-else>
         <!-- Incoming Invitation Section (When arriving via ?invite=...) -->
-        <section v-if="incoming" class="incoming-section">
+        <section v-if="incoming" class="incoming-section" :class="{ 'has-pair-result': guestRecord }">
           <div class="incoming-head">
             <span class="ed-kicker">{{ JOURNEY_COPY.invitation.receiverEyebrow }}</span>
             <h2 class="incoming-title">{{ JOURNEY_COPY.invitation.receiverTitle }}</h2>
           </div>
 
-          <p class="header-sub">{{ incoming.nickname }} {{ JOURNEY_COPY.invitation.receiverFirstLine }}</p>
+          <p class="header-sub incoming-inviter">{{ incoming.nickname }} {{ JOURNEY_COPY.invitation.receiverFirstLine }}</p>
           <p v-if="pairingLoading !== null" class="status-banner" role="status" aria-live="polite">{{ JOURNEY_COPY.invitation.loading[pairingLoading] }}</p>
           <template v-if="guestRecord">
             <PairResult :key="guestRecord.relationshipId" :invitation="incoming" :connection="guestRecord" />
@@ -1263,5 +1264,11 @@ onBeforeUnmount(() => {
   .plate-open-hint {
     opacity: 0.9;
   }
+}
+@media (max-width: 767px) {
+  .has-active-pair .connections-container { padding-top: 12px; }
+  .has-pair-result.incoming-section { padding-top: 0; border-top: 0; }
+  .has-pair-result > .incoming-head, .has-pair-result > .incoming-inviter { display: none; }
+  .has-active-pair .synastry-detail-wrap > .detail-topbar { order: 1; }
 }
 </style>

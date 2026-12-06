@@ -12,6 +12,23 @@ const props = defineProps<{
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 let frame = 0
+let resizeObserver: ResizeObserver | undefined
+
+function fitStage() {
+  const el = canvas.value
+  const stage = el?.parentElement
+  if (!el || !stage || props.preview) return
+  const mobile = window.matchMedia('(max-width: 767px)').matches
+  const bounds = el.getBoundingClientRect()
+  const density = Math.min(window.devicePixelRatio || 1, 2)
+  const width = mobile ? Math.max(1, Math.round(bounds.width * density)) : 1200
+  const height = mobile ? Math.max(1, Math.round(bounds.height * density)) : 620
+  if (el.width !== width || el.height !== height) {
+    el.width = width
+    el.height = height
+    draw(performance.now())
+  }
+}
 
 function draw(now = 0) {
   const el = canvas.value
@@ -30,6 +47,11 @@ function animate(now: number) {
 }
 
 onMounted(() => {
+  fitStage()
+  if (!props.preview && canvas.value?.parentElement) {
+    resizeObserver = new ResizeObserver(fitStage)
+    resizeObserver.observe(canvas.value.parentElement)
+  }
   if (props.preview || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
     draw(1400)
   } else {
@@ -42,7 +64,10 @@ watch(
   () => draw(1400),
 )
 
-onBeforeUnmount(() => cancelAnimationFrame(frame))
+onBeforeUnmount(() => {
+  cancelAnimationFrame(frame)
+  resizeObserver?.disconnect()
+})
 </script>
 
 <template>

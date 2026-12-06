@@ -94,68 +94,77 @@ async function save(share: boolean) {
 
 <template>
   <article id="cosmic-synastry-view" class="synastry-spread">
-    <!-- Top Editorial Header -->
-    <header class="syn-header">
-      <div class="syn-meta-row">
-        <span class="syn-kicker">COSMIC SYNASTRY · 双人关系宇宙</span>
-        <span class="syn-id">RELATIONSHIP ID · {{ connection.relationshipId }}</span>
-      </div>
-
-      <div class="syn-title-band">
-        <div class="syn-names-block">
-          <h2 class="syn-names">
-            <span>{{ names[0] }}</span>
-            <span class="syn-cross" aria-hidden="true">×</span>
-            <span>{{ names[1] }}</span>
-          </h2>
-          <button
-            type="button"
-            class="ed-link-action edit-names-btn"
-            @click="editingNames = !editingNames"
-          >
-            {{ editingNames ? 'DONE EDITING' : 'EDIT DISPLAY NAMES · 修改海报昵称' }}
-          </button>
+    <div class="syn-first-screen">
+      <!-- Top Editorial Header -->
+      <header class="syn-header">
+        <div class="syn-meta-row">
+          <span class="syn-kicker">COSMIC SYNASTRY · 双人关系宇宙</span>
+          <span class="syn-id">RELATIONSHIP ID · {{ connection.relationshipId }}</span>
         </div>
 
-        <div class="syn-index-cluster">
-          <div class="syn-type-block">
-            <span class="syn-type-kicker">RELATIONSHIP ARCHETYPE</span>
-            <span class="syn-type-zh">{{ presentation.title }}</span>
+        <div class="syn-title-band">
+          <div class="syn-names-block">
+            <h2 class="syn-names">
+              <span>{{ names[0] }}</span>
+              <span class="syn-cross" aria-hidden="true">×</span>
+              <span>{{ names[1] }}</span>
+            </h2>
+            <button
+              type="button"
+              class="ed-link-action edit-names-btn"
+              @click="editingNames = !editingNames"
+            >
+              {{ editingNames ? 'DONE EDITING' : 'EDIT DISPLAY NAMES · 修改海报昵称' }}
+            </button>
           </div>
-          <div class="syn-score-block">
-            <span class="syn-score-num">{{ String(connection.relationship.index).padStart(2, '0') }}</span>
-            <span class="syn-score-den">/ 100</span>
+
+          <div class="syn-index-cluster">
+            <div class="syn-type-block">
+              <span class="syn-type-kicker">RELATIONSHIP ARCHETYPE</span>
+              <span class="syn-type-zh">{{ presentation.title }}</span>
+            </div>
+            <div class="syn-score-block">
+              <span class="syn-score-num">{{ String(connection.relationship.index).padStart(2, '0') }}</span>
+              <span class="syn-score-den">/ 100</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- Inline Minimalist Name Editors -->
-      <div v-if="editingNames" class="name-edit-bar">
-        <label class="inline-field">
-          <span>INVITER · 邀请者昵称</span>
-          <input v-model="nameA" maxlength="24" placeholder="输入昵称" />
-        </label>
-        <label class="inline-field">
-          <span>PARTICIPANT · 参与者昵称</span>
-          <input v-model="nameB" maxlength="24" placeholder="输入昵称" />
-        </label>
-      </div>
+        <!-- Inline Minimalist Name Editors -->
+        <div v-if="editingNames" class="name-edit-bar">
+          <label class="inline-field">
+            <span>INVITER · 邀请者昵称</span>
+            <input v-model="nameA" maxlength="24" placeholder="输入昵称" />
+          </label>
+          <label class="inline-field">
+            <span>PARTICIPANT · 参与者昵称</span>
+            <input v-model="nameB" maxlength="24" placeholder="输入昵称" />
+          </label>
+        </div>
+        <p class="ins-copy syn-desktop-intro">{{ presentation.headline }} {{ presentation.description }}</p>
+      </header>
+
+      <!-- Desktop soundtrack order; mobile grid places it below the full star map. -->
+      <section v-if="presentation.song" class="syn-soundtrack-strip" aria-label="Relationship Theme Soundtrack">
+        <div class="syn-soundtrack-head">
+          <span class="ins-kicker">THEME SOUNDTRACK · 关系主题曲</span>
+          <span class="syn-soundtrack-credit">♪ 《{{ presentation.song.songTitle }}》 · {{ presentation.song.artist }}</span>
+        </div>
+        <p v-if="presentation.song.lyricExcerpt" class="syn-soundtrack-lyric">“{{ presentation.song.lyricExcerpt }}”</p>
+        <p v-if="presentation.song.originalNote" class="syn-soundtrack-note">{{ presentation.song.originalNote }}</p>
+      </section>
+
+      <!-- Centerpiece Live Unified Dual-System Universe -->
+      <section class="syn-canvas-stage" aria-label="Dual Cosmic Synastry Simulation">
+        <PairUniverse :invitation="invitation" :connection="connection" :names="names" />
+      </section>
+
+    </div>
+
+    <section class="syn-mobile-context">
+      <span class="syn-id">RELATIONSHIP ID · {{ connection.relationshipId }}</span>
       <p class="ins-copy">{{ presentation.headline }} {{ presentation.description }}</p>
-    </header>
-
-    <!-- Elevated Relationship Theme Soundtrack (Above Dual-System Star Map) -->
-    <section v-if="presentation.song" class="syn-soundtrack-strip" aria-label="Relationship Theme Soundtrack">
-      <div class="syn-soundtrack-head">
-        <span class="ins-kicker">THEME SOUNDTRACK · 关系主题曲</span>
-        <span class="syn-soundtrack-credit">♪ 《{{ presentation.song.songTitle }}》 · {{ presentation.song.artist }}</span>
-      </div>
-      <p v-if="presentation.song.lyricExcerpt" class="syn-soundtrack-lyric">“{{ presentation.song.lyricExcerpt }}”</p>
-      <p v-if="presentation.song.originalNote" class="syn-soundtrack-note">{{ presentation.song.originalNote }}</p>
-    </section>
-
-    <!-- Centerpiece Live Unified Dual-System Universe -->
-    <section class="syn-canvas-stage" aria-label="Dual Cosmic Synastry Simulation">
-      <PairUniverse :invitation="invitation" :connection="connection" :names="names" />
+      <p v-if="presentation.song?.originalNote" class="syn-soundtrack-note">{{ presentation.song.originalNote }}</p>
     </section>
 
     <!-- 4 Editorial Relationship Metrics Separated by Vertical Hairlines -->
@@ -282,6 +291,14 @@ async function save(share: boolean) {
   flex-direction: column;
   gap: 32px;
   min-width: 0;
+}
+
+.syn-first-screen {
+  display: contents;
+}
+
+.syn-mobile-context {
+  display: none;
 }
 
 .syn-header {
@@ -710,6 +727,65 @@ async function save(share: boolean) {
   }
 }
 
+@media (max-width: 767px) {
+  .syn-first-screen {
+    display: grid;
+    grid-template-areas: "identity" "universe" "soundtrack";
+    grid-template-rows: auto minmax(140px, 1fr) auto;
+    gap: 12px;
+    height: calc(100dvh - var(--nav-height) - env(safe-area-inset-top) - 24px - env(safe-area-inset-bottom));
+    min-width: 0;
+  }
+
+  .syn-header { grid-area: identity; gap: 8px; animation: pair-copy-reveal 1.2s ease both; }
+  .syn-meta-row { justify-content: center; }
+  .syn-kicker { font-size: 8px; letter-spacing: 0.14em; }
+  .syn-meta-row .syn-id, .syn-desktop-intro { display: none; }
+  .syn-title-band { gap: 8px; padding-bottom: 10px; }
+  .syn-names-block { width: 100%; gap: 5px; }
+  .syn-names {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: center;
+    width: 100%;
+    text-align: center;
+    font-size: clamp(17px, 4.6vw, 24px);
+    line-height: 1.2;
+    letter-spacing: 0.02em;
+  }
+  .syn-cross { margin: 0 10px; }
+  .edit-names-btn { align-self: center; font-size: 9px; }
+  .syn-index-cluster { width: 100%; justify-content: space-between; align-items: center; }
+  .syn-type-block { flex-direction: row; align-items: center; gap: 8px; }
+  .syn-type-kicker { font-size: 7px; letter-spacing: 0.08em; }
+  .syn-type-zh { font-size: 17px; white-space: nowrap; }
+  .syn-score-num { font-size: 26px; }
+  .syn-score-block { padding-left: 12px; }
+  .syn-canvas-stage { grid-area: universe; min-height: 0; }
+  .syn-canvas-stage :deep(.pair-universe) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .syn-soundtrack-strip { grid-area: soundtrack; padding: 10px 12px; gap: 5px; animation: pair-copy-reveal 1.2s 0.25s ease both; }
+  .syn-soundtrack-head { gap: 4px; }
+  .syn-soundtrack-head .ins-kicker { font-size: 8px; }
+  .syn-soundtrack-credit { font-size: 13px; overflow-wrap: anywhere; }
+  .syn-soundtrack-lyric { font-size: 13px; line-height: 1.5; }
+  .syn-soundtrack-strip .syn-soundtrack-note { display: none; }
+  .syn-mobile-context { display: flex; flex-direction: column; gap: 12px; }
+  .syn-mobile-context .syn-id { overflow-wrap: anywhere; }
+}
+
+@keyframes pair-copy-reveal {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .syn-header, .syn-soundtrack-strip { animation: none; }
+}
+
 @media (max-width: 600px) {
   .synastry-spread {
     gap: 24px;
@@ -717,7 +793,6 @@ async function save(share: boolean) {
 
   .syn-title-band {
     align-items: flex-start;
-    gap: 16px;
   }
 
   .syn-index-cluster {
