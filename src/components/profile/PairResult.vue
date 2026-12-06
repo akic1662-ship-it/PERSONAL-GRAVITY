@@ -161,6 +161,8 @@ async function save(share: boolean) {
 
     </div>
 
+    <div v-if="$slots.navigation" class="syn-navigation"><slot name="navigation" /></div>
+
     <section class="syn-mobile-context">
       <span class="syn-id">RELATIONSHIP ID · {{ connection.relationshipId }}</span>
       <p class="ins-copy">{{ presentation.headline }} {{ presentation.description }}</p>
@@ -300,6 +302,8 @@ async function save(share: boolean) {
 .syn-mobile-context {
   display: none;
 }
+
+.syn-navigation { order: -1; margin-bottom: -8px; }
 
 .syn-header {
   display: flex;
@@ -773,6 +777,7 @@ async function save(share: boolean) {
   .syn-soundtrack-credit { font-size: 13px; overflow-wrap: anywhere; }
   .syn-soundtrack-lyric { font-size: 13px; line-height: 1.5; }
   .syn-soundtrack-strip .syn-soundtrack-note { display: none; }
+  .syn-navigation { order: 0; margin-bottom: 0; }
   .syn-mobile-context { display: flex; flex-direction: column; gap: 12px; }
   .syn-mobile-context .syn-id { overflow-wrap: anywhere; }
 }

@@ -389,35 +389,37 @@ onBeforeUnmount(() => {
 
       <!-- STATE 1: Full-Width COSMIC SYNASTRY Detail View (When a gallery plate is opened) -->
       <div v-else-if="owned && activeSelectedRecord" class="synastry-detail-wrap">
-        <div class="detail-topbar">
-          <button
-            id="btn-back-connections"
-            type="button"
-            class="ed-link-action"
-            @click="selectedId = null"
-          >
-            ← BACK TO CONNECTIONS · 返回关系档案
-          </button>
-          <div class="detail-top-actions">
-            <button
-              type="button"
-              class="ed-link-action"
-              @click="favorite(activeSelectedRecord.relationshipId)"
-            >
-              {{ favorites.includes(activeSelectedRecord.relationshipId) ? '★ SAVED' : '☆ SAVE FAVORITE' }}
-            </button>
-            <button
-              type="button"
-              class="ed-link-action danger"
-              :disabled="busy || refreshing"
-              @click="deleteRecord(activeSelectedRecord)"
-            >
-              DELETE
-            </button>
-          </div>
-        </div>
-
-        <PairResult :invitation="owned.invitation" :connection="activeSelectedRecord" />
+        <PairResult :invitation="owned.invitation" :connection="activeSelectedRecord">
+          <template #navigation>
+            <div class="detail-topbar">
+              <button
+                id="btn-back-connections"
+                type="button"
+                class="ed-link-action"
+                @click="selectedId = null"
+              >
+                ← BACK TO CONNECTIONS · 返回关系档案
+              </button>
+              <div class="detail-top-actions">
+                <button
+                  type="button"
+                  class="ed-link-action"
+                  @click="favorite(activeSelectedRecord.relationshipId)"
+                >
+                  {{ favorites.includes(activeSelectedRecord.relationshipId) ? '★ SAVED' : '☆ SAVE FAVORITE' }}
+                </button>
+                <button
+                  type="button"
+                  class="ed-link-action danger"
+                  :disabled="busy || refreshing"
+                  @click="deleteRecord(activeSelectedRecord)"
+                >
+                  DELETE
+                </button>
+              </div>
+            </div>
+          </template>
+        </PairResult>
       </div>
 
       <!-- STATE 2: Main Editorial Art Gallery + Incoming Synastry Dispatch -->
@@ -1269,6 +1271,5 @@ onBeforeUnmount(() => {
   .has-active-pair .connections-container { padding-top: 12px; }
   .has-pair-result.incoming-section { padding-top: 0; border-top: 0; }
   .has-pair-result > .incoming-head, .has-pair-result > .incoming-inviter { display: none; }
-  .has-active-pair .synastry-detail-wrap > .detail-topbar { order: 1; }
 }
 </style>
