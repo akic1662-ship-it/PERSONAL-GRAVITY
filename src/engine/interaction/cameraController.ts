@@ -8,6 +8,11 @@ export const CAMERA_LIMITS = {
 
 export class CameraController {
   public state: CameraState
+  private compactOverview = false
+  public setCompactOverview(enabled: boolean): void { this.compactOverview = enabled }
+  private clampZoom(z: number): number {
+    return clampZoom(z, this.compactOverview ? 0.08 : CAMERA_LIMITS.MIN_ZOOM)
+  }
   private viewportWidth = 1280
   private viewportHeight = 800
 
@@ -72,7 +77,7 @@ export class CameraController {
    */
   public zoomAtScreenPoint(factor: number, screenX: number, screenY: number, immediate = false): void {
     const prevTargetZoom = this.state.targetZoom
-    const nextZoom = clampZoom(prevTargetZoom * factor)
+    const nextZoom = this.clampZoom(prevTargetZoom * factor)
     if (Math.abs(nextZoom - prevTargetZoom) < 1e-5) return
 
     const cx = this.viewportWidth * 0.5
@@ -97,7 +102,7 @@ export class CameraController {
   }
 
   public setZoom(zoom: number): void {
-    this.state.targetZoom = clampZoom(zoom)
+    this.state.targetZoom = this.clampZoom(zoom)
   }
 
   /**
@@ -132,20 +137,20 @@ export class CameraController {
     const isMobile = this.viewportWidth < 720
     const isFullscreenMobile = isMobile && this.viewportHeight >= 600
     const usableW = this.viewportWidth * (isMobile ? 0.86 : 0.78)
-    const usableH = this.viewportHeight * (isMobile ? (isFullscreenMobile ? 0.64 : 0.74) : 0.78)
+    const usableH = this.compactOverview ? Math.max(1, this.viewportHeight - 48) * 0.86 : this.viewportHeight * (isMobile ? (isFullscreenMobile ? 0.64 : 0.74) : 0.78)
 
-    const zoomMul = composition?.zoomMultiplier ?? 1.0
+    const zoomMul = this.compactOverview ? Math.min(1, composition?.zoomMultiplier ?? 1) : composition?.zoomMultiplier ?? 1.0
     const rawFit = Math.min(usableW / spanX, usableH / spanY, 1.24) * zoomMul
-    const fitZoom = clampZoom(rawFit)
+    const fitZoom = this.clampZoom(rawFit)
 
     const offX = (composition?.offsetX ?? 0) * (isMobile ? 0.35 : 1.0)
     const offY = (composition?.offsetY ?? 0) * (isMobile ? 0.35 : 1.0)
     const centerX = (minX + maxX) * 0.5 + offX
-    const centerY = (minY + maxY) * 0.5 + offY + (isFullscreenMobile ? 55 : isMobile ? 28 : 0)
+    const centerY = (minY + maxY) * 0.5 + offY + (this.compactOverview ? 24 / fitZoom : isFullscreenMobile ? 55 : isMobile ? 28 : 0)
 
     this.state.targetX = centerX
     this.state.targetY = centerY
-    this.state.targetZoom = isMobile ? Math.max(0.26, fitZoom) : Math.max(0.56, fitZoom)
+    this.state.targetZoom = this.compactOverview ? fitZoom : isMobile ? Math.max(0.26, fitZoom) : Math.max(0.56, fitZoom)
 
     if (immediate) {
       this.state.x = this.state.targetX
@@ -156,7 +161,7 @@ export class CameraController {
 
   public resetView(immediate = false): void {
     const minDim = Math.min(this.viewportWidth, this.viewportHeight)
-    const defaultZoom = clampZoom(Math.min(1.0, minDim / 960))
+    const defaultZoom = this.clampZoom(Math.min(1.0, minDim / 960))
     this.state.targetX = 0
     this.state.targetY = 0
     this.state.targetZoom = defaultZoom
@@ -168,6 +173,6 @@ export class CameraController {
   }
 }
 
-function clampZoom(z: number): number {
-  return Math.max(CAMERA_LIMITS.MIN_ZOOM, Math.min(CAMERA_LIMITS.MAX_ZOOM, z))
+function clampZoom(z: number, minimum: number = CAMERA_LIMITS.MIN_ZOOM): number {
+  return Math.max(minimum, Math.min(CAMERA_LIMITS.MAX_ZOOM, z))
 }

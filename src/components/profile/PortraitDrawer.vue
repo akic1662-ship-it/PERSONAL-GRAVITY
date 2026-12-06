@@ -44,6 +44,7 @@ const emit = defineEmits<{
   (e: 'retake'): void
   (e: 'select-body', id: CelestialBodyId | null): void
   (e: 'toggle-play'): void
+  (e: 'resume-playback'): void
   (e: 'toggle-trails'): void
   (e: 'toggle-field'): void
   (e: 'toggle-labels'): void
@@ -58,6 +59,7 @@ const universeHost = ref<HTMLElement | null>(null),
 watch(universeHost, (host) => emit('universe-host', host), { immediate: true })
 // Gradual, one-time copy reveal inside this portrait only.
 watch(workspaceRef, (host, _previous, onCleanup) => {
+  if (host) emit('resume-playback')
   if (!host || typeof IntersectionObserver === 'undefined' ||
     window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
   const observer = new IntersectionObserver((entries) => {
@@ -69,7 +71,7 @@ watch(workspaceRef, (host, _previous, onCleanup) => {
   }, { root: host, threshold: 0.02 })
   host.querySelectorAll<HTMLElement>([
     '.mobile-hero > :not(.hero-soundtrack)', '.hero-soundtrack',
-    '.pane-hero > *', '.editorial-pane > .ed-section', '.ed-chapter',
+    '.pane-hero > *', '.mobile-report-context > *', '.editorial-pane > .ed-section', '.ed-chapter',
   ].join(',')).forEach((element) => {
     element.dataset.portraitReveal = 'pending'
     observer.observe(element)
@@ -77,6 +79,15 @@ watch(workspaceRef, (host, _previous, onCleanup) => {
   onCleanup(() => observer.disconnect())
 }, { flush: 'post' })
 
+watch(workspaceRef, (host, _previous, onCleanup) => {
+  const summary = host?.querySelector<HTMLElement>('.mobile-hero')
+  if (!host || !summary || typeof ResizeObserver === 'undefined') return
+  const update = () => host.style.setProperty('--portrait-summary-height', `${summary.offsetHeight}px`)
+  const observer = new ResizeObserver(update)
+  observer.observe(summary)
+  update()
+  onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
 const readProgress = ref(0),
   activeChapterIdx = ref(0),
   liveAnnouncement = ref('')
@@ -296,7 +307,7 @@ const profileLayers = computed(() =>
       <!-- Persistent Screen-Reader Live Region (Mounted Empty First — better-accessibility) -->
       <span class="sr-only" role="status" aria-live="polite">{{ liveAnnouncement }}</span>
 
-      <!-- LEFT 68% DESKTOP / FULL FIRST SCREEN MOBILE: LIVE INTERACTIVE COSMOS STAGE -->
+      <!-- LEFT 68% DESKTOP / FIRST-SCREEN OVERVIEW MOBILE: LIVE INTERACTIVE COSMOS STAGE -->
       <section class="cosmos-stage-pane" aria-label="Interactive Personal Universe">
         <div ref="universeHost" class="universe-host-frame" />
 
@@ -379,14 +390,11 @@ const profileLayers = computed(() =>
 
       <!-- Mobile Editorial Hero (Follows the complete live cosmos on portrait screens) -->
       <section v-if="activeSignatureMeta" class="mobile-hero mobile-only">
-        <div class="hero-kicker-row">
-          <span class="kicker-mono">{{ portraitV4 && !v4Signature ? 'INNER PORTRAIT' : 'COSMIC SIGNATURE' }} · {{ activeSignatureMeta.index }}</span>
-          <span class="kicker-id">{{ activeCosmicId }}</span>
+        <div class="mobile-identity">
+          <h1 class="sig-title">{{ activeSignatureMeta.nameEn }}</h1>
+          <p class="sig-zh">{{ activeSignatureMeta.subtitle }}</p>
         </div>
-        <p class="kicker-mono">{{ JOURNEY_COPY.report.eyebrow }}</p>
-        <p class="report-introduction">{{ JOURNEY_COPY.report.introduction }}</p>
-        <h1 class="sig-title">{{ activeSignatureMeta.nameEn }}</h1>
-        <p class="sig-zh">{{ activeSignatureMeta.subtitle }}</p>
+        <p v-if="v4Signature" class="sig-definition">{{ v4Signature[2] }}</p>
         <p v-if="activeSignatureMeta.declaration" class="sig-declaration">
           {{ activeSignatureMeta.declaration }}
         </p>
@@ -405,8 +413,17 @@ const profileLayers = computed(() =>
           </div>
           <p v-if="v4Song.lyricExcerpt" class="soundtrack-lyric">“{{ v4Song.lyricExcerpt }}”</p>
           <p v-else class="soundtrack-lyric">{{ displayTrackText(v4Song) }}</p>
-          <p v-if="v4Song.originalNote" class="soundtrack-note">{{ v4Song.originalNote }}</p>
         </div>
+      </section>
+
+      <section v-if="activeSignatureMeta" class="mobile-report-context mobile-only">
+        <div class="hero-kicker-row">
+          <span class="kicker-mono">{{ portraitV4 && !v4Signature ? 'INNER PORTRAIT' : 'COSMIC SIGNATURE' }} · {{ activeSignatureMeta.index }}</span>
+          <span class="kicker-id">{{ activeCosmicId }}</span>
+        </div>
+        <p class="kicker-mono">{{ JOURNEY_COPY.report.eyebrow }}</p>
+        <p class="report-introduction">{{ JOURNEY_COPY.report.introduction }}</p>
+        <p v-if="v4Song?.originalNote" class="soundtrack-note">{{ v4Song.originalNote }}</p>
       </section>
 
       <!-- RIGHT 32% DESKTOP / CONTINUOUS VERTICAL MOBILE: EDITORIAL PORTRAIT PANEL -->
@@ -1504,7 +1521,7 @@ const profileLayers = computed(() =>
 
 /* ============================================================================
    MOBILE VERTICAL IMMERSIVE RESULT LAYOUT (< 960px)
-   Full first-screen Cosmos -> Signature / Declaration / Soundtrack -> Chapters -> 7D; existing fixed bottom bar
+   First screen: Cosmos + Signature / Definition / Declaration / Lyrics; details below
    ============================================================================ */
 @media (max-width: 959px) {
   .desktop-only {
@@ -1532,6 +1549,36 @@ const profileLayers = computed(() =>
     background: var(--bg-void);
   }
 
+  .mobile-hero {
+    gap: 8px;
+    padding: 14px 20px 16px;
+  }
+  .mobile-identity {
+    --portrait-copy-delay: 180ms;
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+  }
+  .mobile-identity .sig-title { font-size: clamp(18px, 5vw, 23px); margin: 0; }
+  .mobile-identity .sig-zh { margin: 0; }
+  .sig-definition {
+    font-family: var(--font-body);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--ink-secondary);
+    margin: 0;
+  }
+  .mobile-hero .sig-declaration { margin: 0; font-size: 13px; line-height: 1.55; }
+  .mobile-hero .hero-soundtrack { margin: 2px 0 0; padding: 10px 12px; }
+  .mobile-hero .hero-soundtrack .sec-head { margin-bottom: 6px; }
+  .mobile-hero .soundtrack-title-row { flex-wrap: wrap; gap: 3px 10px; }
+  .mobile-hero .soundtrack-song { font-size: 13px; }
+  .mobile-hero .soundtrack-artist { font-size: 10px; }
+  .mobile-hero .soundtrack-lyric { margin: 6px 0 0; font-size: 14px; line-height: 1.5; }
+  .mobile-report-context { flex-direction: column; gap: 8px; padding: 20px; }
+  .mobile-report-context .report-introduction { margin: 0; }
+
   .sig-title {
     font-size: clamp(24px, 7vw, 32px);
   }
@@ -1543,7 +1590,7 @@ const profileLayers = computed(() =>
 
   .cosmos-stage-pane {
     width: 100%;
-    height: calc(100dvh - var(--nav-height) - env(safe-area-inset-top) - var(--portrait-actions-height));
+    height: max(140px, calc(100dvh - var(--nav-height) - env(safe-area-inset-top) - var(--portrait-actions-height) - var(--portrait-summary-height, 280px)));
     border-top: 1px solid var(--hairline-subtle);
     border-bottom: 1px solid var(--hairline-subtle);
   }
@@ -1905,5 +1952,12 @@ const profileLayers = computed(() =>
   .eq-bars span {
     animation: none !important;
   }
+}
+@media (max-width: 959px) and (max-height: 700px) {
+  .mobile-hero { gap: 6px; padding: 10px 16px 12px; }
+  .mobile-identity { gap: 2px 8px; }
+  .mobile-identity .sig-title { font-size: 18px; letter-spacing: 0.07em; }
+  .mobile-hero .hero-soundtrack { padding: 8px 10px; }
+  .mobile-hero .soundtrack-lyric { font-size: 13px; line-height: 1.45; }
 }
 </style>

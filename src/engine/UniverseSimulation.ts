@@ -85,6 +85,7 @@ export class UniverseSimulation {
   private selectedBodyId: CelestialBodyId | null = null
   private hoveredBodyId: CelestialBodyId | null = null
 
+  private portraitOverview = false
   private isRunning = true
   private isPausedByVisibility = false
   private reducedMotion = false
@@ -414,7 +415,13 @@ export class UniverseSimulation {
     this.emitTelemetry(true)
   }
 
+  public setPortraitOverview(enabled: boolean): void {
+    this.portraitOverview = enabled
+    this.resetView()
+  }
+
   public resetView(): void {
+    this.camera.setCompactOverview(this.portraitOverview && window.innerWidth < 960)
     this.camera.fitToBodies(this.bodies, false, this.activeSignatureConfig.cameraComposition)
     this.emitTelemetry(true)
   }

@@ -178,6 +178,7 @@ function onTelemetry(t: SimulationTelemetry) {
 }
 function onSimulationReady(sim: UniverseSimulation) {
   simulationRef.value = sim
+  sim.setPortraitOverview(Boolean(portraitUniverseHost.value))
   if (portraitV4.value) {
     sim.applyPortraitV4(atlasVisualProfile(portraitV4.value), pendingReveal)
     pendingReveal = 'none'
@@ -275,6 +276,13 @@ function togglePortrait() {
 }
 function selectBody(id: CelestialBodyId | null) {
   simulationRef.value?.selectBody(id)
+}
+function setPortraitUniverseHost(host: HTMLElement | null) {
+  portraitUniverseHost.value = host
+  simulationRef.value?.setPortraitOverview(Boolean(host))
+}
+function resumePortraitPlayback() {
+  if (!telemetry.value.isRunning) simulationRef.value?.togglePlay()
 }
 function togglePlay() {
   simulationRef.value?.togglePlay()
@@ -654,13 +662,14 @@ onBeforeUnmount(() => {
       :zoom-percent="zoomPercent"
       :has-incoming-invite="Boolean(incomingInvite)"
       @close="portraitOpen = false"
-      @universe-host="portraitUniverseHost = $event"
+      @universe-host="setPortraitUniverseHost"
       @observe="observe"
       @open-poster="openPosterModal"
       @open-connections="handleEditorialNavigate('connections')"
       @retake="retake"
       @select-body="selectBody"
       @toggle-play="togglePlay"
+      @resume-playback="resumePortraitPlayback"
       @toggle-trails="toggleLayer('showTrails')"
       @toggle-field="toggleLayer('showField')"
       @toggle-labels="toggleLayer('showLabels')"
