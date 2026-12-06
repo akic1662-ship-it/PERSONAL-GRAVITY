@@ -18,6 +18,7 @@ const nameA = ref(props.invitation.nickname)
 const nameB = ref(props.connection.nickname)
 const style = ref<PairStyle>('FRIENDSHIP')
 const editingNames = ref(false)
+const universeReady = ref(false)
 const presentation = computed(() => matchRelationshipCopyV4(props.connection.relationship, style.value))
 
 const names = computed(
@@ -93,7 +94,7 @@ async function save(share: boolean) {
 </script>
 
 <template>
-  <article id="cosmic-synastry-view" class="synastry-spread">
+  <article id="cosmic-synastry-view" class="synastry-spread" :class="{ 'is-universe-ready': universeReady }">
     <div class="syn-first-screen">
       <!-- Top Editorial Header -->
       <header class="syn-header">
@@ -156,7 +157,7 @@ async function save(share: boolean) {
 
       <!-- Centerpiece Live Unified Dual-System Universe -->
       <section class="syn-canvas-stage" aria-label="Dual Cosmic Synastry Simulation">
-        <PairUniverse :invitation="invitation" :connection="connection" :names="names" />
+        <PairUniverse :invitation="invitation" :connection="connection" :names="names" @revealed="universeReady = true" />
       </section>
 
     </div>
@@ -295,6 +296,17 @@ async function save(share: boolean) {
   min-width: 0;
 }
 
+.syn-soundtrack-strip, .syn-mobile-context, .syn-metrics-grid,
+.syn-insights-grid, .syn-quote-section, .syn-desktop-intro {
+  transition: opacity 1.2s ease, transform 1.2s ease, visibility 1.2s;
+}
+.synastry-spread:not(.is-universe-ready) :is(.syn-soundtrack-strip, .syn-mobile-context,
+.syn-metrics-grid, .syn-insights-grid, .syn-quote-section, .syn-desktop-intro) {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(6px);
+}
+
 .syn-first-screen {
   display: contents;
 }
@@ -309,6 +321,7 @@ async function save(share: boolean) {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  animation: pair-copy-reveal 1.2s ease both;
 }
 
 .syn-meta-row {
@@ -741,7 +754,7 @@ async function save(share: boolean) {
     min-width: 0;
   }
 
-  .syn-header { grid-area: identity; gap: 8px; animation: pair-copy-reveal 1.2s ease both; }
+  .syn-header { grid-area: identity; gap: 8px; }
   .syn-meta-row { justify-content: center; }
   .syn-kicker { font-size: 8px; letter-spacing: 0.14em; }
   .syn-meta-row .syn-id, .syn-desktop-intro { display: none; }
@@ -771,7 +784,7 @@ async function save(share: boolean) {
     height: 100%;
     object-fit: contain;
   }
-  .syn-soundtrack-strip { grid-area: soundtrack; padding: 10px 12px; gap: 5px; animation: pair-copy-reveal 1.2s 0.25s ease both; }
+  .syn-soundtrack-strip { grid-area: soundtrack; padding: 10px 12px; gap: 5px; }
   .syn-soundtrack-head { gap: 4px; }
   .syn-soundtrack-head .ins-kicker { font-size: 8px; }
   .syn-soundtrack-credit { font-size: 13px; overflow-wrap: anywhere; }
@@ -789,6 +802,7 @@ async function save(share: boolean) {
 
 @media (prefers-reduced-motion: reduce) {
   .syn-header, .syn-soundtrack-strip { animation: none; }
+  .synastry-spread :is(.syn-soundtrack-strip, .syn-mobile-context, .syn-metrics-grid, .syn-insights-grid, .syn-quote-section, .syn-desktop-intro) { transition: none; }
 }
 
 @media (max-width: 600px) {

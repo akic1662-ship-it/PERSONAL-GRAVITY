@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import type { Connection, Invitation } from '../../engine/profile/pairing'
+import { PAIR_REVEAL, pairRevealFrame } from '../../engine/motion/pairMotion'
 import { drawPairUniverse } from '../../engine/rendering/pairUniverse'
 
 const props = defineProps<{
@@ -10,7 +11,14 @@ const props = defineProps<{
   names?: readonly [string, string]
 }>()
 
+const emit = defineEmits<{ (e: 'revealed'): void }>()
 const canvas = ref<HTMLCanvasElement | null>(null)
+let visualTime = 0
+let lastFrame: number | undefined
+let revealed = false
+let inView = true
+let visibilityObserver: IntersectionObserver | undefined
+let motionPreference: MediaQueryList | undefined
 let frame = 0
 let resizeObserver: ResizeObserver | undefined
 
@@ -26,47 +34,74 @@ function fitStage() {
   if (el.width !== width || el.height !== height) {
     el.width = width
     el.height = height
-    draw(performance.now())
+    draw()
   }
 }
 
-function draw(now = 0) {
+function draw() {
   const el = canvas.value
   const ctx = el?.getContext('2d')
-  if (el && ctx) {
-    drawPairUniverse(ctx, el.width, el.height, props.invitation, props.connection, now / 1000, {
-      preview: props.preview,
-      names: props.names,
+  if (!el || !ctx) return
+  const immediate = props.preview || Boolean(motionPreference?.matches)
+  const reveal = pairRevealFrame(visualTime, immediate)
+  drawPairUniverse(ctx, el.width, el.height, props.invitation, props.connection,
+    immediate ? 1.4 : visualTime, {
+      preview: props.preview, names: props.names, reveal,
     })
+  if (reveal.ready && !revealed) {
+    revealed = true
+    emit('revealed')
   }
 }
 
 function animate(now: number) {
-  draw(now)
+  if (lastFrame !== undefined) visualTime += Math.min(0.05, Math.max(0, (now - lastFrame) / 1000))
+  lastFrame = now
+  draw()
+  if (revealed && !inView) {
+    lastFrame = undefined
+    return
+  }
   frame = requestAnimationFrame(animate)
 }
 
+function syncPlayback() {
+  cancelAnimationFrame(frame)
+  lastFrame = undefined
+  if (props.preview || motionPreference?.matches) {
+    visualTime = Math.max(visualTime, PAIR_REVEAL.completeAt + PAIR_REVEAL.holdSeconds)
+    draw()
+  } else if (!document.hidden && (inView || !revealed)) {
+    frame = requestAnimationFrame(animate)
+  }
+}
+
 onMounted(() => {
+  motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)')
   fitStage()
   if (!props.preview && canvas.value?.parentElement) {
     resizeObserver = new ResizeObserver(fitStage)
     resizeObserver.observe(canvas.value.parentElement)
+    visibilityObserver = new IntersectionObserver(([entry]) => {
+      inView = Boolean(entry?.isIntersecting)
+      syncPlayback()
+    })
+    visibilityObserver.observe(canvas.value)
+    document.addEventListener('visibilitychange', syncPlayback)
+    motionPreference.addEventListener('change', syncPlayback)
   }
-  if (props.preview || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    draw(1400)
-  } else {
-    frame = requestAnimationFrame(animate)
-  }
+  syncPlayback()
 })
 
-watch(
-  () => [props.connection, props.names] as const,
-  () => draw(1400),
-)
+// Editing names redraws the current instant; it never jumps the orbit clock.
+watch(() => [props.connection, props.names] as const, () => draw())
 
 onBeforeUnmount(() => {
   cancelAnimationFrame(frame)
   resizeObserver?.disconnect()
+  visibilityObserver?.disconnect()
+  document.removeEventListener('visibilitychange', syncPlayback)
+  motionPreference?.removeEventListener('change', syncPlayback)
 })
 </script>
 

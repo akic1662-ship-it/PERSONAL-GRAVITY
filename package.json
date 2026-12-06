@@ -8,7 +8,7 @@
     "build": "vue-tsc -b && vite build",
     "preview": "vite preview",
     "server": "node scripts/runTs.mjs server/shareServer.ts",
-    "test": "node scripts/runTs.mjs scripts/testAtlas.ts && node scripts/runTs.mjs scripts/testQuestionnairePresentation.ts && node scripts/runTs.mjs scripts/testProductJourneyCopy.ts && node scripts/runTs.mjs scripts/testContentCopyUpdate.ts && node scripts/testLocalDataReset.mjs && node scripts/runTs.mjs scripts/testPairingRequest.ts",
+    "test": "node scripts/runTs.mjs scripts/testAtlas.ts && node scripts/runTs.mjs scripts/testQuestionnairePresentation.ts && node scripts/runTs.mjs scripts/testProductJourneyCopy.ts && node scripts/runTs.mjs scripts/testContentCopyUpdate.ts && node scripts/testLocalDataReset.mjs && node scripts/runTs.mjs scripts/testPairingRequest.ts && node scripts/runTs.mjs scripts/testPairMotion.ts",
     "build:api": "vite build --ssr server/shareServer.ts --outDir dist-server",
     "start:api": "node dist-server/shareServer.js",
     "test:pairing": "npm run build:api && node scripts/runTs.mjs scripts/testPairingProduction.ts && node scripts/runTs.mjs scripts/testRenderDeployment.ts && node scripts/runTs.mjs scripts/testCloudbasePairing.ts",

@@ -1,3 +1,4 @@
+import type { PairRevealFrame } from '../motion/pairMotion'
 import { CELESTIAL_BODY_MAP } from '../../data/celestialBodies'
 import { GRAVITY_ORDER as GRAVITY_ORDER, type GravityId } from '../../data/gravityTypes'
 import { GRAVITY_DEFINITIONS as fundamentalPulls } from '../../data/gravityDefinitions'
@@ -59,11 +60,13 @@ export function drawPairUniverse(
   invitation: Invitation,
   connection: Connection,
   time = 0,
-  options: { preview?: boolean; names?: readonly [string, string] } = {},
+  options: { preview?: boolean; names?: readonly [string, string]; reveal?: PairRevealFrame } = {},
 ): void {
   const rng = createSeededRandom(connection.relationshipId)
   const s = Math.min(width, height) / 420
   const preview = Boolean(options.preview)
+  const alpha = ctx.globalAlpha
+  const layer = (key: keyof Omit<PairRevealFrame, 'ready'>) => { ctx.globalAlpha = alpha * (options.reveal?.[key] ?? 1) }
 
   // Deep cosmic void backdrop
   ctx.fillStyle = '#080A0F'
@@ -79,6 +82,7 @@ export function drawPairUniverse(
   ctx.fillStyle = bgRad
   ctx.fillRect(0, 0, width, height)
 
+  layer('stars')
   // Isometric astrometry micro-grid
   if (!preview) {
     drawMicroGrid(ctx, width, height, Math.max(36, 54 * s))
@@ -111,6 +115,7 @@ export function drawPairUniverse(
   const coreColors = [colorA, colorB] as const
   const snapshots = [invitation.snapshot, connection.snapshot] as const
 
+  layer('orbits')
   // Outer shared enveloping orbital halo (stronger when sharedOrbit / sharedPull exists)
   const envRx = distance + 118 * s
   const envRy = Math.min(height * 0.41, envRx * 0.56)
@@ -136,6 +141,7 @@ export function drawPairUniverse(
   ctx.stroke()
   ctx.restore()
 
+  layer('bridge')
   // Multi-strand gravitational bridge / saddle trajectories connecting System A & System B
   const strandCount = preview ? 4 : 7
   const bridgeLift = height * (0.16 + (complement / 100) * 0.16 + (tension / 100) * 0.08)
@@ -163,6 +169,7 @@ export function drawPairUniverse(
     ctx.stroke()
   }
 
+  layer('particles')
   // Interacting luminous particle stream flowing along the gravitational bridge
   const streamParticles = preview ? 16 : 44
   for (let p = 0; p < streamParticles; p++) {
@@ -190,6 +197,7 @@ export function drawPairUniverse(
     ctx.fill()
   }
 
+  layer('bridge')
   // Central Lagrange / Convergence diamond node
   drawDiamond(
     ctx,
@@ -207,6 +215,7 @@ export function drawPairUniverse(
     const coreColor = coreColors[side]!
     const tilt = side === 0 ? -0.14 : 0.14
 
+    layer('cores')
     // Subtle atmospheric halo behind each system core
     const haloR = 72 * s
     const halo = ctx.createRadialGradient(x, cy, 2 * s, x, cy, haloR)
@@ -218,6 +227,7 @@ export function drawPairUniverse(
     ctx.arc(x, cy, haloR, 0, Math.PI * 2)
     ctx.fill()
 
+    layer('orbits')
     // 7 gravitational orbits & satellite bodies per person
     for (const [i, pull] of GRAVITY_ORDER.entries()) {
       const score = snapshot.distribution[pull]
@@ -229,7 +239,7 @@ export function drawPairUniverse(
       ctx.strokeStyle = hexToRgba(coreColor, i === 0 ? 0.28 : 0.11 + (score / 100) * 0.12)
       ctx.lineWidth = Math.max(0.5, (i === 0 ? 0.9 : 0.6) * s)
       ctx.beginPath()
-      ctx.ellipse(x, cy, rx, ry, tilt, 0, Math.PI * 2)
+      ctx.ellipse(x, cy, rx, ry, tilt, 0, Math.PI * 2 * (options.reveal?.orbits ?? 1))
       ctx.stroke()
 
       const cosT = Math.cos(tilt)
@@ -256,6 +266,7 @@ export function drawPairUniverse(
       ctx.fill()
     }
 
+    layer('cores')
     // Sculpted Primary Core Sphere (Chiaroscuro dark core + luminous crescent rim)
     const coreR = Math.max(8, 17.5 * s)
     const sphereGrad = ctx.createRadialGradient(
@@ -281,6 +292,7 @@ export function drawPairUniverse(
     ctx.arc(x, cy, coreR + 4.5 * s, 0, Math.PI * 2)
     ctx.stroke()
 
+    layer('labels')
     // Subtle astrometric ticks around core
     if (!preview) {
       drawDiamond(ctx, x, cy - coreR - 13 * s, 3 * s, hexToRgba(coreColor, 0.62))
@@ -297,6 +309,7 @@ export function drawPairUniverse(
       ctx.restore()
     }
   }
+  ctx.globalAlpha = alpha
 }
 
 export async function pairPoster(
