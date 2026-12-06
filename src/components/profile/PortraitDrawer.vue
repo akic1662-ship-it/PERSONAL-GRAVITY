@@ -56,6 +56,27 @@ const universeHost = ref<HTMLElement | null>(null),
   editorialPaneRef = ref<HTMLElement | null>(null),
   workspaceRef = ref<HTMLElement | null>(null)
 watch(universeHost, (host) => emit('universe-host', host), { immediate: true })
+// Gradual, one-time copy reveal inside this portrait only.
+watch(workspaceRef, (host, _previous, onCleanup) => {
+  if (!host || typeof IntersectionObserver === 'undefined' ||
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue
+      ;(entry.target as HTMLElement).dataset.portraitReveal = 'visible'
+      observer.unobserve(entry.target)
+    }
+  }, { root: host, threshold: 0.02 })
+  host.querySelectorAll<HTMLElement>([
+    '.mobile-hero > :not(.hero-soundtrack)', '.hero-soundtrack',
+    '.pane-hero > *', '.editorial-pane > .ed-section', '.ed-chapter',
+  ].join(',')).forEach((element) => {
+    element.dataset.portraitReveal = 'pending'
+    observer.observe(element)
+  })
+  onCleanup(() => observer.disconnect())
+}, { flush: 'post' })
+
 const readProgress = ref(0),
   activeChapterIdx = ref(0),
   liveAnnouncement = ref('')
@@ -263,7 +284,7 @@ const profileLayers = computed(() =>
 </script>
 
 <template>
-  <Transition name="obs-fade">
+  <Transition name="portrait-reveal">
     <div
       v-if="open && portraitV4"
       id="portrait-drawer"
@@ -275,39 +296,7 @@ const profileLayers = computed(() =>
       <!-- Persistent Screen-Reader Live Region (Mounted Empty First — better-accessibility) -->
       <span class="sr-only" role="status" aria-live="polite">{{ liveAnnouncement }}</span>
 
-      <!-- Mobile-Only Top Editorial Hero (Appears ABOVE the live cosmos on portrait screens) -->
-      <section v-if="activeSignatureMeta" class="mobile-hero mobile-only">
-        <div class="hero-kicker-row">
-          <span class="kicker-mono">{{ portraitV4 && !v4Signature ? 'INNER PORTRAIT' : 'COSMIC SIGNATURE' }} · {{ activeSignatureMeta.index }}</span>
-          <span class="kicker-id">{{ activeCosmicId }}</span>
-        </div>
-        <p class="kicker-mono">{{ JOURNEY_COPY.report.eyebrow }}</p>
-        <p class="report-introduction">{{ JOURNEY_COPY.report.introduction }}</p>
-        <h1 class="sig-title">{{ activeSignatureMeta.nameEn }}</h1>
-        <p class="sig-zh">{{ activeSignatureMeta.subtitle }}</p>
-        <p v-if="activeSignatureMeta.declaration" class="sig-declaration">
-          {{ activeSignatureMeta.declaration }}
-        </p>
-
-        <!-- Mobile Elevated Theme Soundtrack (Above Live Star Map) -->
-        <div v-if="v4Song" class="soundtrack-strip hero-soundtrack">
-          <div class="sec-head">
-            <span class="kicker-mono">THEME SOUNDTRACK · 画像主题曲</span>
-            <div class="eq-bars" aria-hidden="true">
-              <span /><span /><span /><span />
-            </div>
-          </div>
-          <div class="soundtrack-title-row">
-            <span class="soundtrack-song">♪ 《{{ v4Song.songTitle }}》</span>
-            <span class="soundtrack-artist">{{ v4Song.artist }}</span>
-          </div>
-          <p v-if="v4Song.lyricExcerpt" class="soundtrack-lyric">“{{ v4Song.lyricExcerpt }}”</p>
-          <p v-else class="soundtrack-lyric">{{ displayTrackText(v4Song) }}</p>
-          <p v-if="v4Song.originalNote" class="soundtrack-note">{{ v4Song.originalNote }}</p>
-        </div>
-      </section>
-
-      <!-- LEFT 68% DESKTOP / CENTER 44DVH MOBILE: LIVE INTERACTIVE COSMOS STAGE -->
+      <!-- LEFT 68% DESKTOP / FULL FIRST SCREEN MOBILE: LIVE INTERACTIVE COSMOS STAGE -->
       <section class="cosmos-stage-pane" aria-label="Interactive Personal Universe">
         <div ref="universeHost" class="universe-host-frame" />
 
@@ -388,6 +377,38 @@ const profileLayers = computed(() =>
         </div>
       </section>
 
+      <!-- Mobile Editorial Hero (Follows the complete live cosmos on portrait screens) -->
+      <section v-if="activeSignatureMeta" class="mobile-hero mobile-only">
+        <div class="hero-kicker-row">
+          <span class="kicker-mono">{{ portraitV4 && !v4Signature ? 'INNER PORTRAIT' : 'COSMIC SIGNATURE' }} · {{ activeSignatureMeta.index }}</span>
+          <span class="kicker-id">{{ activeCosmicId }}</span>
+        </div>
+        <p class="kicker-mono">{{ JOURNEY_COPY.report.eyebrow }}</p>
+        <p class="report-introduction">{{ JOURNEY_COPY.report.introduction }}</p>
+        <h1 class="sig-title">{{ activeSignatureMeta.nameEn }}</h1>
+        <p class="sig-zh">{{ activeSignatureMeta.subtitle }}</p>
+        <p v-if="activeSignatureMeta.declaration" class="sig-declaration">
+          {{ activeSignatureMeta.declaration }}
+        </p>
+
+        <!-- Mobile Theme Soundtrack (Below Live Star Map) -->
+        <div v-if="v4Song" class="soundtrack-strip hero-soundtrack">
+          <div class="sec-head">
+            <span class="kicker-mono">THEME SOUNDTRACK · 画像主题曲</span>
+            <div class="eq-bars" aria-hidden="true">
+              <span /><span /><span /><span />
+            </div>
+          </div>
+          <div class="soundtrack-title-row">
+            <span class="soundtrack-song">♪ 《{{ v4Song.songTitle }}》</span>
+            <span class="soundtrack-artist">{{ v4Song.artist }}</span>
+          </div>
+          <p v-if="v4Song.lyricExcerpt" class="soundtrack-lyric">“{{ v4Song.lyricExcerpt }}”</p>
+          <p v-else class="soundtrack-lyric">{{ displayTrackText(v4Song) }}</p>
+          <p v-if="v4Song.originalNote" class="soundtrack-note">{{ v4Song.originalNote }}</p>
+        </div>
+      </section>
+
       <!-- RIGHT 32% DESKTOP / CONTINUOUS VERTICAL MOBILE: EDITORIAL PORTRAIT PANEL -->
       <aside
         ref="editorialPaneRef"
@@ -418,7 +439,7 @@ const profileLayers = computed(() =>
           </div>
         </nav>
 
-        <!-- Desktop Hero Header (Hidden on mobile since mobile-hero renders above canvas) -->
+        <!-- Desktop Hero Header (Hidden on mobile since mobile-hero follows canvas) -->
         <header v-if="activeSignatureMeta" class="pane-hero desktop-only">
           <div class="hero-kicker-row">
             <span class="kicker-mono">{{ portraitV4 && !v4Signature ? 'INNER PORTRAIT' : 'COSMIC SIGNATURE' }} · {{ activeSignatureMeta.index }}</span>
@@ -742,6 +763,31 @@ const profileLayers = computed(() =>
 </template>
 
 <style scoped>
+/* Scoped to the final portrait; the universe retains its own animation. */
+.portrait-reveal-enter-active { animation: portraitWorkspaceAppear 1000ms ease-out both; }
+.portrait-reveal-leave-active { transition: opacity 240ms ease-out; }
+.portrait-reveal-leave-to { opacity: 0; }
+@keyframes portraitWorkspaceAppear {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+[data-portrait-reveal] {
+  transition: opacity 1200ms ease-out, transform 1400ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--portrait-copy-delay, 80ms);
+}
+[data-portrait-reveal="pending"] { opacity: 0; transform: translateY(6px); }
+[data-portrait-reveal="visible"] { opacity: 1; transform: none; }
+.sig-title { --portrait-copy-delay: 180ms; }
+.sig-zh { --portrait-copy-delay: 280ms; }
+.sig-declaration { --portrait-copy-delay: 400ms; }
+.hero-soundtrack { --portrait-copy-delay: 520ms; }
+[data-portrait-reveal]:focus-within { opacity: 1; transform: none; transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  .portrait-reveal-enter-active { animation: none; }
+  .portrait-reveal-leave-active, [data-portrait-reveal] { transition: none; }
+  [data-portrait-reveal] { opacity: 1; transform: none; }
+}
+
 .report-introduction {font-family:var(--font-body);font-size:13px;color:var(--ink-secondary);line-height:1.8;margin:12px 0 20px;}
 .report-closing p {margin-bottom:12px;}
 
@@ -1458,7 +1504,7 @@ const profileLayers = computed(() =>
 
 /* ============================================================================
    MOBILE VERTICAL IMMERSIVE RESULT LAYOUT (< 960px)
-   Title -> Signature -> Declaration -> 44dvh Cosmos -> Top 3 -> 5 Chapters -> 7D -> Fixed Bottom Bar
+   Full first-screen Cosmos -> Signature / Declaration / Soundtrack -> Chapters -> 7D; existing fixed bottom bar
    ============================================================================ */
 @media (max-width: 959px) {
   .desktop-only {
@@ -1470,6 +1516,7 @@ const profileLayers = computed(() =>
   }
 
   .portrait-workspace {
+    --portrait-actions-height: calc(57px + max(14px, env(safe-area-inset-bottom)));
     display: block;
     overflow-y: auto;
     overflow-x: clip;
@@ -1496,7 +1543,7 @@ const profileLayers = computed(() =>
 
   .cosmos-stage-pane {
     width: 100%;
-    height: clamp(290px, 44dvh, 410px);
+    height: calc(100dvh - var(--nav-height) - env(safe-area-inset-top) - var(--portrait-actions-height));
     border-top: 1px solid var(--hairline-subtle);
     border-bottom: 1px solid var(--hairline-subtle);
   }
